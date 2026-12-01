@@ -272,6 +272,7 @@ is Things to do's own is said here.
 | 8.3 | Tick or untick a day | The step says "Changed"; the closed row follows |
 | 8.4 | Set "Bins out by" to 7:00, then Preview, Rubbish | "The week" says "Collection starts at 7:00"; before 7:00 on a collection morning the tile says "Before 7:00" |
 | 8.5 | "+ Add containers", say where, tick what they take | A new card, open; in the preview "Where the containers are" shows it with its kinds |
+| 8.5b | In that card, tap the map where the containers are, then Preview | The pin is kept; in the preview the place shows its small map with the pin |
 | 8.6 | The same on a phone (360 px wide) | Nothing overlaps; the day chips wrap cleanly |
 
 ### In the editor, on a guide built without rubbish (the question skipped in the builder)
@@ -289,6 +290,10 @@ is Things to do's own is said here.
 | 8.10 | "Only you know", Rubbish | One question first: how rubbish is collected |
 | 8.11 | Choose "Bins collected at the house" | The containers, the days of each bin, "Bins must be out by" and "Anything guests must know" open; no photo is asked |
 | 8.11b | Add a second place with containers, then press the cross at its top right | The place goes, as a place to eat does; on the last place the cross empties it. There is no "Remove this place" button |
+| 8.11c | In a place with containers, tap the map where they are | A pin goes there; the line under the map says it is placed. No Google Maps link is asked |
+| 8.11d | Drag the pin, then "Remove the pin" | The pin moves, then goes; the words you typed stay |
+| 8.11e | Without the mouse: Tab to the map, move it with the arrow keys, Tab to "Put the pin in the middle of the map", Enter | The pin is placed in the middle of the map |
+| 8.11f | Build the guide, open Rubbish as a guest | "Where the containers are": your words, the kinds in a row under them, then a small map with the pin; a tap on it opens your maps app |
 | 8.12 | Tick days for two bins, leave general waste empty | The phone preview lists the bins with their days |
 | 8.13 | Choose "Shared containers in the street" instead | The days and the hour go; the containers stay |
 | 8.14 | Build the guide in six languages | Rubbish reads in each language (steps, what goes where, a missed day), with no colour in a name ("Packaging") and "du" in German |
@@ -306,7 +311,8 @@ is Things to do's own is said here.
 - A guide built before 19 Nov 2026 keeps the texts it was built with (the pool house: English steps in Catalan and Dutch, "Packaging (yellow)", "Sie"). No guide is patched by hand (Yohann, 21 Nov 2026); a guide built again through the maker has the new texts, and the product's own answer for guides already built comes after the test.
 - A host cannot add a kind of rubbish, name a bin or give a bin that goes out every evening (as Ca La Kimberly's red bin): the "one shape" work, after the test.
 - The host's own notes come after the four general steps, and may repeat one.
-- A container whose Google Maps link is a short one gets no point on the guide's map; its "Open map" button works.
+- A guide built before 1 Dec 2026 keeps its "Map" button for a container until it is built again or its host puts a pin in the editor; a short Google Maps link pasted before has no position, so no small map.
+- A pin placed in the editor shows on the rubbish page at once; the guide's big map gets that point at the next build.
 - Before the collection hour the header's title takes three or four lines on a narrow phone.
 
 ## 9. Contacts: the page Emergencies (the status line and the numbers changed 21 Nov 2026)

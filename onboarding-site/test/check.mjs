@@ -4386,7 +4386,7 @@ async function gRubbish() {
     await p.fill('.ct-row textarea', 'At the end of the lane'); await p.click('[data-ctadd]'); await settle(p, 400);
     await p.fill('.ct-row:nth-child(2) textarea', 'By the roundabout'); await settle(p, 300);
     const m = await p.evaluate(() => { const rows = [...document.querySelectorAll('.ct-row')], hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1;
-      return { rows: rows.length, same: rows.every(r => r.matches('.pl-row')), old: document.querySelectorAll('.ct-row .btn').length, wide: document.documentElement.scrollWidth > innerWidth,
+      return { rows: rows.length, same: rows.every(r => r.matches('.pl-row')), old: document.querySelectorAll('.ct-row .btn[data-ctrm]').length, wide: document.documentElement.scrollWidth > innerWidth,
         x: rows.map(r => { const x = r.querySelector('button.x'), t = r.querySelector('textarea'); if (!x) return null; const X = x.getBoundingClientRect(), T = t.getBoundingClientRect(); return { label: x.getAttribute('aria-label'), size: Math.round(X.width) + 'x' + Math.round(X.height), beside: X.left >= T.right - 1 && Math.abs(X.top - T.top) < 2 }; }),
         overlap: rows.some(r => { const k = [...r.children].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()); return k.some((a, i) => k.some((b, j) => j > i && hit(a, b))); }) }; });
     const eat = await p.evaluate(() => { const x = document.querySelector('.pl-row:not(.ct-row) .x'); return x ? Math.round(x.getBoundingClientRect().width) + 'x' + Math.round(x.getBoundingClientRect().height) : null; });
@@ -4401,6 +4401,92 @@ async function gRubbish() {
     ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
+  // Where the containers are, pointed on a map (1 Dec 2026): no Google link to paste; a tap puts the pin, the pin can be
+  // dragged, placed by keyboard, removed; a link pasted before is its pin when it holds a position, else it is kept until a
+  // pin is put. The map's files are the shared viewer's (g-app/vendor, served here from the repo); OpenFreeMap is answered
+  // here with an empty style, so nothing leaves this computer.
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app');
+  const mapsOn = async ctx => { await ctx.route(u => u.host === 'editor.test' && u.pathname.startsWith('/g-app/vendor/'), r => { const f = new URL(r.request().url()).pathname; return r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript', body: readFileSync(join(GAPP_DIR, f.replace('/g-app/', ''))) }); });
+    await ctx.route(u => u.host === 'tiles.openfreemap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6e0' } }] }) })); };
+  const spots = p => p.evaluate(() => { try { return ((JSON.parse(localStorage.getItem('porta-onboarding-v1') || '{}').A || {}).rubbishSpots || []).map(x => ({ lat: x.lat, lng: x.lng, m: x.m })); } catch (e) { return []; } });
+  const pinState = (p, sel) => p.evaluate(sel => { const r = document.querySelector(sel), pm = r && r.querySelector('.pinmap'), hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1;
+    const kids = r ? [...r.children].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()) : [], cv = pm && pm.querySelector('canvas'), mid = pm && pm.querySelector('[data-pinmid]');
+    return { link: !!(r && r.querySelector('input[type=url]')), map: !!(pm && !pm.hidden && cv && cv.getBoundingClientRect().height > 100), name: cv && cv.getAttribute('aria-label'), credit: !!(pm && pm.querySelector('.maplibregl-ctrl-attrib')), marker: pm ? pm.querySelectorAll('.maplibregl-marker').length : 0,
+      say: pm ? pm.querySelector('.pinmap-say').textContent : '', off: !!(pm && pm.querySelector('[data-pinoff]')), midShown: !!mid && mid.getBoundingClientRect().width > 2, made: document.querySelectorAll('.pinmap-el').length,
+      overlap: kids.some((a, i) => kids.some((b, j) => j > i && hit(a, b))), wide: document.documentElement.scrollWidth > innerWidth }; }, sel);
+  for (const [w, h] of [[1280, 860], [360, 780]]) {
+    const { ctx, p, errors } = await open(browser, B, w, h), tag = `rubbish, builder, the pin on a map, ${w}`; await mapsOn(ctx);
+    await p.goto('http://editor.test/'); await ready(p); await go(p, '#rubbish'); await settle(p, 400);
+    await p.click('input[name="rubbishMode"][value="A mix of both"]', { force: true }); await settle(p, 2000);
+    const a0 = await pinState(p, '.ct-row');
+    ok(`${tag}: a place has a map to point on, no Google link field; it says to tap it and has no pin yet`, !a0.link && a0.map && a0.credit && !a0.marker && /Tap the map where the containers are/.test(a0.say) && !a0.off, JSON.stringify(a0));
+    ok(`${tag}: the map has a name and takes the keyboard; the button for it shows only when the keyboard reaches it`, /arrow keys/.test(a0.name || '') && !a0.midShown, JSON.stringify([a0.name, a0.midShown]));
+    const box = await p.$('.ct-row .pinmap-box'); await box.scrollIntoViewIfNeeded(); const bb = await box.boundingBox();
+    await p.mouse.click(bb.x + bb.width * 0.3, bb.y + bb.height * 0.4); await settle(p, 800);
+    const a1 = await pinState(p, '.ct-row'), s1 = await spots(p), near = x => x && typeof x.lat === 'number' && Math.abs(x.lat - B.answers.lat) < 0.03 && Math.abs(x.lng - B.answers.lng) < 0.03;
+    ok(`${tag}: a tap puts the pin there: kept in the answers as the containers' position, near the house, with no link`, a1.marker === 1 && /The pin is placed/.test(a1.say) && a1.off && s1.length === 1 && near(s1[0]) && !s1[0].m && (s1[0].lat !== B.answers.lat || s1[0].lng !== B.answers.lng), JSON.stringify([a1.say, s1]));
+    await p.click('.ct-row .chip[data-id="glass"]'); await settle(p, 500);
+    const a2 = await pinState(p, '.ct-row');
+    ok(`${tag}: the page redrawn (a kind ticked), the same one map is back in its place with its pin`, a2.map && a2.marker === 1 && a2.made === 1, JSON.stringify(a2));
+    ok(`${tag}: nothing overlaps in the place, nothing wider than the screen`, !a2.overlap && !a2.wide);
+    if (w === 360) await (await p.$('.ct-row')).screenshot({ path: join(RB_DIR, `builder-pin-${w}.png`) });
+    await p.focus('.ct-row .maplibregl-canvas'); for (let i = 0; i < 3; i++) { await p.keyboard.press('ArrowRight'); await settle(p, 350); }
+    await p.focus('.ct-row [data-pinmid]'); const shown = (await pinState(p, '.ct-row')).midShown; await p.keyboard.press('Enter'); await settle(p, 800);
+    const s2 = await spots(p);
+    ok(`${tag}: by keyboard: the arrows move the map, "Put the pin in the middle of the map" (shown once reached) puts it there`, shown && s2.length === 1 && near(s2[0]) && s2[0].lng > s1[0].lng + 0.0005, JSON.stringify([shown, s1, s2]));
+    await p.click('.ct-row [data-pinoff]'); await settle(p, 600);
+    const a3 = await pinState(p, '.ct-row'), s3 = await spots(p);
+    ok(`${tag}: "Remove the pin" takes it away, the words stay`, !a3.marker && !a3.off && s3.length === 1 && s3[0].lat == null && /Tap the map/.test(a3.say), JSON.stringify([a3.say, s3]));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // Links pasted before the map: a long one is shown as its pin; a short one (no position in it) is kept and said, until a pin is put.
+  { const old = { ...B, answers: { ...B.answers, rubbishMode: 'A mix of both', rubbishSpots: [{ w: 'Long link', m: `https://www.google.com/maps/@${B.answers.lat + 0.004},${B.answers.lng + 0.004},17z`, t: [] }, { w: 'Short link', m: 'https://maps.app.goo.gl/abc', t: [] }] } };
+    const { ctx, p, errors } = await open(browser, old, 1280, 860); await mapsOn(ctx);
+    await p.goto('http://editor.test/'); await ready(p); await go(p, '#rubbish'); await settle(p, 2500);
+    const l0 = await pinState(p, '.ct-row:nth-child(1)'), l1 = await pinState(p, '.ct-row:nth-child(2)');
+    ok('rubbish, builder, links pasted before: a long link is shown as its pin; a short one is kept and said, with no pin', l0.map && l0.marker === 1 && /The pin is placed/.test(l0.say) && l1.map && !l1.marker && /A Google Maps link is kept/.test(l1.say), JSON.stringify([l0.say, l0.marker, l1.say, l1.marker]));
+    const box = await p.$('.ct-row:nth-child(2) .pinmap-box'); await box.scrollIntoViewIfNeeded(); const bb = await box.boundingBox();
+    await p.mouse.click(bb.x + bb.width * 0.5, bb.y + bb.height * 0.5); await settle(p, 800);
+    const s = await spots(p);
+    ok('rubbish, builder, links pasted before: a pin put on the map takes the short link\'s place; the other place keeps its link', s.length === 2 && typeof s[1].lat === 'number' && !s[1].m && /^https:\/\/www\.google\.com\/maps\/@/.test(s[0].m) && s[0].lat == null, JSON.stringify(s));
+    ok('rubbish, builder, links pasted before: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // No position known for the house: no map (nowhere to open it), the words say where, as before. The map's files not
+  // reachable: no map either, and no error.
+  { const ans = { ...B.answers }; delete ans.lat; delete ans.lng; delete ans.pos;
+    const { ctx, p, errors } = await open(browser, { ...B, answers: ans }, 1280, 860); await mapsOn(ctx);
+    await p.goto('http://editor.test/'); await ready(p); await go(p, '#rubbish'); await settle(p, 400);
+    await p.click('input[name="rubbishMode"][value="A mix of both"]', { force: true }); await settle(p, 1200);
+    const n = await p.evaluate(() => ({ pinmap: document.querySelectorAll('.ct-row .pinmap').length, words: !!document.querySelector('.ct-row textarea'), link: !!document.querySelector('.ct-row input[type=url]') }));
+    ok('rubbish, builder, no position known for the house: no map, the words still say where, no link field', !n.pinmap && n.words && !n.link && !errors.length, JSON.stringify(n) + errors.join(' | '));
+    await ctx.close(); }
+  { const { ctx, p, errors } = await open(browser, B, 1280, 860);   // the map's files are not served here
+    await p.goto('http://editor.test/'); await ready(p); await go(p, '#rubbish'); await settle(p, 400);
+    await p.click('input[name="rubbishMode"][value="A mix of both"]', { force: true }); await settle(p, 2000);
+    const n = await p.evaluate(() => ({ shown: [...document.querySelectorAll('.ct-row .pinmap')].filter(e => e.getClientRects().length).length, words: !!document.querySelector('.ct-row textarea') }));
+    ok('rubbish, builder, the map cannot be loaded: nothing is shown for it, the words still say where, no page error', !n.shown && n.words && !errors.length, JSON.stringify(n) + errors.join(' | '));
+    await ctx.close(); }
+  // The editor's containers card: the same map in place of its Google Maps link field; a closed card loads no map.
+  { const withC = JSON.parse(JSON.stringify(E)), hl = (((E.content || {}).files || {}).house || {});
+    for (const c of [withC.content, (withC.draft || {}).content]) if (c && c.files && c.files.garbage) c.files.garbage.containers = [{ where: { en: 'Old place, long link' }, takes: ['glass'], map: `https://www.google.com/maps/@${hl.lat + 0.004},${hl.lng + 0.004},17z` }, { where: { en: 'Old place, short link' }, takes: [], map: 'https://maps.app.goo.gl/abc' }];
+    for (const [w, h] of [[1280, 860], [360, 780]]) {
+      const { ctx, p, errors } = await open(browser, withC, w, h), tag = `rubbish, editor, the pin on a map, ${w}`; await mapsOn(ctx);
+      const saved = []; await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { if (route.request().method() !== 'PATCH') return route.fallback(); saved.push(route.request().postData() || ''); return route.fulfill({ status: 204, body: '' }); });
+      await p.goto('http://editor.test/#rubbish'); await ready(p); await settle(p, 800);
+      const C = j => `details.cmi[data-open="files/garbage/containers/${j}"]`;
+      ok(`${tag}: closed cards load no map`, (await p.evaluate(() => document.querySelectorAll('.pinmap-el').length)) === 0);
+      for (const j of [0, 1]) { await p.$eval(`${C(j)} summary`, e => { e.scrollIntoView({ block: 'center' }); e.click(); }); await settle(p, 1500); }
+      const e0 = await pinState(p, C(0)), e1 = await pinState(p, C(1));
+      ok(`${tag}: an opened card has the map, no Google Maps link field; a long link pasted before is its pin, a short one is kept and said`, !e0.link && e0.map && e0.marker === 1 && !e1.link && e1.map && !e1.marker && /A Google Maps link is kept/.test(e1.say), JSON.stringify([e0, e1]));
+      const box = await p.$(`${C(1)} .pinmap-box`); await box.scrollIntoViewIfNeeded(); const bb = await box.boundingBox();
+      await p.mouse.click(bb.x + bb.width * 0.4, bb.y + bb.height * 0.5); await settle(p, 2500);
+      const cs = (lastSave(saved) || { files: { garbage: {} } }).files.garbage.containers || [], e2 = await pinState(p, C(1));
+      ok(`${tag}: a tap puts the pin: saved in the draft as the place's position, near the house, its old link gone; the other place untouched`, cs.length === 2 && typeof cs[1].lat === 'number' && Math.abs(cs[1].lat - hl.lat) < 0.03 && Math.abs(cs[1].lng - hl.lng) < 0.03 && cs[1].map === undefined && /^https/.test(cs[0].map || '') && e2.marker === 1, JSON.stringify(cs.map(c => [c.lat, c.lng, c.map])));
+      ok(`${tag}: nothing wider than the screen, no page errors`, !e2.wide && !errors.length, errors.join(' | '));
+      if (w === 360) await (await p.$(C(1))).screenshot({ path: join(RB_DIR, `editor-pin-${w}.png`) });
+      await ctx.close();
+    } }
   // A guide that has its rubbish page: the step as it was, no question, not under "Needs you".
   { const { ctx, p, errors } = await open(browser, E, 1280, 860);
     await p.goto('http://editor.test/#rubbish'); await ready(p); await settle(p, 400);

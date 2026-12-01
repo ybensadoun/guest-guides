@@ -1217,6 +1217,61 @@
 "es": "Cubos y días",
 "fr": "Poubelles et jours"
 },
+"Tap the map where the containers are.": {
+"ca": "Toca el mapa on són els contenidors.",
+"es": "Toca el mapa donde están los contenedores.",
+"fr": "Touchez la carte là où se trouvent les conteneurs."
+},
+"The pin is placed. Drag it, or tap the map, to move it.": {
+"ca": "El punt està posat. Arrossega’l, o toca el mapa, per moure’l.",
+"es": "La chincheta está puesta. Arrástrala, o toca el mapa, para moverla.",
+"fr": "Le repère est placé. Faites-le glisser, ou touchez la carte, pour le déplacer."
+},
+"A Google Maps link is kept for this place. Tap the map to put a pin instead.": {
+"ca": "Es conserva un enllaç de Google Maps per a aquest lloc. Toca el mapa per posar-hi un punt en lloc seu.",
+"es": "Se conserva un enlace de Google Maps para este sitio. Toca el mapa para poner una chincheta en su lugar.",
+"fr": "Un lien Google Maps est conservé pour ce lieu. Touchez la carte pour placer un repère à la place."
+},
+"Put the pin in the middle of the map": {
+"ca": "Posa el punt al mig del mapa",
+"es": "Poner la chincheta en el centro del mapa",
+"fr": "Placer le repère au milieu de la carte"
+},
+"Remove the pin": {
+"ca": "Treu el punt",
+"es": "Quitar la chincheta",
+"fr": "Retirer le repère"
+},
+"Map: the arrow keys move it": {
+"ca": "Mapa: les fletxes el mouen",
+"es": "Mapa: las flechas lo mueven",
+"fr": "Carte : les flèches la déplacent"
+},
+"Zoom in": {
+"ca": "Amplia",
+"es": "Acercar",
+"fr": "Zoom avant"
+},
+"Zoom out": {
+"ca": "Redueix",
+"es": "Alejar",
+"fr": "Zoom arrière"
+},
+"Use two fingers to move the map": {
+"ca": "Fes servir dos dits per moure el mapa",
+"es": "Usa dos dedos para mover el mapa",
+"fr": "Utilisez deux doigts pour déplacer la carte"
+},
+"Use Ctrl + scroll to zoom the map": {
+"ca": "Fes servir Ctrl + la roda per ampliar el mapa",
+"es": "Usa Ctrl + la rueda para ampliar el mapa",
+"fr": "Utilisez Ctrl + la molette pour zoomer sur la carte"
+},
+"Use ⌘ + scroll to zoom the map": {
+"ca": "Fes servir ⌘ + la roda per ampliar el mapa",
+"es": "Usa ⌘ + la rueda para ampliar el mapa",
+"fr": "Utilisez ⌘ + la molette pour zoomer sur la carte"
+},
 "Not in your guide yet": {
 "ca": "Encara no és a la guia",
 "es": "Aún no está en la guía",

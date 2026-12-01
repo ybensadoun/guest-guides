@@ -1361,16 +1361,93 @@ document.addEventListener('click', async e => {
   } catch (err) { CM.artJob = null; CM.artErr = 'Your picture could not be sent: ' + niceError(err); render(); }
 });
 
+/* ---------- A pin on a map (1 Dec 2026): where the containers are, pointed by the host, in the builder and the editor ----------
+   Yohann, 27 Nov 2026: "on the container, we ask for a google url. It's a bit complexe. Why not show a map and ask people
+   to point it". The map is the guides' own (MapLibre with OpenFreeMap, the files the shared viewer already serves from
+   /g-app/vendor/maplibre/; no other map, no Google). pinMapHTML(key, use) gives a place for it; use says where the pin
+   is (get), where to open the map with no pin yet (near: around the house, which gets no mark of its own), whether a
+   link pasted before is still kept with no position known (link), and takes the pin when it changes (put, null to remove
+   it). The page is redrawn at every change, so the map itself lives outside what is redrawn and is put back into its
+   place each time (pinMapScan), never made twice. Without a mouse: the map takes the arrow keys, then "Put the pin in
+   the middle of the map", a button that shows when the keyboard reaches it (after the map and its zoom buttons) and is
+   always there for a screen reader. No position known to open the map at, or no map to load: no map at all, the host's words say
+   where. */
+const PINMAP = { uses: {}, maps: new Map(), lib: null, dead: false, base: '/g-app/vendor/maplibre/', style: 'https://tiles.openfreemap.org/styles/positron' };
+function pinMapHTML(key, use) {
+  PINMAP.uses[key] = use;
+  const pin = use.get(), near = pin || use.near();
+  if (PINMAP.dead || !near) return '';
+  return `<div class="pinmap" data-pinmap="${esc(key)}"><div class="pinmap-box"></div>
+    <p class="hint pinmap-say" aria-live="polite">${pin ? 'The pin is placed. Drag it, or tap the map, to move it.' : use.link() ? 'A Google Maps link is kept for this place. Tap the map to put a pin instead.' : 'Tap the map where the containers are.'}</p>
+    <div class="pinmap-btns"><button type="button" class="btn small" data-pinmid="${esc(key)}">Put the pin in the middle of the map</button>${pin ? `<button type="button" class="btn small" data-pinoff="${esc(key)}">Remove the pin</button>` : ''}</div></div>`;
+}
+const pinRound = p => ({ lat: +(+p.lat).toFixed(6), lng: +(+p.lng).toFixed(6) });
+async function pinMapLib() {
+  if (PINMAP.lib) return PINMAP.lib;
+  if (!document.querySelector('link[data-maplibre]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = PINMAP.base + 'maplibre-gl.css'; l.dataset.maplibre = ''; document.head.appendChild(l); }
+  return (PINMAP.lib = await import(PINMAP.base + 'maplibre-gl.mjs'));
+}
+async function pinMapMake(m, key) {
+  let ml; try { ml = await pinMapLib(); } catch (e) { PINMAP.dead = true; document.querySelectorAll('.pinmap').forEach(x => { x.hidden = true; }); return; }
+  const use = PINMAP.uses[key]; if (!use || !PINMAP.maps.has(key)) return;
+  const pin = use.get(), at = pin || use.near(); if (!at) return;
+  const map = m.map = new ml.Map({ container: m.el, style: PINMAP.style, center: [at.lng, at.lat], zoom: pin ? 16 : 15, attributionControl: { compact: false }, cooperativeGestures: true,
+    locale: { 'Map.Title': tr('Map: the arrow keys move it'), 'NavigationControl.ZoomIn': tr('Zoom in'), 'NavigationControl.ZoomOut': tr('Zoom out'),
+      'CooperativeGesturesHandler.WindowsHelpText': tr('Use Ctrl + scroll to zoom the map'), 'CooperativeGesturesHandler.MacHelpText': tr('Use ⌘ + scroll to zoom the map'), 'CooperativeGesturesHandler.MobileHelpText': tr('Use two fingers to move the map') } });
+  map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
+  map.on('click', e => { const u = PINMAP.uses[key]; if (u) u.put(pinRound(e.lngLat)); });
+  m.ml = ml; pinMapSync(m, key);
+}
+// The marker follows the answers: placed, moved or taken away; it can be dragged.
+function pinMapSync(m, key) {
+  const use = PINMAP.uses[key]; if (!m.map || !use) return;
+  const pin = use.get(), was = m.at; m.at = pin ? pin.lat + ',' + pin.lng : '';
+  if (!pin) { if (m.marker) { m.marker.remove(); m.marker = null; } return; }
+  if (m.at === was && m.marker) return;   // the same pin: the host may have moved the map away from it, which is theirs to do
+  if (!m.marker) { m.marker = new m.ml.Marker({ draggable: true, color: '#16233b' }).setLngLat([pin.lng, pin.lat]).addTo(m.map);
+    m.marker.on('dragend', () => { const u = PINMAP.uses[key], p = m.marker.getLngLat(); if (u) u.put(pinRound(p)); }); }
+  else m.marker.setLngLat([pin.lng, pin.lat]);
+  if (!m.map.getBounds().contains([pin.lng, pin.lat])) m.map.jumpTo({ center: [pin.lng, pin.lat] });   // a pin that is not the one shown (a place removed above this one): shown where it is
+}
+// After every redraw: each place for a map that is on screen gets its map back (made the first time); a map whose place is
+// gone is let go.
+function pinMapScan() {
+  const seen = new Set();
+  document.querySelectorAll('[data-pinmap]').forEach(ph => { const key = ph.dataset.pinmap, box = ph.querySelector('.pinmap-box'); seen.add(key);
+    if (PINMAP.dead) { ph.hidden = true; return; }
+    if (!box || ph.offsetParent === null || ph.closest('details:not([open])')) return;   // a closed card: made when it opens
+    let m = PINMAP.maps.get(key);
+    if (!m) { m = { el: document.createElement('div') }; m.el.className = 'pinmap-el'; PINMAP.maps.set(key, m); box.appendChild(m.el); pinMapMake(m, key); return; }
+    if (m.el.parentNode !== box) { box.appendChild(m.el); if (m.map) m.map.resize(); }
+    pinMapSync(m, key); });
+  for (const [k, m] of PINMAP.maps) if (!seen.has(k)) { if (m.map) m.map.remove(); PINMAP.maps.delete(k); delete PINMAP.uses[k]; }
+}
+new MutationObserver(() => { if (PINMAP.t) return; PINMAP.t = setTimeout(() => { PINMAP.t = 0; pinMapScan(); }, 0); }).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('toggle', () => pinMapScan(), true);
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-pinmid],[data-pinoff]'); if (!b) return;
+  const key = b.dataset.pinmid || b.dataset.pinoff, use = PINMAP.uses[key], m = PINMAP.maps.get(key); if (!use) return;
+  if (b.dataset.pinoff) return use.put(null);
+  if (m && m.map) { const c = m.map.getCenter(); use.put(pinRound({ lat: c.lat, lng: c.lng })); }
+});
+(function(){ const st = document.createElement('style'); st.textContent = '.pinmap{display:flex;flex-direction:column;gap:8px;min-width:0}.pinmap[hidden]{display:none}.pinmap-box{position:relative;height:240px;border-radius:var(--r-s);overflow:hidden;border:2px solid var(--line);background:var(--surface)}.pinmap-box .pinmap-el{position:absolute;inset:0;width:100%;height:100%}.pinmap-say{margin:0}.pinmap-btns{display:flex;flex-wrap:wrap;gap:8px}.pinmap-btns:not(:has([data-pinoff])):not(:focus-within){height:0;overflow:hidden}.pinmap-btns [data-pinmid]:not(:focus){position:absolute;width:1px;height:1px;min-width:0;padding:0;margin:-1px;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.pinmap .maplibregl-canvas:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}'; document.head.appendChild(st); })();
+
 /* ---------- Rubbish: the containers guests can use, each with a description, an optional map link and what it takes ---------- */
 // A place is one row of the same kind as a place to eat (.pl-row, theme2.css): its cross at the top right, beside the first
 // field, removes it (Yohann, 25 Nov 2026: "the same experience as with the restaurant with the cross"); the last one empties.
+// Where a place's containers are: the pin the host put on the map (lat and lng on the row, 1 Dec 2026), else the position
+// a long Google Maps link pasted before holds (the generator's own reading, coords_of), else nothing.
+const pinOfLink = u => { const m = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(u || '') || /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u || '') || /[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u || ''); return m ? { lat: +m[1], lng: +m[2] } : null; };
+const pinOk = (la, ln) => Number.isFinite(la) && Number.isFinite(ln) && !!(la || ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180;
+const ctPin = r => !r ? null : r.lat != null && r.lng != null && pinOk(+r.lat, +r.lng) ? { lat: +r.lat, lng: +r.lng } : pinOfLink(r.m);
 // Older answers had one free-text "Where are the containers?": it becomes the first row.
 const containerRows = () => Array.isArray(A.rubbishSpots) && A.rubbishSpots.length ? A.rubbishSpots : [{ w: v('rubbishWhere'), m: '', t: [] }];
 function containersHTML(k, head, hint){
   const rows = containerRows();
   return `<div class="f full" id="ct_${k}"><span class="lab">${head}</span>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}<div class="ctl">${rows.map((r, i) => `<div class="pl-row ct-row">
     <textarea data-ct="${i}" data-f="w" rows="2" placeholder="Where: at the end of the lane, 100 m left of the gate" aria-label="Where containers ${i + 1} are">${esc(r.w || '')}</textarea><button type="button" class="x" data-ctrm="${i}" aria-label="Remove place ${i + 1}">×</button>
-    <input type="url" data-ct="${i}" data-f="m" value="${esc(r.m || '')}" placeholder="Google Maps link (optional)" aria-label="Map link for containers ${i + 1}" inputmode="url">
+    ${pinMapHTML('ct' + i, { get: () => ctPin(containerRows()[i]), near: () => (A.lat && A.lng ? { lat: +A.lat, lng: +A.lng } : null), link: () => !ctPin(containerRows()[i]) && /^https?:/.test((containerRows()[i] || {}).m || ''),
+      put: pin => { const rows = containerRows().map(x => ({ ...x })), x = rows[i]; if (!x) return; if (pin) { x.lat = pin.lat; x.lng = pin.lng; x.m = ''; } else { delete x.lat; delete x.lng; x.m = ''; } set('rubbishSpots', rows); render(); } })}
     <div class="chips" role="group" aria-label="What containers ${i + 1} take">${BIN_ROWS.map(([id, lab]) => `<button type="button" class="chip" data-ctt="${i}" data-id="${id}" aria-pressed="${(r.t || []).includes(id)}"><span>${esc(lab)}</span></button>`).join('')}</div></div>`).join('')}</div>
     <button type="button" class="btn small" data-ctadd="1">+ Add another place with containers</button></div>`;
 }
@@ -1386,4 +1463,4 @@ document.addEventListener('click', e => {
   else { const r = rows[+c.dataset.ctt], id = c.dataset.id; r.t = r.t.includes(id) ? r.t.filter(x => x !== id) : [...r.t, id]; }
   set('rubbishSpots', rows.length ? rows : [{ w: '', m: '', t: [] }]); render();
 });
-(function(){ const st = document.createElement('style'); st.textContent = '.ctl{display:flex;flex-direction:column;gap:12px;margin-bottom:10px}.ct-row .chips{grid-column:1/-1}.ct-row button.chip{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}.ct-row .chip[aria-pressed=true] span{background:var(--ink);border-color:var(--ink);color:var(--paper)}.ct-row .chip:focus-visible span{outline:3px solid var(--focus);outline-offset:2px}'; document.head.appendChild(st); })();
+(function(){ const st = document.createElement('style'); st.textContent = '.ctl{display:flex;flex-direction:column;gap:12px;margin-bottom:10px}.ct-row .chips,.ct-row .pinmap{grid-column:1/-1}.ct-row button.chip{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}.ct-row .chip[aria-pressed=true] span{background:var(--ink);border-color:var(--ink);color:var(--paper)}.ct-row .chip:focus-visible span{outline:3px solid var(--focus);outline-offset:2px}'; document.head.appendChild(st); })();

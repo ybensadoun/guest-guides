@@ -971,6 +971,14 @@ function cmRubEnsure(mode) {
 }
 // Bins collected at the house, and no day ticked yet: the guide would tell guests to use the street containers.
 const rubNoDays = g => !!g && rubAtHouse(g.mode) && !(g.fractions || []).some(x => (x.days || []).length);
+// A place's pin on the map (start.js, pinMapHTML), in place of the Google Maps link field (1 Dec 2026): the pin is kept as the
+// place's lat and lng; a link pasted before stays until a pin is put, and gives its position when it holds one.
+const cmRubPinOf = ct => !ct ? null : pinOk(+ct.lat, +ct.lng) && ct.lat != null ? { lat: +ct.lat, lng: +ct.lng } : pinOfLink(ct.map);
+function cmRubPin(j) {
+  const at = () => (((edF().garbage || {}).containers) || [])[j], h = () => edF().house || {};
+  return pinMapHTML('rb' + j, { get: () => cmRubPinOf(at()), near: () => (pinOk(+h().lat, +h().lng) ? { lat: +h().lat, lng: +h().lng } : null), link: () => !cmRubPinOf(at()) && /^https?:/.test((at() || {}).map || ''),
+    put: pin => { const ct = at(); if (!ct) return; if (pin) { ct.lat = pin.lat; ct.lng = pin.lng; } else { delete ct.lat; delete ct.lng; } delete ct.map; cmQueue(); render(); } });
+}
 function cmRubbish(c) {
   if (!(c.files || {}).garbage) return `<div class="note"><div>Your guide has no Rubbish page yet. Only you know how it works at the house: answer this one question and the page is added, with its tile on the home page. Guests see it once you publish.</div></div>
     <div class="f full"><span class="lab" id="rubModeLab">How is rubbish collected where you are?</span><div class="chips" role="group" aria-labelledby="rubModeLab">${RUB_MODES.map(m => `<button class="chip" type="button" data-rubmode="${esc(m)}" aria-pressed="false"><span>${esc(m)}</span></button>`).join('')}</div></div>`;
@@ -984,7 +992,7 @@ function cmRubbish(c) {
         ${named ? `<div class="f"><label for="${cmId(P + '/bin')}">Goes in</label><select id="${cmId(P + '/bin')}" data-p="${P}/bin" data-t="str">${bins.map(b => `<option value="${esc(b)}"${f.bin === b ? ' selected' : ''}>${esc(b === 'street' ? 'A container in the street' : edShown((g.bins || {})[b]) || b)}</option>`).join('')}</select></div>` : ''}
         <div class="f full"><span class="lab">Collection days</span><div class="chips">${cDays(P, f.days)}</div></div>${cf('What goes in it', P + '/examples', f.examples, { i18n: true, long: true, rows: 2 })}</div>`); }).join('')}</div>` : ''}
     <h3 class="cm-h">Containers guests can use</h3><div class="cm-list">${(g.containers || []).map((ct, j) => { const P = `${G}/containers/${j}`;
-      return cCard(P, edShown(ct.where) || 'Containers ' + (j + 1), (ct.takes || []).map(id => (ED_BINS.find(b => b[0] === id) || [0, id])[1]).join(', '), `<div class="grid">${cf('Where they are', P + '/where', ct.where, { i18n: true, long: true, rows: 2 })}${cf('Google Maps link', P + '/map', ct.map || '', { type: 'url' })}
+      return cCard(P, edShown(ct.where) || 'Containers ' + (j + 1), (ct.takes || []).map(id => (ED_BINS.find(b => b[0] === id) || [0, id])[1]).join(', '), `<div class="grid">${cf('Where they are', P + '/where', ct.where, { i18n: true, long: true, rows: 2 })}<div class="f full">${cmRubPin(j)}</div>
         <div class="f full"><span class="lab">What they take</span><div class="chips">${ED_BINS.map(([id, l]) => `<button class="chip" type="button" data-ctake="${j}" data-id="${id}" aria-pressed="${(ct.takes || []).includes(id)}"><span>${l}</span></button>`).join('')}</div></div></div>
         <div><button class="btn small danger" type="button" data-cdel="${P}">Delete these containers</button></div>`); }).join('')}</div>
     <button class="btn small cm-add" type="button" data-addcont>+ Add containers</button>
