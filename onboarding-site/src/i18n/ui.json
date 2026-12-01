@@ -4482,10 +4482,25 @@
 "es": "La verja, el desvío, dónde aparcar, dónde está la llave. Los huéspedes las ven en la guía de la casa, en Cómo llegar.",
 "fr": "Le portail, l’embranchement, où se garer, où est la clé. Les voyageurs les voient dans le guide de la maison, dans Comment venir."
 },
-"Guests read the guide in their own language: we translate it for them.": {
-"ca": "Els hostes llegeixen la guia en el seu idioma: nosaltres la traduïm per a ells.",
-"es": "Tus huéspedes leen la guía en su idioma: nosotros se la traducimos.",
-"fr": "Vos voyageurs lisent le guide dans leur langue : nous le traduisons pour eux."
+"Your guide is written in English. Add the languages your guests read.": {
+"ca": "La teva guia està escrita en anglès. Afegeix els idiomes que llegeixen els teus hostes.",
+"es": "Tu guía está escrita en inglés. Añade los idiomas que leen tus huéspedes.",
+"fr": "Votre guide est écrit en anglais. Ajoutez les langues que lisent vos voyageurs."
+},
+"Your guide is written in Spanish. Add the languages your guests read.": {
+"ca": "La teva guia està escrita en castellà. Afegeix els idiomes que llegeixen els teus hostes.",
+"es": "Tu guía está escrita en español. Añade los idiomas que leen tus huéspedes.",
+"fr": "Votre guide est écrit en espagnol. Ajoutez les langues que lisent vos voyageurs."
+},
+"Your guide is written in French. Add the languages your guests read.": {
+"ca": "La teva guia està escrita en francès. Afegeix els idiomes que llegeixen els teus hostes.",
+"es": "Tu guía está escrita en francés. Añade los idiomas que leen tus huéspedes.",
+"fr": "Votre guide est écrit en français. Ajoutez les langues que lisent vos voyageurs."
+},
+"Your guide is written in Catalan. Add the languages your guests read.": {
+"ca": "La teva guia està escrita en català. Afegeix els idiomes que llegeixen els teus hostes.",
+"es": "Tu guía está escrita en catalán. Añade los idiomas que leen tus huéspedes.",
+"fr": "Votre guide est écrit en catalan. Ajoutez les langues que lisent vos voyageurs."
 },
 "The guide opens in the guest’s phone language when it can.": {
 "ca": "La guia s’obre en l’idioma del mòbil de l’hoste quan pot.",
@@ -4977,15 +4992,20 @@
 "es": "Tu guía, tal como la verán los huéspedes",
 "fr": "Votre guide, tel que les voyageurs le verront"
 },
-"A first draft of your guide": {
-"ca": "Un primer esborrany de la teva guia",
-"es": "Un primer borrador de tu guía",
-"fr": "Une première ébauche de votre guide"
+"A preview, not your finished guide": {
+"ca": "Una vista prèvia, no la teva guia final",
+"es": "Una vista previa, no tu guía final",
+"fr": "Un aperçu, pas votre guide final"
 },
-"When you send your guide, we finish it for you: local events, markets with their hours, trains and stops, the map, your guests’ languages.": {
-"ca": "Quan enviïs la guia, l’acabem per tu: esdeveniments locals, mercats amb els seus horaris, trens i parades, el mapa, els idiomes dels teus hostes.",
-"es": "Cuando envíes tu guía, la terminamos por ti: eventos locales, mercados con sus horarios, trenes y paradas, el mapa, los idiomas de tus huéspedes.",
-"fr": "Quand vous envoyez votre guide, nous le terminons pour vous : événements locaux, marchés avec leurs horaires, trains et arrêts, la carte, les langues de vos voyageurs."
+"A preview of your guide": {
+"ca": "Una vista prèvia de la teva guia",
+"es": "Una vista previa de tu guía",
+"fr": "Un aperçu de votre guide"
+},
+"Your finished guide adds events, market hours, transport and the map.": {
+"ca": "La guia final afegeix esdeveniments, horaris de mercats, transport i el mapa.",
+"es": "La guía final añade eventos, horarios de mercados, transporte y el mapa.",
+"fr": "Le guide final ajoute événements, horaires des marchés, transports et carte."
 },
 "Your houses": {
 "ca": "Les teves cases",
@@ -7772,15 +7792,15 @@
 "es": "Aún sin nombre: escríbelo, o lo buscamos en un directorio abierto.",
 "fr": "Pas encore de nom : tapez-le, ou nous le cherchons dans un annuaire ouvert."
 },
-"Places with no name yet": {
-"ca": "Llocs encara sense nom",
-"es": "Sitios aún sin nombre",
-"fr": "Lieux encore sans nom"
+"Places we will name for you": {
+"ca": "Llocs que anomenarem per tu",
+"es": "Sitios que nombraremos por ti",
+"fr": "Lieux que nous nommerons pour vous"
 },
-"We look their names up in an open directory; any we do not find waits in your editor for you to name it.": {
-"ca": "Busquem els seus noms en un directori obert; el que no trobem t’espera a l’editor perquè li posis nom.",
-"es": "Buscamos sus nombres en un directorio abierto; el que no encontremos te espera en el editor para que le pongas nombre.",
-"fr": "Nous cherchons leur nom dans un annuaire ouvert ; celui que nous ne trouvons pas vous attend dans l’éditeur, pour que vous le nommiez."
+"You picked these on the map without typing a name: we find their names when we build your guide, and any we cannot find waits in your editor.": {
+"ca": "Els vas triar al mapa sense escriure cap nom: busquem els seus noms quan creem la teva guia, i el que no trobem t’espera a l’editor.",
+"es": "Los elegiste en el mapa sin escribir un nombre: buscamos sus nombres al crear tu guía, y el que no encontremos te espera en el editor.",
+"fr": "Vous les avez choisis sur la carte sans taper de nom : nous trouvons leur nom en créant votre guide, et celui que nous ne trouvons pas vous attend dans l’éditeur."
 },
 "No name yet": {
 "ca": "Encara sense nom",

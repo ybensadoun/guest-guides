@@ -272,7 +272,7 @@ function nameListingRooms(d){
 // The wow page. Signed out (Yohann, 23 Nov 2026), its button is "Save my guide": the guide is theirs to look at and tap
 // around, and changing anything asks for the account first (account.js acctNow), which then opens the first step.
 function yoursHTML(){
-  return `<section class="yours"><div class="yours-tx" id="yoursTx">${yoursText()}</div><div class="yours-ph">${phoneHTML()}<p class="yours-cap"><b>A first draft of your guide</b><span>When you send your guide, we finish it for you: local events, markets with their hours, trains and stops, the map, your guests’ languages.</span></p></div></section>`;
+  return `<section class="yours"><div class="yours-tx" id="yoursTx">${yoursText()}</div><div class="yours-ph">${phoneHTML()}<p class="yours-cap">${PREVIEW_CAP}</p></div></section>`;
 }
 const WHAT_LEFT = { look: 'choose the look', nearby: 'pick the things to do', favourites: 'add your favourite places to eat', nightlife: 'add your nightlife spots', known: 'add what only you know' };
 function yoursText(){
@@ -1067,7 +1067,7 @@ function slimStep(m, lead, card, cls){
   return `<div class="split has-phone slim-step ${cls}">${railHTML(m.id)}<div class="col">
     <section class="mhead slim" style="${tileVars(m)}"><div class="row1"><h1>${esc(m.title)}</h1><span class="pill ${s.k}">${s.k === 'done' ? CHECK : ''}${esc(s.label)}</span></div>
       <p>${esc(lead)}</p></section>
-    <aside class="side-phone" aria-label="A first draft of your guide">${phoneHTML()}<p>A first draft of your guide</p></aside>
+    <aside class="side-phone" aria-label="A preview of your guide">${phoneHTML()}<p class="ph-cap">${PREVIEW_CAP}</p></aside>
     ${card}
 </div></div>`;
 }

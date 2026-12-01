@@ -497,7 +497,10 @@ const PHONE = { screen: 'home', build: false, timer: null };
 const WOW = { stage: '', name: '' };   // the wow page: reading (the listing page), writing (Claude), done
 // The guide screen each step changes, shown next to it.
 const STEP_SCREEN = { place: 'house', nightlife: 'nightlife', known: 'wifi', wifi: 'wifi', stay: 'stay', howto: 'houseguide', photos: 'house', offers: 'house', arrival: 'arrival', rubbish: 'rubbish', contacts: 'emergency', nearby: 'todo', favourites: 'eat', taste: 'todo' };
-const phoneHTML = () => `<div class="phone"><div class="phone-scr"><iframe id="phoneFrame" title="A first draft of your guide"></iframe></div></div>`;
+const phoneHTML = () => `<div class="phone"><div class="phone-scr"><iframe id="phoneFrame" title="A preview of your guide"></iframe></div></div>`;
+// Under the phone before the build, the same words everywhere (Yohann, 1 Dec 2026: a host took the draft for the finished
+// guide): first, in bold, that it is a preview; then what the finished guide adds. The editor's phone, the real guide, has its own.
+const PREVIEW_CAP = '<b>A preview, not your finished guide</b><span>Your finished guide adds events, market hours, transport and the map.</span>';
 // Both phones (this one, and the editor's, which shows the guide itself) draw the guide at a real phone's width, then
 // scale it down to the frame: text and tiles keep their true sizes and wrap as they do on a phone.
 const PHONE_W = 390;

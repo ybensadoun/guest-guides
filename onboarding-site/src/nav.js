@@ -70,7 +70,7 @@ function moduleHTML(m){
           : s.k === 'done' ? 'Done. You can still change anything.' : 'Only you know this. Answer it now or later: your guide works without it.'}</p>
         ${(A._done || {})[m.id] && needsYou(m) ? `<div class="row"><button class="btn small" type="button" data-undone="${m.id}">Mark as not done</button></div>` : ''}
       </div></section></div>
-    <aside class="side-phone" aria-label="A first draft of your guide">${phoneHTML()}<p>${A._draftAt || v('placeName') || v('guideName') ? 'A first draft of your guide' : 'An example for now: load your listing and it becomes your guide'}</p></aside></div>`;
+    <aside class="side-phone" aria-label="A preview of your guide">${phoneHTML()}${A._draftAt || v('placeName') || v('guideName') ? `<p class="ph-cap">${PREVIEW_CAP}</p>` : '<p>An example for now: load your listing and it becomes your guide</p>'}</aside></div>`;
 }
 function sendHTML(){
   const miss = sendMissing(), open = visible().filter(m => ['pre', 'new', 'chk'].includes(statusOf(m).k) && statusOf(m).label !== 'Optional');
@@ -83,7 +83,7 @@ function sendHTML(){
       <h1>Review and send</h1><p>We build your guide from your answers. You can change anything afterwards.</p></section>
     <section class="card">
       <div id="rvMore">${moreNote()}</div>
-      ${nameless.length ? `<div class="rv-open rv-nn"><b>Places with no name yet</b><p class="hint">We look their names up in an open directory; any we do not find waits in your editor for you to name it.</p><div class="rv-links">${nameless.map(m => `<a href="#${m.id}">${esc(m.title)}</a>`).join('')}</div></div>` : ''}
+      ${nameless.length ? `<div class="rv-open rv-nn"><b>Places we will name for you</b><p class="hint">You picked these on the map without typing a name: we find their names when we build your guide, and any we cannot find waits in your editor.</p><div class="rv-links">${nameless.map(m => `<a href="#${m.id}">${esc(m.title)}</a>`).join('')}</div></div>` : ''}
       ${open.length ? `<div class="rv-open"><b>Still worth a look</b><div class="rv-links">${open.map(m => `<a href="#${m.id}">${esc(m.title)}</a>`).join('')}</div></div>` : ''}
       <div class="grid">${field('slug')}
         <label class="f full" style="flex-direction:row;gap:10px;align-items:flex-start"><input type="checkbox" data-check="consent"${A.consent ? ' checked' : ''} style="width:20px;height:20px;margin-top:2px;flex:none"><span>${CONSENT_TEXT}</span></label></div>
@@ -91,7 +91,7 @@ function sendHTML(){
         <p id="sendState"></p>
         <div class="row"><button class="btn" type="button" id="openPreview">${I.eye.replace('stroke-width="2.2"','stroke-width="2.2" width="17" height="17"')}Preview my guide</button><button class="btn primary" type="button" id="send"${miss.length ? ' disabled' : ''}>${I.send.replace('stroke-width="2.2"','stroke-width="2.2" width="17" height="17"')}Send to build my guide</button></div></div>
     </section><div class="resetrow"><button class="btn small" type="button" id="resetAll">Start over</button><p>Erases everything on this device and begins again from the first step. Anything you already sent to us stays with us.</p></div></div>
-    <aside class="side-phone" aria-label="A first draft of your guide">${phoneHTML()}<p>${A._draftAt || v('placeName') || v('guideName') ? 'A first draft of your guide' : 'An example for now: load your listing and it becomes your guide'}</p></aside></div>`;
+    <aside class="side-phone" aria-label="A preview of your guide">${phoneHTML()}${A._draftAt || v('placeName') || v('guideName') ? `<p class="ph-cap">${PREVIEW_CAP}</p>` : '<p>An example for now: load your listing and it becomes your guide</p>'}</aside></div>`;
 }
 
 // Keep the current step visible in the left list, whatever re-drew it.

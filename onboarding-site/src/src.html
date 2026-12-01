@@ -339,7 +339,7 @@ const Q = {
   beds:{t:'number',label:'Beds',ph:'5',opt:true},
   guideName:{label:'Guide name',opt:true,full:true,hintFn:()=>v('placeName')?`Leave empty to use “${v('placeName')}”.`:''},
   tagline:{t:'area',rows:3,label:'Welcome line',opt:true,full:true,ph:'Make yourself at home'},
-  languages:{t:'chips',label:'Languages',opts:LANGS,hint:'Guests read the guide in their own language: we translate it for them.'},
+  languages:{t:'chips',label:'Languages',opts:LANGS,hint:'Your guide is written in English. Add the languages your guests read.',hintFn:()=>typeof LANG_SAY==='object'?LANG_SAY[A._langAuto?UIL:A.sourceLang||UIL]||LANG_SAY.en:''},
   guests:{t:'chips',label:'Who usually stays',opts:GUESTS,opt:true},
   styleBrief:{t:'area',rows:4,label:'In your own words, what should your guide feel like?',full:true,ph:'Like a small hotel in Tuscany: warm, earthy, lots of white space. Or: bright and playful, like a children\u2019s picture book.',hint:'The more specific you are, the more different your guide looks. We design a look just for you, not from a template.'},
   lookLikes:{t:'area',rows:3,label:'What do you like about them?',opt:true,full:true,ph:'The blue of the sea, the hand-drawn feel…'},

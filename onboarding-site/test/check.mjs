@@ -677,6 +677,10 @@ async function gGate() {
     if (lang === 'en') ok(`gate, ${tag}: its words are "Save my guide"`, /^Save my guide/.test((await p.textContent('#yoursTx .btn')).trim()));
     if (w < 900) ok(`gate, ${tag}: the button is on screen without scrolling`, btn && btn.t >= 0 && btn.b <= h, JSON.stringify(btn));
     let c = await yoursClear(p); ok(`gate, ${tag}: "This is your guide" has nothing overlapping or cut, no sideways scroll`, !c.length, c.join('; '));
+    // Under the phone, a plain disclaimer (Yohann, 1 Dec 2026): first, in bold, a preview and not the finished guide; then what the finished guide adds
+    { const cap = await p.evaluate(() => { const e = document.querySelector('.yours-cap'), b = e && e.querySelector('b'); return e ? { b: b ? b.textContent.trim() : '', bold: b ? +getComputedStyle(b).fontWeight >= 600 : false, first: b ? b.getBoundingClientRect().top <= e.querySelector('span').getBoundingClientRect().top : false, t: e.textContent } : null; });
+      const PV = { en: 'A preview, not your finished guide', fr: 'Un aperçu, pas votre guide final', ca: 'Una vista prèvia, no la teva guia final' };
+      ok(`gate, ${tag}: under the phone it says first, in bold, that this is a preview, not the finished guide; never AI or Claude`, !!cap && cap.b === PV[lang] && cap.bold && cap.first && !/Claude|\bAI\b|\bIA\b/.test(cap.t), JSON.stringify(cap)); }
     await pic('1-after-link');
     await inPhone(p, d => { const b = d.querySelector('.pv-sec'); b && b.click(); return 1; }); await settle(p, 400);
     ok(`gate, ${tag}: the phone is still the visitor's to tap (a tile opens its screen)`, !!(await inPhone(p, d => d.querySelector('.pv-page'))));
@@ -1537,27 +1541,69 @@ async function gBuilder() {
     await p.screenshot({ path: join(SHOTS, `area-foot-${w}.png`) });
     ok(`builder, ${w} px: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close(); }
-  // ---- Name and languages: the six are ticked for the host, their own language first; no Italian, no Portuguese; one always stays (22 Nov 2026) ----
-  // At 1024 px a host using the maker in Catalan (its words checked in Catalan), at 360 px one in English.
-  const SAYS = { en: ['Guests read the guide in their own language: we translate it for them.', 'Welcome line'], ca: ['Els hostes llegeixen la guia en el seu idioma: nosaltres la traduïm per a ells.', 'Frase de benvinguda'] };
-  for (const [w, lang] of [[1024, 'ca'], [360, 'en']]) { const a = { ...B.answers, sourceLang: lang, tagline: 'An old welcome line, still read without error' }; delete a.languages;
+  // ---- Name and languages: only the host's own language is ticked for a new guide (Yohann, 1 Dec 2026: "Only the host's own"; 27 Nov), the maker's language;
+  // the host adds the others; no Italian, no Portuguese; one always stays. Before 1 Dec 2026 the six were ticked (22 Nov 2026). ----
+  // Hosts using the maker in Catalan (1024 px), English, Spanish (1280 px) and French (360 px), the words checked in their language.
+  const SAYS = { en: ['Your guide is written in English. Add the languages your guests read.', 'Welcome line'], ca: ['La teva guia està escrita en català. Afegeix els idiomes que llegeixen els teus hostes.', 'Frase de benvinguda'],
+    es: ['Tu guía está escrita en español. Añade los idiomas que leen tus huéspedes.', 'Frase de bienvenida'], fr: ['Votre guide est écrit en français. Ajoutez les langues que lisent vos voyageurs.', 'Phrase d’accueil'] };
+  for (const [w, lang] of [[1024, 'ca'], [360, 'en'], [1280, 'es'], [360, 'fr']]) { const a = { ...B.answers, sourceLang: lang, tagline: 'An old welcome line, still read without error' }; delete a.languages; delete a._langAuto;
     const { ctx, p, errors } = await open(browser, { ...B, answers: a }, w, 800, { 'porta-lang-v1': lang });
     await p.goto('http://editor.test/#guide'); await ready(p); await go(p, '#guide');
     const chips = await p.$$eval('input[data-multi="languages"]', els => els.map(e => [e.value, e.checked]));
-    ok(`builder, ${w} px: Name and languages offers the six languages, all ticked`, chips.map(c => c[0]).join() === 'en,es,fr,ca,de,nl' && chips.every(c => c[1]), JSON.stringify(chips));
-    ok(`builder, ${w} px: no Italian or Portuguese`, !(await p.$('input[data-multi="languages"][value="it"], input[data-multi="languages"][value="pt"]')));
+    ok(`builder, ${w} px, ${lang}: Name and languages offers the six languages, only the maker's language (${lang}) ticked`, chips.map(c => c[0]).join() === 'en,es,fr,ca,de,nl' && chips.filter(c => c[1]).map(c => c[0]).join() === lang, JSON.stringify(chips));
+    ok(`builder, ${w} px, ${lang}: no Italian or Portuguese`, !(await p.$('input[data-multi="languages"][value="it"], input[data-multi="languages"][value="pt"]')));
     await p.fill('[data-k="guideName"]', 'Casa de prova'); await settle(p, 700);   // anything saved carries the languages with it
     const saved = () => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('porta-onboarding-v1')).A.languages; } catch (e) { return null; } });
-    ok(`builder, ${w} px: the guide's first language is the host's own (${lang})`, ((await saved()) || [])[0] === lang && (await saved()).length === 6, JSON.stringify(await saved()));
+    ok(`builder, ${w} px, ${lang}: the guide's one language is the host's own (${lang})`, ((await saved()) || []).join() === lang, JSON.stringify(await saved()));
     const card = await p.textContent('.card').catch(() => '');
-    ok(`builder, ${w} px: the step says in one line (${lang}) that guests read it in their own language, translated for them`, card.includes(SAYS[lang][0]) && !/Claude|\bAI\b|\bIA\b/.test(card), card.slice(0, 300));
-    ok(`builder, ${w} px: no welcome line is asked for (guests never saw it), an old one read without error`, !(await p.$('[data-k="tagline"]')) && !card.includes(SAYS[lang][1]));
+    ok(`builder, ${w} px, ${lang}: the step says in one line the guide's language and invites to add the guests' languages`, card.includes(SAYS[lang][0]) && !/Claude|\bAI\b|\bIA\b/.test(card), card.slice(0, 300));
+    ok(`builder, ${w} px, ${lang}: no welcome line is asked for (guests never saw it), an old one read without error`, !(await p.$('[data-k="tagline"]')) && !card.includes(SAYS[lang][1]));
     if (w === 1024) await p.screenshot({ path: join(SHOTS, 'name-and-languages-1024.png'), fullPage: true });
-    for (const l of ['en', 'es', 'fr', 'ca', 'de', 'nl']) { await p.locator(`label.chip:has(input[data-multi="languages"][value="${l}"])`).click(); await settle(p, 100); }
+    // A ticked language looks ticked (Yohann, 1 Dec 2026: a host read the filled chips as off): filled, a tick inside; unticked: an outline, no mark
+    const chipLook = () => p.$$eval('input[data-multi="languages"]', els => els.map(e => { const s = e.nextElementSibling, c = getComputedStyle(s), b = getComputedStyle(s, '::before'), lab = e.closest('label').getBoundingClientRect(), r = s.getBoundingClientRect();
+      return { on: e.checked, fill: c.backgroundColor, tick: b.content !== 'none' && b.content !== 'normal' && parseFloat(b.height) > 0, inside: r.left >= lab.left - 1 && r.right <= lab.right + 1, r: [r.left, r.top, r.right, r.bottom] }; }));
+    const add = lang === 'nl' ? 'de' : 'nl';
+    { await p.locator(`label.chip:has(input[data-multi="languages"][value="${add}"])`).click(); await settle(p, 700);
+      const L = await chipLook(), on = L.filter(x => x.on), off = L.filter(x => !x.on), clear = x => /rgba\(0, 0, 0, 0\)|transparent/.test(x.fill);
+      const hit = L.some((a, i) => L.slice(i + 1).some(b => a.r[2] > b.r[0] + 1 && b.r[2] > a.r[0] + 1 && a.r[3] > b.r[1] + 1 && b.r[3] > a.r[1] + 1));
+      ok(`builder, ${w} px, ${lang}: a ticked language is filled with a tick inside, an unticked one an outline with no mark, no chip on another`, on.length === 2 && off.length === 4 && on.every(x => x.tick && !clear(x) && x.inside) && off.every(x => !x.tick && clear(x)) && !hit, JSON.stringify(L));
+      ok(`builder, ${w} px, ${lang}: a host adds a language: saved after their own`, ((await saved()) || []).join() === lang + ',' + add, JSON.stringify(await saved()));
+      if (w === 1280) await p.screenshot({ path: join(SHOTS, 'name-and-languages-es-1280.png'), fullPage: true });
+      await p.locator(`label.chip:has(input[data-multi="languages"][value="${add}"])`).click(); await settle(p, 150); }
+    await p.locator(`label.chip:has(input[data-multi="languages"][value="${lang}"])`).click(); await settle(p, 700);
     const left = await p.$$eval('input[data-multi="languages"]:checked', els => els.map(e => e.value));
-    await settle(p, 700);
-    ok(`builder, ${w} px: a host may untick, one language always stays`, left.length === 1 && ((await saved()) || []).join() === left.join(), `${left.join()} saved ${JSON.stringify(await saved())}`);
-    ok(`builder, ${w} px: languages, no page errors`, !errors.length, errors.join(' | '));
+    ok(`builder, ${w} px, ${lang}: one language always stays (the last one cannot be unticked)`, left.join() === lang && ((await saved()) || []).join() === lang, `${left.join()} saved ${JSON.stringify(await saved())}`);
+    ok(`builder, ${w} px, ${lang}: languages, no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // The maker's language switched: before the host touches the chips the default follows it; once touched, their choice stays.
+  { const a = { ...B.answers, sourceLang: 'es' }; delete a.languages; delete a._langAuto;
+    const { ctx, p, errors } = await open(browser, { ...B, answers: a }, 1280, 860, { 'porta-lang-v1': 'es' });
+    await p.goto('http://editor.test/#guide'); await ready(p); await go(p, '#guide');
+    const ticked = () => p.$$eval('input[data-multi="languages"]:checked', els => els.map(e => e.value).join());
+    const saved = () => p.evaluate(() => { try { return (JSON.parse(localStorage.getItem('porta-onboarding-v1')).A.languages || []).join(); } catch (e) { return null; } });
+    const before = await ticked();
+    await p.locator('header.top select[data-uilang]').first().selectOption('fr'); await settle(p, 700);
+    ok('languages: the maker switched from Spanish to French before the chips are touched, the default follows (es -> fr), on screen and saved', before === 'es' && (await ticked()) === 'fr' && (await saved()) === 'fr', `${before} -> ${await ticked()}, saved ${await saved()}`);
+    ok('languages: the line above the chips names French, in French', ((await p.textContent('.f:has(input[data-multi="languages"]) .hint').catch(() => '')) || '').includes('Votre guide est écrit en français.'));
+    await p.locator('label.chip:has(input[data-multi="languages"][value="de"])').click(); await settle(p, 700);
+    await p.locator('header.top select[data-uilang]').first().selectOption('ca'); await settle(p, 700);
+    ok('languages: once the host ticked one, switching the maker (fr -> ca) keeps their choice', (await ticked()) === 'fr,de' && (await saved()) === 'fr,de', `${await ticked()}, saved ${await saved()}`);
+    ok('languages: switching, no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // Answers that already have their languages keep them (a draft begun before 1 Dec 2026 with the six).
+  { const a = { ...B.answers, sourceLang: 'es', languages: ['es', 'en', 'fr', 'ca', 'de', 'nl'] }; delete a._langAuto;
+    const { ctx, p, errors } = await open(browser, { ...B, answers: a }, 1280, 860, { 'porta-lang-v1': 'fr' });
+    await p.goto('http://editor.test/#guide'); await ready(p); await go(p, '#guide');
+    ok('languages: a draft with its six languages keeps them, whatever the maker\'s language', (await p.$$eval('input[data-multi="languages"]:checked', els => els.length)) === 6);
+    ok('languages: a kept draft, no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // A guide in one language passes Review and send: nothing asks for more languages.
+  { const a = { ...B.answers, sourceLang: 'es', languages: ['es'], consent: true }; delete a._langAuto;
+    const { ctx, p, errors } = await open(browser, { ...B, answers: a }, 1280, 860, { 'porta-lang-v1': 'en' });
+    await p.goto('http://editor.test/#send'); await ready(p); await go(p, '#send'); await settle(p, 500);
+    const todo = await p.textContent('.foot .todo').catch(() => '');
+    ok('languages: one language ticked, Review and send asks for no language', todo !== null && !/language/i.test(todo), todo);
+    ok('languages: one language, Review and send, no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
   // ---- The builder, just after the listing was read ----
   { const { ctx, p, errors } = await open(browser, B, 360, 780);
@@ -1728,7 +1774,7 @@ async function gBuilder() {
     ok(`name of a pick, builder, ${tag}: left empty, the row says so under the place found, once the host moves on`, /No name yet: type it, or we look it up in an open directory\./.test(await p.textContent(at(n2)).catch(() => '')) && await p.isVisible(`${at(n2)} .pl-nn`));
     await go(p, '#send'); await settle(p, 300);
     const rv = await p.$$eval('.rv-nn', els => els.map(e => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), links: [...e.querySelectorAll('a')].map(a => a.getAttribute('href')) }))).catch(() => []);
-    ok(`name of a pick, builder, ${tag}: Review lists the places with no name, in one sentence, with a link to their step`, rv.length === 1 && /^Places with no name yet\s*We look their names up in an open directory; any we do not find waits in your editor for you to name it\./.test(rv[0].t) && rv[0].links.join() === '#favourites', JSON.stringify(rv));
+    ok(`name of a pick, builder, ${tag}: Review lists the places with no name, in one sentence, with a link to their step`, rv.length === 1 && /^Places we will name for you\s*You picked these on the map without typing a name: we find their names when we build your guide, and any we cannot find waits in your editor\./.test(rv[0].t) && !/open directory/.test(rv[0].t) && rv[0].links.join() === '#favourites', JSON.stringify(rv));
     ok(`name of a pick, builder, ${tag}: Review, nothing overlaps`, !(await rowClash(p, '.rv-nn', ['b', '.hint', 'a'])).length, (await rowClash(p, '.rv-nn', ['b', '.hint', 'a'])).join('; '));
     await p.$eval('.rv-nn', e => e.scrollIntoView({ block: 'center' })).catch(() => {}); await settle(p, 300); await p.screenshot({ path: join(SHOTS, `review-nameless-${w}.png`) });
     await go(p, '#favourites'); await settle(p, 250);
@@ -2671,6 +2717,9 @@ async function gWow() {
     await settle(p, 2600); await p.screenshot({ path: join(SHOTS, 'wow-desktop.png') });
     await go(p, '#known'); await settle(p, 300);
     ok('desktop: the phone sits next to the step', await p.$eval('.side-phone', e => getComputedStyle(e).display !== 'none').catch(() => false));
+    { const cap = await p.evaluate(() => { const e = document.querySelector('.side-phone .ph-cap'); if (!e) return null; const lh = parseFloat(getComputedStyle(e).lineHeight) || 18, rs = [...e.children].map(x => x.getBoundingClientRect());
+        return { b: (e.querySelector('b') || {}).textContent, lines: [...e.children].reduce((n, x) => n + Math.round(x.getBoundingClientRect().height / (parseFloat(getComputedStyle(x).lineHeight) || lh)), 0), apart: rs.length < 2 || rs[0].bottom <= rs[1].top + 0.5 }; });
+      ok('desktop: under the phone beside the step, "A preview, not your finished guide" in bold first, at most three lines, nothing on another', !!cap && cap.b === 'A preview, not your finished guide' && cap.lines <= 3 && cap.apart, JSON.stringify(cap)); }
     await p.fill('[data-k="wifiName"]', 'Casa Test Wifi'); await p.fill('[data-k="wifiPassword"]', 'pass-1234'); await settle(p, 900);
     const shown = await inPhone(p, d => d.body.textContent);
     ok('desktop: typing the Wi-Fi updates the phone', /Casa Test Wifi/.test(shown || ''), (shown || '').slice(0, 60));

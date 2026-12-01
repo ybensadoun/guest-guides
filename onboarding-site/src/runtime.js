@@ -502,19 +502,27 @@ function feedbackPageHTML(){
 
 /* ---------- Render ---------- */
 let lastRoute = null;
-// A guide is in the engine's six languages (Yohann: "always kept in sync"; quick for the host: never an empty form): all six
-// are ticked for a new guide, the host's own language first (the guide's first language), and one always stays ticked.
-// Answers from before 22 Nov 2026 with none, or only Italian or Portuguese, get the six too; the generator does the same.
+// A new guide is in the language the host uses the maker in, alone (Yohann, 1 Dec 2026: "Only the host's own"; 27 Nov:
+// "by default, we only select the same language that the main user is using in the guest guide maker"; until then the six
+// were ticked, 22 Nov 2026, and a host took the filled chips for off). The host ticks the languages their guests read; one
+// always stays ticked. While the host has not touched the chips (A._langAuto), the default follows the maker's language;
+// once they tick or untick one, their choice is kept. Answers that already have languages keep them; answers from before
+// 22 Nov 2026 with none get the six from the generator and the worker, as before.
 const SIX_LANGS = ['en', 'es', 'fr', 'ca', 'de', 'nl'];
 function langsDefault(){
   // Only on answers someone has started (a listing read, a name typed): an empty device stays empty, or the account would
   // take it for a guide begun here (account.js, local) and not load the house's own answers.
   if (!Object.entries(A).some(([k, x]) => !k.startsWith('_') && k !== 'languages' && (Array.isArray(x) ? x.length : x && typeof x === 'object' ? Object.keys(x).length : String(x ?? '').trim()))) return;
+  const own = SIX_LANGS.includes(UIL) ? UIL : 'en';
   const kept = (Array.isArray(A.languages) ? A.languages : []).filter(l => SIX_LANGS.includes(l));
-  if (kept.length) { if (kept.length !== A.languages.length) A.languages = kept; return; }
-  const own = SIX_LANGS.includes(A.sourceLang) ? A.sourceLang : SIX_LANGS.includes(UIL) ? UIL : 'en';
-  A.languages = [own, ...SIX_LANGS.filter(l => l !== own)];
+  if (kept.length && !A._langAuto) { if (kept.length !== A.languages.length) A.languages = kept; return; }
+  if (kept.length === 1 && kept[0] === own) return;
+  A.languages = [own]; A._langAuto = true;
 }
+// The maker's language switched before the host touched the chips: the default follows it, on the step in view too.
+addEventListener('porta-lang', () => { if (CM.on || !A._langAuto) return; const was = (A.languages || []).join(); langsDefault(); if ((A.languages || []).join() !== was) { queueSave(); render(); } });
+// The line above the chips: the guide's language, then the invitation.
+const LANG_SAY = { en: 'Your guide is written in English. Add the languages your guests read.', es: 'Your guide is written in Spanish. Add the languages your guests read.', fr: 'Your guide is written in French. Add the languages your guests read.', ca: 'Your guide is written in Catalan. Add the languages your guests read.' };
 function render(){
   if (/(^|[#&])(access_token|error_description)=/.test(location.hash)) return;   // a sign-in link: accountBoot reads it first
   if (!CM.on) langsDefault();
@@ -579,6 +587,7 @@ document.addEventListener('change', e => {
   if ((t.dataset.multi || t.dataset.radio) && A._pre && A._pre[t.dataset.multi || t.dataset.radio]) { const p = { ...A._pre }; delete p[t.dataset.multi || t.dataset.radio]; A._pre = p; }
   if (t.dataset.multi === 'interests') { A._interestsHost = true; delete A._seaAuto; }   // the host's own chips: nothing ticks them for them again (start.js seaFromResearch, applyDraft)
   if (t.dataset.multi === 'languages' && !t.checked && (A.languages || []).filter(l => l !== t.value).length === 0) { t.checked = true; return; }   // one language always stays
+  if (t.dataset.multi === 'languages') delete A._langAuto;   // the host's own choice: never reset by the maker's language again
   if (t.dataset.multi) { const k = t.dataset.multi, cur = new Set(A[k] || []); t.checked ? cur.add(t.value) : cur.delete(t.value); set(k, [...cur]); softRefresh(); }
   else if (t.dataset.radio) { set(t.dataset.radio, t.value); softRefresh(); refreshSend(); }
   else if (t.dataset.k && t.tagName === 'SELECT') { set(t.dataset.k, t.value); softRefresh(); }
