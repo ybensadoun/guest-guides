@@ -104,7 +104,8 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .chip input[data-multi="languages"]:checked+span::before{content:"";flex:none;box-sizing:border-box;width:6px;height:11px;margin:-3px 3px 0 1px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 
 /* Swipe cards */
-/* Only you know (start.js knownHTML): four parts in one card, each ticked once answered */
+/* Only you know (start.js knownHTML): Wi-Fi, arrival and the local tips in one card, each ticked once answered; Rubbish and
+   Getting around (rubbishStepHTML, transportStepHTML, 1 Dec 2026) in the same card, one part each (.kn-one) */
 .kn-card{gap:0;padding-block:6px}
 .kn-part{display:flex;flex-direction:column;gap:10px;padding:20px 0;border-top:1.5px solid var(--line)}
 .kn-part:first-child{border-top:0}
@@ -119,6 +120,7 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .tx-note{margin:6px 0 0}   /* the typed taxi has no number we can read */
 .kn-foot{margin:0;padding:16px 0 14px;border-top:1.5px solid var(--line)}   /* what is added for the host: 112, hospital, pharmacy */
 .kn-card .opt{display:none}   /* everything here is optional: the header says so once */
+.kn-card.kn-one{padding-block:clamp(18px,4vw,26px);gap:18px}.kn-one > .kn-foot{border-top:0;padding:0}   /* Rubbish, Getting around: one part, the card's own room */
 /* Places nearby: one big card at a time, the next ones behind it; dragged with a finger, or the buttons, or the arrow keys */
 .sw{display:grid;gap:14px;--sw-ph:clamp(180px,28vh,320px);--sw-lh:20px;--sw-h:calc(var(--sw-ph) + 2 * var(--sw-lh) + 23px)}
 /* One height for every card (fault 3, 12 Nov 2026): the photo plus a band of two lines of words at most, so the buttons

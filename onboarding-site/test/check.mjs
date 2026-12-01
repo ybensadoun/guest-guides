@@ -236,7 +236,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -573,7 +573,7 @@ async function gNoAccount() {
     await p.keyboard.press('Escape'); await settle(p, 200);
     ok('Save my guide: Escape closes it, nothing lost', !(await p.$('#acct')) && (await p.evaluate(() => location.hash)) === '#yours');
     await signUpNow(p); await settle(p, 1500);
-    await go(p, '#known'); await p.fill('[data-k="wifiName"]', 'Visitor wifi'); await settle(p, 2500);
+    await go(p, '#onlyyou'); await p.fill('[data-k="wifiName"]', 'Visitor wifi'); await settle(p, 2500);
     const h = Object.values(rows)[0] || { answers: {} };
     ok('after the account: the answers from this device are the account\'s house, the first step, and what is typed then goes to it', Object.keys(rows).length === 1 && h.answers.wifiName === 'Visitor wifi' && h.answers._research === AREA_ID && h.answers.listingUrl === 'https://www.airbnb.com/rooms/12345678' && !!(await p.$('.logoutTop')) && /Saved to your account/.test(await p.textContent('#saveState').catch(() => '')), calls.join(', '));
     ok('after the account: the full research of the area starts in the background, for the house\'s point, and travels with the answers', calls.includes('job research ' + A0.lat) && h.answers._researchJob === JOB_ID, calls.join(', '));
@@ -970,6 +970,14 @@ async function gResearchDeck() {
     ok(`${tag}: the time left from when the research began ("Quedan unos 3 min."), and that the host can go on`, !!a1 && a1.left === 'Quedan unos 3 min.' && /Puedes seguir con el paso siguiente: te esperarán aquí\./.test(a1.words), a1 && a1.left);
     ok(`${tag}: the waiting card takes the card's place, its words fit in it, no sideways scroll`, !!a1 && (await top('.sw-more')) === cardTop && a1.fits && a1.wide <= 0, `${cardTop} -> ${await top('.sw-more')} ${JSON.stringify(a1 && [a1.fits, a1.wide])}`);
     await p.locator('.sw-more').scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: join(SHOTS, `deck-waiting-es-${w}.png`) });
+    // The step's status meanwhile (1 Dec 2026): never "Hecho" while more places are on their way, and Review and send does
+    // not list it as left to do.
+    { const st = await p.evaluate(() => ({ pill: ((document.querySelector('.mhead .pill') || {}).textContent || '').trim(), rail: ((document.querySelector('.rail a.si[href="#nearby"] .sl') || {}).textContent || '').trim() }));
+      ok(`${tag}: meanwhile the step reads "Buscando", never "Hecho", in its header${w > 900 ? ' and the list of steps' : ''}`, st.pill === 'Buscando' && (w < 900 || st.rail === 'Buscando'), JSON.stringify(st));
+      await go(p, '#send'); await settle(p, 300);
+      const rv = await p.$$eval('.rv-open:not(.rv-nn) a', as => as.map(a => a.getAttribute('href'))).catch(() => []);
+      ok(`${tag}: Review and send does not list Attractions as left to do while it searches`, !rv.includes('#nearby'), rv.join(' '));
+      await go(p, '#nearby'); await p.waitForSelector('.sw-more', { timeout: 5000 }).catch(() => {}); await settle(p, 300); }
     // Past its usual time: no number, and only the line changes (the sign is not drawn again).
     await p.evaluate(() => { document.querySelector('.sw-more .spin').dataset.same = '1'; }); job = { ...job, created_at: ago(300) };
     await p.waitForFunction(() => ((document.querySelector('.sw-more .sw-left') || {}).textContent || '') === 'Ya casi están.', null, { timeout: 12000 }).catch(() => {});
@@ -1658,33 +1666,43 @@ async function gBuilder() {
     const readyLabels = await p.$$eval('.sheet .si', els => els.map(e => [e.querySelector('.st')?.textContent, e.querySelector('.sl')?.textContent]));
     await p.screenshot({ path: join(SHOTS, 'builder-steps-360.png') });
     await p.click('.sheet-x');
-    await go(p, '#known');
+    // What only the host knows, in three steps (Yohann, 25 Nov 2026): Rubbish, Getting around, Only you know.
+    await go(p, '#onlyyou');
     const parts = await p.$$eval('.kn-part h2', els => els.map(e => e.textContent).join(' | '));
-    ok('builder: "Only you know" is one step for Wi-Fi, arrival, rubbish and the taxi, and the four steps are gone from the list', parts === 'Wi-Fi | Arrival and parking | Rubbish | Getting around'
-      && !(await p.$$eval('.rail a.si .st', els => els.map(e => e.textContent))).some(t => /^(Wi-Fi|Arrival and parking|Rubbish|Getting around|Contacts|Your style)$/.test(t)), parts);
-    ok('builder: no host phone, first name or backup contact is asked for', !(await p.$('[data-k="hostPhone"], [data-k="hostName"], [data-k="backupContact"]')) && !!(await p.$('[data-part="contacts"] [data-k="taxi"]')));
+    const railSt = await p.$$eval('.rail a.si .st', els => els.map(e => e.textContent));
+    ok('builder: "Only you know" holds Wi-Fi, arrival and the local tips, and none of them is a step of its own', parts === 'Wi-Fi | Arrival and parking | Local tips'
+      && !railSt.some(t => /^(Wi-Fi|Arrival and parking|Local tips|Contacts|Your style)$/.test(t)), parts);
+    ok('builder: no host phone, first name or backup contact is asked for', !(await p.$('[data-k="hostPhone"], [data-k="hostName"], [data-k="backupContact"]')));
     ok('builder: an empty "Only you know" offers Later, not Done', /Later/.test(await barText(p)) && !/Done/.test(await barText(p)), await barText(p));
-    ok('builder: Rubbish asks how it is collected before anything else', (await p.$$eval('[data-part="rubbish"] .f', els => els.length)) === 1);
+    await go(p, '#rubbish');
+    ok('builder: Rubbish is a step of its own that asks how it is collected before anything else', (await p.textContent('.mhead h1')) === 'Garbage and recycling' && (await p.$$eval('.rubbish-page .card .f', els => els.length)) === 1);
+    ok('builder: an empty Rubbish offers Later, not Done', /Later/.test(await barText(p)) && !/Done/.test(await barText(p)), await barText(p));
+    await go(p, '#transport');
+    ok('builder: Getting around is a step of its own with the taxi', (await p.textContent('.mhead h1')) === 'Getting around' && !!(await p.$('.transport-page [data-k="taxi"]')));
+    await go(p, '#onlyyou');
     await p.fill('[data-k="wifiName"]', 'Test network').catch(() => {}); await p.fill('[data-k="wifiPassword"]', 'test-password').catch(() => {}); await settle(p, 600);
-    ok('builder: an answered part is ticked and counted, the step still offers Later', !!(await p.$('#kn_wifi .kn-ok')) && /1 of 4 done/.test(await p.textContent('.rail a.si[href="#known"]')) && /Later/.test(await barText(p)));
-    await p.fill('[data-k="arrival"]', 'Park under the pine tree.'); await p.click('input[name="rubbishMode"][value="Bins collected at the house"]', { force: true }); await settle(p, 500);
-    ok('builder: choosing how rubbish is collected keeps the choice and opens its questions', (await p.$eval('input[name="rubbishMode"]:checked', e => e.value).catch(() => '')) === 'Bins collected at the house' && (await p.$$eval('[data-part="rubbish"] .f', els => els.length)) > 2);
-    await settle(p, 600);
-    ok('builder: the three that matter answered, the step is done and offers Next (the taxi is optional)', /Next/.test(await barText(p)) && !/Later/.test(await barText(p)) && (await p.$$eval('.kn-ok', els => els.length)) === 3, await barText(p));
+    ok('builder: an answered part is ticked and counted, the step still offers Later', !!(await p.$('#kn_wifi .kn-ok')) && /1 of 3 done/.test(await p.textContent('.rail a.si[href="#onlyyou"]')) && /Later/.test(await barText(p)));
+    await p.fill('[data-k="arrival"]', 'Park under the pine tree.'); await settle(p, 600);
+    ok('builder: Wi-Fi and arrival answered, the step is done and offers Next (the local tips are optional)', /Next/.test(await barText(p)) && !/Later/.test(await barText(p)) && (await p.$$eval('.kn-ok', els => els.length)) === 2, await barText(p));
     ok('builder, 360 px: "Only you know" has no sideways scroll', (await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
     await p.screenshot({ path: join(SHOTS, 'known-360.png'), fullPage: true });
+    await go(p, '#rubbish');
+    await p.click('input[name="rubbishMode"][value="Bins collected at the house"]', { force: true }); await settle(p, 500);
+    ok('builder: choosing how rubbish is collected keeps the choice, opens its questions, and the step is done', (await p.$eval('input[name="rubbishMode"]:checked', e => e.value).catch(() => '')) === 'Bins collected at the house' && (await p.$$eval('.rubbish-page .card .f', els => els.length)) > 2
+      && /Done/.test(await p.textContent('.rail a.si[href="#rubbish"]')), await p.textContent('.rail a.si[href="#rubbish"]'));
+    ok('builder, 360 px: Rubbish has no sideways scroll', (await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
     await go(p, '#stay');
     const stay = await barText(p);
     ok('builder: a filled-in step needs no Done, offers Next', /Next/.test(stay) && !/Done/.test(stay), stay);
     const st = readyLabels.find(([t]) => /Check-in/.test(t || ''));
     ok('builder: a filled-in step not looked at yet says Review, not finished', !!st && st[1] === 'Review', st ? st.join(': ') : 'no Check-in step');
     // The whole path: Needs you, then every filled-in step in order, then Review, one Next at a time.
-    await go(p, '#known');
+    await go(p, '#onlyyou');
     ok('builder: once looked at, it says Checked', /Checked/.test(await p.textContent('.rail a.si[href="#stay"]').catch(() => '')));
     const path = []; for (let i = 0; i < 16; i++) { const a = await p.$('#navbar a.nb.primary'); if (!a) break; const h = await a.getAttribute('href'); path.push(h); await go(p, h); if (h === '#send') break; }
     const filled = await p.$$eval('.rail a.si', els => els.map(e => e.getAttribute('href')));
-    ok('builder: after the last "Needs you" step comes the first filled-in step, not Review', path[0] === filled[filled.indexOf('#known') + 1] && path[0] !== '#send', path.join(' '));
-    ok('builder: Next goes through every filled-in step, then to Review', path[path.length - 1] === '#send' && path.length === filled.length - filled.indexOf('#known') - 1, path.join(' '));
+    ok('builder: after the last "Needs you" step comes the first filled-in step, not Review', path[0] === filled[filled.indexOf('#onlyyou') + 1] && path[0] !== '#send', path.join(' '));
+    ok('builder: Next goes through every filled-in step, then to Review', path[path.length - 1] === '#send' && path.length === filled.length - filled.indexOf('#onlyyou') - 1, path.join(' '));
     ok('builder: Review has no survey, email or notes, and nothing asks for feedback', !(await p.$('.survey, [data-k="email"], [data-k="notes"], .sum')) && !(await p.$('.notebox')), '');
     ok('builder: Review shows the web address and what is still worth a look', !!(await p.$('#f_slug')) && !!(await p.$('.rv-open a')));
     ok('builder, 360 px: Review has no sideways scroll', (await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
@@ -1692,7 +1710,7 @@ async function gBuilder() {
     await go(p, '#nearby');
     ok('builder: Attractions has one way to add a place, as rows, and no second box', !!(await p.$('#pl_favDo .pl-row input')) && !(await p.$('[data-k="favourites"]')));
     await go(p, '#favourites');
-    ok('builder: Eat and drink says what happens, with no "would not recommend" box', !(await p.$('[data-k="avoidPlaces"]')) && /House guide/.test(await p.textContent('.card').catch(() => '')));
+    ok('builder: Eat and drink holds places only: no "would not recommend" box, no local tips (they are in Only you know)', !(await p.$('[data-k="avoidPlaces"]')) && !(await p.$('[data-k="localTips"]')) && /Guests see exactly this list/.test(await p.textContent('.mhead').catch(() => '')));
     await go(p, '#guide');
     ok('builder: no welcome line is asked for (22 Nov 2026: guests never saw it), and "Who usually stays" moved to Your area', !(await p.$('[data-k="tagline"]')) && !(await p.$('[data-multi="guests"]')));
     await p.screenshot({ path: join(SHOTS, 'guide-step-360.png'), fullPage: true });
@@ -2165,7 +2183,7 @@ async function gTaxis() {
     const fr = lang === 'fr', ans = { ...B.answers, _researchJob: JID, taxi: '' }; delete ans.taxis; delete ans._taxisTouched;
     const { ctx, p, errors } = await open(browser, { ...B, answers: ans }, w, h, fr ? { 'porta-lang-v1': 'fr' } : {}); let job = { status: 'running', result: null };
     await ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => r.request().method() === 'POST' ? json(r, [{ id: JID, status: 'queued' }]) : json(r, [job]));
-    await p.goto('http://editor.test/#known'); await ready(p); await settle(p, 400);
+    await p.goto('http://editor.test/#transport'); await ready(p); await settle(p, 400);
     ok(`taxis, builder, ${tag}: before the research answers, the taxi field alone as before, nothing waiting`, !(await p.$('#txf')) && !!(await p.$('#f_taxi')) && !/looking|cherch|buscando|buscant/i.test(await textNow(p, '#f_taxi', '')) && !(Array.isArray((await stored(p)).taxis)));
     job = { status: 'running', result: { taxis: FAKE(A0), apps: AX_FOUND } };
     await p.waitForSelector('#txf', { timeout: 15000 }).catch(() => {}); await settle(p, 1300, { net: false });
@@ -2188,11 +2206,11 @@ async function gTaxis() {
     ok(`taxis, builder, ${tag}: another one ticked is kept`, cmpSame(((await stored(p)).taxis || []).map(t => t.id), ['tx-rec-3']));
     await p.fill('#f_taxi', 'Taxi Mine 900 000 099'); await p.keyboard.press('Tab'); await settle(p, 1300);
     { const A2 = await stored(p); ok(`taxis, builder, ${tag}: the host's own taxi typed beside it, both kept`, A2.taxi === 'Taxi Mine 900 000 099' && cmpSame((A2.taxis || []).map(t => t.id), ['tx-rec-3']), JSON.stringify({ taxi: A2.taxi, taxis: (A2.taxis || []).map(t => t.id) })); }
-    if (w > 900) { await inPhone(p, d => { const b = d.querySelector('[data-pv="emergency"]'); b && b.click(); return 1; }); await settle(p, 500);
+    if (w > 900) { await settle(p, 500);   // the phone beside Getting around shows its page (1 Dec 2026; the Emergencies page until then)
       const ph = ((await inPhone(p, d => d.body.textContent)) || '').replace(/\s+/g, ' ');
-      ok(`taxis, builder, ${tag}: the phone shows the ticked taxi where it showed the typed one`, /Taxi\s*Taxi Prova 3/.test(ph) && /Taxi Mine/.test(ph), ph.slice(0, 200)); }
+      ok(`taxis, builder, ${tag}: the phone shows Getting around's page with the ticked taxi and the typed one`, /Taxi\s*Taxi Prova 3/.test(ph) && /Taxi Mine/.test(ph) && !!(await inPhone(p, d => !!d.querySelector('.pv-back'))), ph.slice(0, 200)); }
     // Back to the step: the ticks as the host left them.
-    await p.goto('http://editor.test/#home'); await settle(p, 300); await p.goto('http://editor.test/#known'); await settle(p, 500);
+    await p.goto('http://editor.test/#home'); await settle(p, 300); await p.goto('http://editor.test/#transport'); await settle(p, 500);
     { const r3 = await rows(p); ok(`taxis, builder, ${tag}: coming back, the ticks are as the host left them, without the mark`, cmpSame(r3.map(x => x.on), [false, false, true, false]) && !(await p.$('#l_txf .frm')), JSON.stringify(r3)); }
     ok(`taxis, builder, ${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
@@ -2201,7 +2219,7 @@ async function gTaxis() {
   { const ans = { ...B.answers, _researchJob: JID, taxi: '' }; delete ans.taxis;
     const { ctx, p, errors } = await open(browser, { ...B, answers: ans }, 360, 780);
     await ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => json(r, [{ status: 'done', result: { taxis: [] } }]));
-    await p.goto('http://editor.test/#known'); await ready(p); await settle(p, 1500);
+    await p.goto('http://editor.test/#transport'); await ready(p); await settle(p, 1500);
     ok('taxis, builder: none found, the field alone as before, nothing kept', !(await p.$('#txf')) && !Array.isArray((await stored(p)).taxis) && !errors.length);
     await ctx.close(); }
   // ---- The editor ----
@@ -2776,7 +2794,7 @@ async function gWow() {
     await p.fill('#st_url', 'https://www.airbnb.com/rooms/12345678'); await p.click('#startGo');
     await p.waitForFunction(() => /Your guide is written/.test((document.getElementById('yoursTx') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
     await settle(p, 2600); await p.screenshot({ path: join(SHOTS, 'wow-desktop.png') });
-    await go(p, '#known'); await settle(p, 300);
+    await go(p, '#onlyyou'); await settle(p, 300);
     ok('desktop: the phone sits next to the step', await p.$eval('.side-phone', e => getComputedStyle(e).display !== 'none').catch(() => false));
     { const cap = await p.evaluate(() => { const e = document.querySelector('.side-phone .ph-cap'); if (!e) return null; const lh = parseFloat(getComputedStyle(e).lineHeight) || 18, rs = [...e.children].map(x => x.getBoundingClientRect());
         return { b: (e.querySelector('b') || {}).textContent, lines: [...e.children].reduce((n, x) => n + Math.round(x.getBoundingClientRect().height / (parseFloat(getComputedStyle(x).lineHeight) || lh)), 0), apart: rs.length < 2 || rs[0].bottom <= rs[1].top + 0.5 }; });
@@ -2784,8 +2802,8 @@ async function gWow() {
     await p.fill('[data-k="wifiName"]', 'Casa Test Wifi'); await p.fill('[data-k="wifiPassword"]', 'pass-1234'); await settle(p, 900);
     const shown = await inPhone(p, d => d.body.textContent);
     ok('desktop: typing the Wi-Fi updates the phone', /Casa Test Wifi/.test(shown || ''), (shown || '').slice(0, 60));
-    await p.focus('[data-k="taxi"]'); await settle(p, 600);
-    ok('desktop: the phone shows the part being filled in (Getting around: the numbers)', /Emergency contacts/.test((await inPhone(p, d => (d.querySelector('.pv-page h2') || {}).textContent)) || ''));
+    await p.fill('[data-k="localTips"]', 'The market is quietest before ten.'); await settle(p, 900);
+    ok('desktop: the phone shows the part being filled in (Local tips: the tips as typed)', /Local tips/.test((await inPhone(p, d => (d.querySelector('.pv-page h2') || {}).textContent)) || '') && /quietest before ten/.test((await inPhone(p, d => d.body.textContent)) || ''));
     await p.screenshot({ path: join(SHOTS, 'step-with-phone-desktop.png') });
     const arrows = () => inPhone(p, d => { const a = d.querySelector('.pv-sec .ar'); return a ? getComputedStyle(a).display !== 'none' : null; });
     await go(p, '#look'); await settle(p, 700);   // The look shows the guide's home in the phone
@@ -4209,7 +4227,7 @@ async function gRubbish() {
   // at the top right beside the first field; no "Remove this place" button; the last place empties instead of going.
   for (const [w, h] of [[1280, 860], [360, 780]]) {
     const { ctx, p, errors } = await open(browser, B, w, h), tag = `rubbish, builder, containers, ${w}`;
-    await p.goto('http://editor.test/'); await ready(p); await go(p, '#known'); await settle(p, 400);
+    await p.goto('http://editor.test/'); await ready(p); await go(p, '#rubbish'); await settle(p, 400);
     await p.click('input[name="rubbishMode"][value="A mix of both"]', { force: true }); await settle(p, 500);
     await p.fill('.ct-row textarea', 'At the end of the lane'); await p.click('[data-ctadd]'); await settle(p, 400);
     await p.fill('.ct-row:nth-child(2) textarea', 'By the roundabout'); await settle(p, 300);
@@ -4236,6 +4254,94 @@ async function gRubbish() {
     const r = await rail(p);
     ok('rubbish, a guide with its page: the step is as it was (its kinds, no question, no note, not under "Needs you")', st.modes === 0 && st.cards > 0 && !st.note && st.pill !== 'Needs you' && !r.need.includes('Rubbish'), JSON.stringify(st));
     ok('rubbish, a guide with its page: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
+// What only the host knows, in three steps (Yohann, 25 Nov 2026, testing the builder in Spanish: "one for garbage, and then
+// another one for the rest, and then we should have a transportation section"; one step "Only you know" from 29 Oct to 1 Dec
+// 2026): Rubbish, Getting around, Only you know, in that order after Eat and drink, each with its own address, status, place
+// in the counter, Next and Back, and the phone showing its page; the local tips moved from Eat and drink to Only you know
+// (same answer); an old draft with the one step done, an old address (#known); Review and send. Spanish and French, 1280
+// and 360 px. Pictures in shots/known-split/ (and SPLIT_SHOTS, when set).
+async function gKnownSplit() {
+  const DIR = join(SHOTS, 'known-split'); mkdirSync(DIR, { recursive: true });
+  const shot = async (p, name, o = {}) => { await p.screenshot({ path: join(DIR, name), ...o }); if (env.SPLIT_SHOTS) { mkdirSync(env.SPLIT_SHOTS, { recursive: true }); await p.screenshot({ path: join(env.SPLIT_SHOTS, name), ...o }); } };
+  const clean = (more = {}) => { const a = { ...B.answers, taxi: '', localTips: '', ...more }; for (const k of ['taxis', 'apps', '_taxisTouched', '_appsTouched', 'rubbishSpots', 'rubbishPlan', 'rubbishTime', 'rubbishNotes']) if (!(k in more)) delete a[k]; return { ...B, answers: a }; };
+  const T = { es: { rub: 'Basura y reciclaje', tr: 'Cómo moverse', only: 'Lo que solo tú sabes', done: 'Hecho', later: 'Más tarde' }, fr: { rub: 'Poubelles et tri', tr: 'Se déplacer', only: 'Ce que vous seul savez', done: 'Terminé', later: 'Plus tard' } };
+  const steps = async (p, w) => { if (w > 900) return p.$$eval('.rail a.si', els => els.map(e => ({ h: e.getAttribute('href'), t: e.querySelector('.st').textContent, l: e.querySelector('.sl').textContent })));
+    await p.click('#openSteps'); await p.waitForSelector('.sheet .si', { timeout: 3000 }).catch(() => {});
+    const r = await p.$$eval('.sheet a.si', els => els.map(e => ({ h: e.getAttribute('href'), t: e.querySelector('.st').textContent, l: e.querySelector('.sl').textContent }))); await p.click('.sheet-x'); await settle(p, 150); return r; };
+  const bar = p => p.evaluate(() => ({ n: +((document.querySelector('#openSteps b') || {}).textContent || 0), of: ((document.getElementById('openSteps') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+    back: (document.querySelector('#navbar a.nb.ghost') || { getAttribute: () => null }).getAttribute('href'), next: (document.querySelector('#navbar .nbin > :last-child') || { getAttribute: () => null }).getAttribute('href') }));
+  const phoneH = p => inPhone(p, d => ((d.querySelector('.pv-page h2') || {}).textContent || '').trim());
+  const clear = (p, sel) => boxClear(p, sel, 'h1, h2, p, .lab, .hint, .chip span, .pill, b, small');
+  for (const [w, h, lang] of [[1280, 860, 'es'], [360, 780, 'es'], [1280, 860, 'fr'], [360, 780, 'fr']]) {
+    const t = T[lang], tag = `three steps, ${lang}, ${w} px`;
+    const { ctx, p, errors } = await open(browser, clean(), w, h, { 'porta-lang-v1': lang });
+    // An old address: the first of the three that needs the host.
+    await p.goto('http://editor.test/#known'); await ready(p); await settle(p, 500);
+    ok(`${tag}: the old address #known lands on Rubbish, the first of the three that needs the host`, (await p.evaluate(() => location.hash)) === '#rubbish' && (await textNow(p, '.mhead h1')) === t.rub, await p.evaluate(() => location.hash));
+    const L = await steps(p, w), hs = L.map(x => x.h), i = hs.indexOf('#rubbish');
+    ok(`${tag}: the three in order after Eat and drink, with their own names, under "Needs you"`, i > 0 && hs[i - 1] === '#favourites' && hs[i + 1] === '#transport' && hs[i + 2] === '#onlyyou' && L[i].t === t.rub && L[i + 1].t === t.tr && L[i + 2].t === t.only && !hs.includes('#known'), L.slice(i - 1, i + 3).map(x => x.h + ' ' + x.t + ' ' + x.l).join(' | '));
+    ok(`${tag}: each has its own status (Rubbish seen and empty: "${t.later}"; the other two not opened yet)`, L[i].l === t.later && L[i + 1].l !== t.done && L[i + 2].l !== t.done && L[i + 1].l !== '' && L[i + 2].l !== '', L.slice(i, i + 3).map(x => x.l).join(' | '));
+    // Next and Back across the three, and the counter.
+    const b1 = await bar(p);
+    ok(`${tag}: Rubbish is step ${i + 1} of ${L.length} in the counter (Review and send the last), Back to Eat and drink, Later to Getting around`, b1.n === i + 1 && b1.back === '#favourites' && b1.next === '#transport' && new RegExp(`\\b${L.length}$`).test(b1.of), JSON.stringify(b1));
+    ok(`${tag}: Rubbish asks how it is collected, and nothing overlaps or breaks a word`, (await p.$$eval('.rubbish-page .card .f', els => els.length)) === 1 && !(await clear(p, '.rubbish-page .col')).length, (await clear(p, '.rubbish-page .col')).join('; '));
+    if (w > 900) ok(`${tag}: the phone beside Rubbish shows the rubbish page`, (await phoneH(p)) === t.rub, await phoneH(p));
+    await shot(p, `rubbish-${lang}-${w}.png`, { fullPage: w < 900 });
+    if (w > 900 && lang === 'es') await shot(p, `rail-${lang}-${w}.png`, { clip: await p.$eval('.rail', e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }) });
+    await p.click('#navbar .nbin > :last-child'); await settle(p, 400);
+    const b2 = await bar(p);
+    ok(`${tag}: Getting around comes next, step ${i + 2}, Back to Rubbish, on to Only you know`, (await p.evaluate(() => location.hash)) === '#transport' && b2.n === i + 2 && b2.back === '#rubbish' && b2.next === '#onlyyou' && (await textNow(p, '.mhead h1')) === t.tr, JSON.stringify(b2));
+    ok(`${tag}: Getting around holds the taxi, and nothing overlaps or breaks a word`, !!(await p.$('.transport-page [data-k="taxi"]')) && !(await clear(p, '.transport-page .col')).length, (await clear(p, '.transport-page .col')).join('; '));
+    if (w > 900) ok(`${tag}: the phone beside Getting around shows its page`, (await phoneH(p)) === t.tr, await phoneH(p));
+    await shot(p, `transport-${lang}-${w}.png`, { fullPage: w < 900 });
+    await p.click('#navbar .nbin > :last-child'); await settle(p, 400);
+    const b3 = await bar(p);
+    ok(`${tag}: Only you know comes last of the three, step ${i + 3}, Back to Getting around`, (await p.evaluate(() => location.hash)) === '#onlyyou' && b3.n === i + 3 && b3.back === '#transport' && (await textNow(p, '.mhead h1')) === t.only, JSON.stringify(b3));
+    await p.goBack(); await settle(p, 400);
+    ok(`${tag}: the browser's back button goes back to Getting around`, (await p.evaluate(() => location.hash)) === '#transport');
+    await p.goForward(); await settle(p, 400);
+    if (w > 900) ok(`${tag}: the phone beside Only you know shows the Wi-Fi`, !!(await inPhone(p, d => !!d.querySelector('.wsheet'))));
+    // The local tips: last part of Only you know, the same answer as before.
+    const parts = await p.$$eval('.kn-part', els => els.map(e => e.dataset.part));
+    ok(`${tag}: Only you know holds Wi-Fi, arrival and the local tips, the tips last`, cmpSame(parts, ['wifi', 'arrival', 'tips']), parts.join(' '));
+    await p.fill('[data-k="localTips"]', 'Le marché est plus calme avant 10 h.'); await settle(p, 1300);
+    ok(`${tag}: the local tips typed in Only you know are the same answer (localTips)`, (await stored(p)).localTips === 'Le marché est plus calme avant 10 h.');
+    if (w > 900) ok(`${tag}: the phone shows the tips as typed`, /plus calme avant 10/.test((await inPhone(p, d => d.body.textContent)) || ''));
+    ok(`${tag}: nothing in Only you know overlaps or breaks a word`, !(await clear(p, '.known-page .col')).length, (await clear(p, '.known-page .col')).join('; '));
+    await shot(p, `onlyyou-${lang}-${w}.png`, { fullPage: w < 900 });
+    await go(p, '#favourites'); await settle(p, 300);
+    ok(`${tag}: Eat and drink holds places only, no local tips field`, !(await p.$('[data-k="localTips"]')) && !!(await p.$('[data-pladd="favEat"]')));
+    await shot(p, `favourites-${lang}-${w}.png`, { fullPage: w < 900 });
+    // Review and send: the two still empty are listed by their own names; the old step is nowhere.
+    await go(p, '#send'); await settle(p, 400);
+    const rv = await p.$$eval('.rv-open:not(.rv-nn) a', as => as.map(a => [a.getAttribute('href'), a.textContent]));
+    ok(`${tag}: Review and send lists Rubbish and Getting around by their names, not Only you know's old step`, rv.some(([x, y]) => x === '#rubbish' && y === t.rub) && rv.some(([x, y]) => x === '#transport' && y === t.tr) && !rv.some(([x]) => x === '#known'), rv.map(x => x.join(' ')).join(' | '));
+    await shot(p, `send-${lang}-${w}.png`, { fullPage: w < 900 });
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // An old draft with the one step marked done: the three are done, and #known then lands on Rubbish.
+  { const { ctx, p, errors } = await open(browser, clean({ _done: { listing: true, known: true }, _seen: ['known'], _last: 'known' }), 1280, 860);
+    await p.goto('http://editor.test/#known'); await ready(p); await settle(p, 500);
+    const L = await steps(p, 1280), st = id => (L.find(x => x.h === id) || {}).l;
+    ok('three steps, an old draft with "Only you know" done: the three read Done', st('#rubbish') === 'Done' && st('#transport') === 'Done' && st('#onlyyou') === 'Done', ['#rubbish', '#transport', '#onlyyou'].map(st).join(' | '));
+    ok('three steps, an old draft with all three done: #known lands on Rubbish', (await p.evaluate(() => location.hash)) === '#rubbish');
+    const A1 = await stored(p);
+    ok('three steps, an old draft: kept as the three steps, the old one gone, nothing else changed', A1._done && A1._done.rubbish && A1._done.transport && A1._done.onlyyou && !('known' in A1._done) && !(A1._seen || []).includes('known'), JSON.stringify({ done: A1._done, seen: A1._seen }));
+    ok('three steps, an old draft: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // An old draft partly done (the one step seen, the Wi-Fi given, rubbish answered): each of the three by what it holds;
+  // #known lands on the first that still needs the host (Getting around).
+  { const { ctx, p, errors } = await open(browser, clean({ _seen: ['known'], wifiName: 'Old wifi', wifiPassword: 'old-pass', rubbishMode: 'Shared containers in the street' }), 1280, 860);
+    await p.goto('http://editor.test/#known'); await ready(p); await settle(p, 500);
+    const L = await steps(p, 1280), st = id => (L.find(x => x.h === id) || {}).l;
+    ok('three steps, an old draft partly done: Rubbish Done, Getting around Later, Only you know 1 of 3 done', st('#rubbish') === 'Done' && st('#transport') === 'Later' && st('#onlyyou') === '1 of 3 done', ['#rubbish', '#transport', '#onlyyou'].map(st).join(' | '));
+    ok('three steps, an old draft partly done: #known lands on Getting around, the first that needs the host', (await p.evaluate(() => location.hash)) === '#transport', await p.evaluate(() => location.hash));
+    const A1 = await stored(p);
+    ok('three steps, an old draft partly done: the answers keep their keys', A1.wifiName === 'Old wifi' && A1.rubbishMode === 'Shared containers in the street');
+    ok('three steps, an old draft partly done: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
 async function gNightlifeColours() {

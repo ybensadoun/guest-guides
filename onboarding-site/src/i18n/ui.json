@@ -822,10 +822,10 @@
 "es": "Esto es una vista previa genérica, no el aspecto final.",
 "fr": "Ceci est un aperçu générique, pas le rendu final."
 },
-"We’ve prefilled your guide from your listing! You now just need to choose the look, pick the things to do, add your favourite places to eat and add what only you know to make it yours.": {
-"ca": "Hem omplert la guia amb el teu anunci! Ara només has de triar l’estil, escollir què fer, afegir els teus llocs preferits per menjar i el que només saps tu per fer-la teva.",
-"es": "¡Hemos rellenado tu guía con tu anuncio! Ahora solo tienes que elegir el estilo, escoger qué hacer, añadir tus sitios favoritos para comer y lo que solo tú sabes para hacerla tuya.",
-"fr": "Nous avons prérempli votre guide à partir de votre annonce ! Il ne vous reste qu’à choisir le style, sélectionner les choses à faire, ajouter vos adresses préférées pour manger et ce que vous seul savez pour le personnaliser."
+"We’ve prefilled your guide from your listing! You now just need to choose the look, pick the things to do, add your favourite places to eat, tell us how the rubbish works, check the taxis and add what only you know to make it yours.": {
+"ca": "Hem omplert la guia amb el teu anunci! Ara només has de triar l’estil, escollir què fer, afegir els teus llocs preferits per menjar, explicar-nos com funcionen les escombraries, revisar els taxis i afegir el que només saps tu per fer-la teva.",
+"es": "¡Hemos rellenado tu guía con tu anuncio! Ahora solo tienes que elegir el estilo, escoger qué hacer, añadir tus sitios favoritos para comer, contarnos cómo funciona la basura, revisar los taxis y añadir lo que solo tú sabes para hacerla tuya.",
+"fr": "Nous avons prérempli votre guide à partir de votre annonce ! Il ne vous reste qu’à choisir le style, sélectionner les activités, ajouter vos adresses préférées pour manger, nous dire comment fonctionnent les poubelles, vérifier les taxis et ajouter ce que vous seul savez pour le faire vôtre."
 },
 "You now just need to": {
 "ca": "Ara només has de",
@@ -861,6 +861,11 @@
 "ca": "Més tard",
 "es": "Más tarde",
 "fr": "Plus tard"
+},
+"Searching": {
+"ca": "Cercant",
+"es": "Buscando",
+"fr": "Recherche"
 },
 "Skip the rest": {
 "ca": "Omet la resta",
@@ -1117,10 +1122,15 @@
 "es": "Lo que solo tú sabes",
 "fr": "Ce que vous seul savez"
 },
-"Wi-Fi, arrival, rubbish, taxi": {
-"ca": "Wifi, arribada, escombraries, taxi",
-"es": "Wifi, llegada, basura, taxi",
-"fr": "Wifi, arrivée, déchets, taxi"
+"Wi-Fi, arrival, local tips": {
+"ca": "Wifi, arribada, consells locals",
+"es": "Wifi, llegada, consejos locales",
+"fr": "Wifi, arrivée, conseils locaux"
+},
+"Taxis and ride apps": {
+"ca": "Taxis i apps de transport",
+"es": "Taxis y apps de transporte",
+"fr": "Taxis et applis VTC"
 },
 "Your area": {
 "ca": "La teva zona",
@@ -1967,10 +1977,10 @@
 "es": "Una portada dibujada con los colores",
 "fr": "Une couverture dessinée à partir des couleurs"
 },
-"A few things we cannot find for you. Answer what you can: each one can wait.": {
-"ca": "Unes quantes coses que no podem trobar per tu. Respon el que puguis: tot pot esperar.",
-"es": "Algunas cosas que no podemos encontrar por ti. Responde lo que puedas: todo puede esperar.",
-"fr": "Quelques informations que nous ne pouvons pas trouver pour vous. Répondez à ce que vous pouvez : chacune peut attendre."
+"The Wi-Fi, the way in and your local tips: we cannot find them for you, and each one can wait.": {
+"ca": "El wifi, com entrar i els teus consells locals: no els podem trobar per tu, i tot pot esperar.",
+"es": "El wifi, cómo entrar y tus consejos locales: no podemos encontrarlos por ti, y todo puede esperar.",
+"fr": "Le wifi, l’accès à la maison et vos conseils locaux : nous ne pouvons pas les trouver pour vous, et chacun peut attendre."
 },
 "A mix of both": {
 "ca": "Una mica de tot",
@@ -2875,12 +2885,12 @@
 "How is rubbish collected where you are?": {
 "ca": "Com es recullen les escombraries on ets?",
 "es": "¿Cómo se recoge la basura donde estás?",
-"fr": "Comment les déchets sont-ils collectés chez vous ?"
+"fr": "Comment les déchets sont‑ils collectés chez vous ?"
 },
-"How it is collected and, for bins at the house, which day each one is emptied.": {
-"ca": "Com es recullen i, si són cubells de la casa, quin dia es buida cadascun.",
-"es": "Cómo se recoge y, si son cubos de la casa, qué día se vacía cada uno.",
-"fr": "Comment ils sont collectés et, pour les poubelles de la maison, quel jour chacune est vidée."
+"What a guest would not find by searching: when to go, where to park, the best spot for sunset.": {
+"ca": "El que un hoste no trobaria buscant: quan anar-hi, on aparcar, el millor lloc per veure la posta de sol.",
+"es": "Lo que un huésped no encontraría buscando: cuándo ir, dónde aparcar, el mejor sitio para ver la puesta de sol.",
+"fr": "Ce qu’un voyageur ne trouverait pas en cherchant : quand y aller, où se garer, le meilleur endroit pour le coucher de soleil."
 },
 "How to sort": {
 "ca": "Com separar",
@@ -3642,10 +3652,10 @@
 "es": "Opcional. En la tarjeta de bienvenida, y el icono de la app en los móviles de los huéspedes.",
 "fr": "Facultatif. Sur la carte d’accueil, et l’icône de l’appli sur le téléphone des voyageurs."
 },
-"Optional. The taxi you would call yourself: guests see it in the guide.": {
-"ca": "Opcional. El taxi que trucaries tu: els hostes el veuen a la guia.",
-"es": "Opcional. El taxi al que llamarías tú: los huéspedes lo ven en la guía.",
-"fr": "Facultatif. Le taxi que vous appelleriez vous-même : les voyageurs le voient dans le guide."
+"Taxis and ride apps guests can use: check the ones we found near your house, or add the taxi you trust.": {
+"ca": "Taxis i apps de transport que poden fer servir els hostes: revisa els que hem trobat a prop de casa teva o afegeix el taxi de confiança.",
+"es": "Taxis y apps de transporte que pueden usar los huéspedes: revisa los que encontramos cerca de tu casa o añade el taxi de confianza.",
+"fr": "Les taxis et les applis VTC pour vos voyageurs : vérifiez ceux que nous avons trouvés près de chez vous, ou ajoutez votre taxi de confiance."
 },
 "Organic (food scraps)": {
 "ca": "Orgànica (restes de menjar)",
@@ -4771,6 +4781,16 @@
 "ca": "Quan enviïs la guia, hi afegim l’hospital, la farmàcia i el metge de guàrdia més propers, amb horaris.",
 "es": "Cuando envíes tu guía, añadimos el hospital, la farmacia y el médico de guardia más cercanos, con horarios.",
 "fr": "Quand vous envoyez votre guide, nous ajoutons l’hôpital, la pharmacie et le médecin de garde les plus proches, avec leurs horaires."
+},
+"When you send your guide, we add the train stations and bus stops near the house, with their lines.": {
+"ca": "Quan enviïs la guia, hi afegim les estacions de tren i les parades d’autobús a prop de la casa, amb les seves línies.",
+"es": "Cuando envíes tu guía, añadimos las estaciones de tren y las paradas de autobús cerca de la casa, con sus líneas.",
+"fr": "Quand vous envoyez votre guide, nous ajoutons les gares et les arrêts de bus près de la maison, avec leurs lignes."
+},
+"Add the taxi you trust in Getting around: guests call it with one tap.": {
+"ca": "Afegeix el taxi de confiança a Com moure’s: els hostes el truquen amb un toc.",
+"es": "Añade el taxi de confianza en Cómo moverse: los huéspedes lo llaman con un toque.",
+"fr": "Ajoutez votre taxi de confiance dans Se déplacer : vos voyageurs l’appellent d’un geste."
 },
 "We are looking for more places near you": {
 "ca": "Busquem més llocs a prop teu",
@@ -6212,10 +6232,10 @@
 "es": "Una vez publicada, los huéspedes abren",
 "fr": "Une fois publié, les voyageurs ouvrent"
 },
-"Only you know how this works at the house, so we do not look it up. Tell us how it is collected and, if bins go out at the house, which day each one is emptied.": {
-"ca": "Només tu saps com funciona això a la casa, així que no ho busquem. Explica’ns com es recull i, si els cubells es treuen a la casa, quin dia es buida cadascun.",
-"es": "Solo tú sabes cómo funciona esto en la casa, así que no lo buscamos. Cuéntanos cómo se recoge y, si los cubos se sacan en la casa, qué día se vacía cada uno.",
-"fr": "Vous seul savez comment cela fonctionne à la maison, nous ne le cherchons donc pas. Dites-nous comment les déchets sont collectés et, si les poubelles sont sorties à la maison, quel jour chacune est vidée."
+"Only you know how it works at the house: how it is collected, which day each bin goes out, where the containers are.": {
+"ca": "Només tu saps com funciona a la casa: com es recull, quin dia es treu cada cubell, on són els contenidors.",
+"es": "Solo tú sabes cómo funciona en la casa: cómo se recoge, qué día se saca cada cubo, dónde están los contenedores.",
+"fr": "Vous seul savez comment ça se passe à la maison : la collecte, le jour de sortie de chaque poubelle, l’emplacement des conteneurs."
 },
 "Only you know this. Answer it now or later: your guide works without it.": {
 "ca": "Això només ho saps tu. Respon ara o més tard: la guia funciona sense.",
@@ -9047,10 +9067,10 @@
 "es": "Taxis cerca de tu casa",
 "fr": "Taxis près de chez vous"
 },
-"Taxis guests can call. We look for the ones near your house: check them, or type the one you trust.": {
-"ca": "Taxis on poden trucar els hostes. Busquem els més propers a casa teva: revisa’ls o escriu el de la teva confiança.",
-"es": "Taxis a los que pueden llamar los huéspedes. Buscamos los más cercanos a tu casa: revísalos o escribe el de tu confianza.",
-"fr": "Taxis que les voyageurs peuvent appeler. Nous cherchons ceux près de chez vous : vérifiez-les ou indiquez le vôtre."
+"The train stations and bus stops near the house are added for you when we build your guide.": {
+"ca": "Les estacions de tren i les parades d’autobús a prop de la casa s’afegeixen soles quan creem la teva guia.",
+"es": "Las estaciones de tren y las paradas de autobús cerca de la casa se añaden solas cuando creamos tu guía.",
+"fr": "Les gares et les arrêts de bus près de la maison sont ajoutés pour vous quand nous créons votre guide."
 },
 "No phone number we can read yet. Add it after the name, so guests can call.": {
 "ca": "Encara no hi veiem cap número de telèfon. Afegeix-lo després del nom perquè els hostes puguin trucar.",

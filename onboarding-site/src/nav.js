@@ -1,7 +1,7 @@
 /* ---------- Navigation between steps ----------
    Desktop: a rail with every step and its status, always visible next to the page.
    Phone: a bottom bar with Back, "3 of 15" (opens the full list) and Done / Next.
-   The browser back button works too: every step has its own address (#look, #known…). */
+   The browser back button works too: every step has its own address (#look, #rubbish…). */
 const STATUS_ICON = { pre: '<i class="pre" aria-hidden="true"></i>', done: CHECK, chk: '<i class="half" aria-hidden="true"></i>', new: '<i class="ring" aria-hidden="true"></i>' };
 const stepsOrder = () => [...flowMods(), ...readyMods()].map(m => m.id).concat('send');   // the path: what needs the host, then what we filled in, then Review
 const titleOf = id => id === 'send' ? 'Review and send' : (MODULES.find(m => m.id === id) || {}).title;
@@ -57,7 +57,9 @@ function openSteps(){
 function moduleHTML(m){
   if (m.id === 'look') return lookHTML(m);   // one screen of their own (start.js)
   if (m.id === 'nearby') return nearbyHTML(m);
-  if (m.id === 'known') return knownHTML(m);
+  if (m.id === 'rubbish') return rubbishStepHTML(m);   // the three steps of what only the host knows (start.js)
+  if (m.id === 'transport') return transportStepHTML(m);
+  if (m.id === 'onlyyou') return knownHTML(m);
   const s = statusOf(m), miss = missingOf(m);
   return `<div class="split has-phone">${railHTML(m.id)}<div class="col">
     <section class="mhead" style="${tileVars(m)}">
@@ -73,7 +75,7 @@ function moduleHTML(m){
     <aside class="side-phone" aria-label="A preview of your guide">${phoneHTML()}${A._draftAt || v('placeName') || v('guideName') ? `<p class="ph-cap">${PREVIEW_CAP}</p>` : '<p>An example for now: load your listing and it becomes your guide</p>'}</aside></div>`;
 }
 function sendHTML(){
-  const miss = sendMissing(), open = visible().filter(m => ['pre', 'new', 'chk'].includes(statusOf(m).k) && statusOf(m).label !== 'Optional');
+  const miss = sendMissing(), open = visible().filter(m => ['pre', 'new', 'chk'].includes(statusOf(m).k) && !['Optional', 'Searching'].includes(statusOf(m).label));   // Attractions still searching is not the host's to do (runtime.js statusOf)
   // Places picked on Google with no name (psPick in start.js): never published under the words typed to find them.
   const nameless = [['favEat', 'favourites'], ['favNight', 'nightlife'], ['favDo', 'nearby']].filter(([k]) => (Array.isArray(A[k]) ? A[k] : []).some(r => r && r.gid && !String(r.p || '').trim()))
     .map(([, id]) => visible().find(m => m.id === id)).filter(Boolean);

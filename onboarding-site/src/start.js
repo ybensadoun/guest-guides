@@ -274,10 +274,10 @@ function nameListingRooms(d){
 function yoursHTML(){
   return `<section class="yours"><div class="yours-tx" id="yoursTx">${yoursText()}</div><div class="yours-ph">${phoneHTML()}<p class="yours-cap">${PREVIEW_CAP}</p></div></section>`;
 }
-const WHAT_LEFT = { look: 'choose the look', nearby: 'pick the things to do', favourites: 'add your favourite places to eat', nightlife: 'add your nightlife spots', known: 'add what only you know' };
+const WHAT_LEFT = { look: 'choose the look', nearby: 'pick the things to do', favourites: 'add your favourite places to eat', nightlife: 'add your nightlife spots', rubbish: 'tell us how the rubbish works', transport: 'check the taxis', onlyyou: 'add what only you know' };
 function yoursText(){
   const st = WOW.stage || (A._draftAt ? 'done' : ''), name = v('guideName') || v('placeName') || WOW.name;
-  const left = flowMods().filter(m => statusOf(m).k !== 'done').map(m => WHAT_LEFT[m.id]).filter(Boolean), std = ['look', 'nearby', 'favourites', 'known'].map(k => WHAT_LEFT[k]), todo = left.join('|') === std.join('|') ? left.slice(0, -1).join(', ') + ' and ' + left[left.length - 1] : '';   // the one sentence translated in four languages; any other mix of steps left gets the plain line
+  const left = flowMods().filter(m => statusOf(m).k !== 'done').map(m => WHAT_LEFT[m.id]).filter(Boolean), std = ['look', 'nearby', 'favourites', 'rubbish', 'transport', 'onlyyou'].map(k => WHAT_LEFT[k]), todo = left.join('|') === std.join('|') ? left.slice(0, -1).join(', ') + ' and ' + left[left.length - 1] : '';   // the one sentence translated in four languages; any other mix of steps left gets the plain line
   const say = { reading: 'Opening your listing…', writing: 'Writing your house guide, the rules and the times…' };
   if (!st) return `<small>Your guest guide</small><h1>Not started yet</h1><p>Paste your listing link first.</p><div class="row"><a class="btn primary" href="#start">Paste my link ${ARROW}</a></div>`;
   return `<small>Your guest guide</small><h1>${esc(name || 'Your guide')}</h1>
@@ -459,7 +459,7 @@ function swLeftWords(){
 function moreRefresh(){
   const cards = researchCards(), sig = JSON.stringify([cards.map(p => p.id), !!AREA.fullOpen, swWaiting()]), wsig = cards.map(p => p.type + '|' + p.summary).join('\n');
   { const t = document.querySelector('#swipe .sw-left'), w = t && tr(swLeftWords()); if (t && t.textContent !== w) t.textContent = w; }   // the waiting card's time left, in place (its sign keeps turning)
-  if (sig !== SW.rsig) { SW.rsig = sig; SW.wsig = wsig; swArrive(); }
+  if (sig !== SW.rsig) { SW.rsig = sig; SW.wsig = wsig; swArrive(); if (!CM.on) (MODULES.some(m => m.id === route()) ? softRefresh : refreshNav)(); }   // Attractions' status follows (still searching, then its own; runtime.js statusOf)
   else if (wsig !== SW.wsig) { SW.wsig = wsig; const c = document.querySelector('#swipe .sw-card'); if (c && !c.dataset.gone) { if (c.dataset.drag) SW.stale = true; else swCardRefresh(); } }
   const el = document.getElementById('rvMore'); if (el) el.innerHTML = moreNote();
   const n = researchCards().length; if (n && !AREA.cards && moreLeft() && !['nearby', 'send', 'building'].includes(route())) toast(`${n} more ${n === 1 ? 'place' : 'places'} in Attractions`); AREA.cards = n;
@@ -1116,14 +1116,24 @@ function slimStep(m, lead, card, cls){
 }
 const nearbyHTML = m => slimStep(m, 'Museums, parks, karting, sights. Swipe right on the ones you recommend.', `<section class="card nb-card"><div class="grid">${m.fields.map(field).join('')}</div></section>`, 'nearby-page');
 
-/* ---------- Only you know (docs/plan-fast-builder.md, step 6): Wi-Fi, arrival, rubbish and contacts on one screen.
-   Each part is ticked once answered and can wait; the phone shows the part being filled in. Rubbish opens its details
-   once the host says how it is collected. ---------- */
+/* ---------- What only the host knows, in three steps (Yohann, 25 Nov 2026; one step from 29 Oct to 1 Dec 2026,
+   docs/plan-fast-builder.md step 6): Rubbish, Getting around, then Only you know with what is left. Each body is a
+   function of its own (rubbishPartHTML, transportPartHTML), the step around it another, so what is asked inside can change
+   without touching the step. ---------- */
+// Rubbish: how it is collected first; the rest opens once the host has said it (start.js re-draws on that answer).
+const rubbishPartHTML = () => `<div class="grid">${MODULES.find(m => m.id === 'rubbish').fields.filter(k => k === 'rubbishMode' || filled('rubbishMode')).map(field).join('')}</div>`;
+const rubbishStepHTML = m => slimStep(m, m.lead, `<section class="card kn-card kn-one" data-screen="rubbish">${rubbishPartHTML()}</section>`, 'known-page rubbish-page');
+// Getting around: the taxis found near the house (txListHTML), the taxi the host types, the ride apps (axListHTML), all
+// drawn by field('taxi').
+const transportPartHTML = () => `<div class="grid">${field('taxi')}</div>`;
+const transportStepHTML = m => slimStep(m, m.lead, `<section class="card kn-card kn-one" data-screen="transport">${transportPartHTML()}${partOn('transport/trains') || partOn('transport/stops') ? '<p class="hint kn-foot">The train stations and bus stops near the house are added for you when we build your guide.</p>' : ''}</section>`, 'known-page transport-page');
+// Only you know: Wi-Fi, the way in and the local tips, as parts of one card. Each part is ticked once answered and can
+// wait; the phone shows the part being filled in.
 const KN = { screen: '' };
 const KNOWN_HINT = { wifi: 'Guests see it in the guide and join with one tap, from a QR code. Your guest network is best, if you have one.', arrival: 'For guests who arrive in the dark. No door codes here: send those privately.',
-  rubbish: 'How it is collected and, for bins at the house, which day each one is emptied.', contacts: 'Taxis guests can call. We look for the ones near your house: check them, or type the one you trust.' };   // the part "Getting around" (its id is still contacts): until 21 Nov 2026 it carried Emergencies' sentence about 112
-const knownParts = () => MODULES.filter(p => p.part === 'known' && (!p.sec || secOn(p.sec))).map(p => ({ id: p.id, title: p.title, icon: p.icon, hint: KNOWN_HINT[p.id] || p.lead, screen: STEP_SCREEN[p.id] || 'home',
-  fields: p.fields.filter(k => k !== 'wifiNote' && (p.id !== 'rubbish' || k === 'rubbishMode' || filled('rubbishMode'))), done: ANSWERED[p.id] || (() => false) }));
+  tips: 'What a guest would not find by searching: when to go, where to park, the best spot for sunset.' };
+const knownParts = () => MODULES.filter(p => p.part === 'onlyyou' && (!p.sec || secOn(p.sec))).map(p => ({ id: p.id, title: p.title, icon: p.icon, hint: KNOWN_HINT[p.id] || p.lead, screen: STEP_SCREEN[p.id] || 'home',
+  fields: p.fields.filter(k => k !== 'wifiNote'), done: ANSWERED[p.id] || (() => false) }));
 const knTick = p => p.done() ? `<span class="kn-ok">${CHECK}Done</span>` : '';
 function knownHTML(m){
   return slimStep(m, m.lead, `<section class="card kn-card">${knownParts().map(p => `<div class="kn-part" data-part="${p.id}" data-screen="${p.screen}">

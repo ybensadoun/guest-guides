@@ -3,7 +3,7 @@ let A = {}, uploads = [], sid = '';
 const pending = new Map();
 const KEY = 'porta-onboarding-v1';
 const v = k => A[k] ?? '';
-// part: shown inside another step (Wi-Fi, arrival, rubbish and contacts are in "Only you know"); off: dropped (Your style)
+// part: shown inside another step (Wi-Fi, arrival and the local tips are in "Only you know"); off: dropped (Your style)
 const visible = () => MODULES.filter(m => !m.part && !m.off && (!m.sec || secOn(m.sec)));   // "Places nearby" stays without the search: hosts can still add places by hand
 const filled = k => { if (k === 'source') return hasSource(); if (k === 'slug') return !slugProblem(v('slug')); if (k.startsWith('upload:')) return uploads.some(u => u.kind === k.slice(7)); const x = A[k]; return Array.isArray(x) ? x.length > 0 : !!String(x ?? '').trim(); };
 const missingOf = m => m.need.filter(k => !filled(k));
@@ -12,17 +12,21 @@ const NAME = k => k.startsWith('upload:') ? (UP[k.slice(7)] || {}).label : (Q[k]
 // listing to Send; Next and the count follow it. Bars and restaurants are on it: they are hand-picked, never searched
 // (Yohann, 29 Oct 2026: too much noise on Google Maps to choose for the host). Every other step is filled in from the listing: ready without pressing
 // anything, there to check if they like.
-const FLOW = ['listing', 'guide', 'look', 'area', 'nearby', 'favourites', 'nightlife', 'known'];   // Nightlife only when the host switched it on (visible). Your area comes before the deck it steers (Yohann, 30 Oct 2026).
+const FLOW = ['listing', 'guide', 'look', 'area', 'nearby', 'favourites', 'nightlife', 'rubbish', 'transport', 'onlyyou'];   // Nightlife only when the host switched it on (visible). Your area comes before the deck it steers (Yohann, 30 Oct 2026).
+// "Only you know" was one step (known) from 29 Oct to 1 Dec 2026, then three (Yohann, 25 Nov 2026): Rubbish, Getting
+// around, Only you know. A draft that has the old one keeps what it had (KNOWN_SPLIT, splitKnown).
+const KNOWN_SPLIT = ['rubbish', 'transport', 'onlyyou'];
 const needsYou = m => FLOW.includes(m.id);
 const flowMods = () => FLOW.map(id => visible().find(m => m.id === id)).filter(Boolean);
 const readyMods = () => visible().filter(m => !needsYou(m));
 // A step that needs the host counts as done once they answered it (or pressed Done). The look has no answer of its own:
 // its defaults are good, but the host confirms it.
 const ANSWERED = { listing: () => !!A._draftAt || (!!A._skipStart && hasSource()), guide: () => (A._seen || []).includes('guide') && !slugProblem(v('slug')) && filled('languages'), area: () => filled('interests'), nearby: () => Object.keys(A.swipes || {}).length > 0 || placeRows('favDo').length > 0,
-  favourites: () => placeRows('favEat').length > 0 || filled('localTips'),
+  favourites: () => placeRows('favEat').length > 0,
   nightlife: () => placeRows('favNight').length > 0,
-  wifi: () => filled('wifiName') && filled('wifiPassword'), arrival: () => filled('arrival'), rubbish: () => filled('rubbishMode'), contacts: () => filled('taxi') || (Array.isArray(A.taxis) && A.taxis.length > 0),
-  known: () => knownParts().every(p => p.id === 'contacts' || p.done()) };   // the taxi is optional
+  wifi: () => filled('wifiName') && filled('wifiPassword'), arrival: () => filled('arrival'), tips: () => filled('localTips'), rubbish: () => filled('rubbishMode'),
+  transport: () => filled('taxi') || (Array.isArray(A.taxis) && A.taxis.length > 0) || (Array.isArray(A.apps) && A.apps.length > 0),
+  onlyyou: () => knownParts().every(p => p.id === 'tips' || p.done()) };   // the local tips are optional
 // Something in this step came from the listing (or is there): only then is it "Ready". Sections are always chosen for them.
 const hasContent = m => preKeys(m).length > 0 || m.fields.some(k => filled(k.startsWith('up:') ? 'upload:' + k.slice(3) : k));
 function statusOf(m){
@@ -33,13 +37,26 @@ function statusOf(m){
     if (!done && !hasContent(m)) return { k:'new', label:'Optional', miss };      // the listing said nothing here
     return done || seen ? { k:'done', label:'Checked', miss } : { k:'pre', label:'Review', miss };   // not looked at yet: not finished, however good it is
   }
+  // Attractions while the research's things to do are still coming (its waiting card, start.js swWaiting): never Done,
+  // it reads as still searching, and Review and send does not count it as left to do (nav.js sendHTML).
+  if (m.id === 'nearby' && swWaiting()) return { k:'chk', label:'Searching', miss };
   if (done && !miss) return { k:'done', label:'Done', miss };
   if (preKeys(m).length && !seen) return { k:'pre', label:'Check', miss };   // the listing said it: the host only checks
   if (!miss && ANSWERED[m.id] && ANSWERED[m.id]()) return { k:'done', label:'Done', miss };
-  if (m.id === 'known' && knownParts().some(p => p.done())) return { k:'chk', label: `${knownParts().filter(p => p.done()).length} of ${knownParts().length} done`, miss };
+  if (m.id === 'onlyyou' && knownParts().some(p => p.done())) return { k:'chk', label: `${knownParts().filter(p => p.done()).length} of ${knownParts().length} done`, miss };
   if (seen) return { k:'chk', label: miss ? `${miss} to do` : 'Later', miss };
   return { k:'new', label:'Needs you', miss };
 }
+// A draft that has the old one step "Only you know" (known, 29 Oct to 1 Dec 2026): marked done, its three steps are done;
+// seen, they are seen (each then says what it holds: Done, n of m done, Later). Once, in place: the answers keep their keys.
+function splitKnown(){
+  const d = A._done || {}, s = A._seen || [];
+  if (d.known) { const n = { ...d }; delete n.known; KNOWN_SPLIT.forEach(id => { n[id] = true; }); A._done = n; }
+  if (s.includes('known')) A._seen = [...new Set(s.filter(x => x !== 'known').concat(KNOWN_SPLIT))];
+  if (A._last === 'known') A._last = KNOWN_SPLIT[0];
+}
+// The old step's address (#known: a bookmark, an old link): the first of the three that still needs the host, else Rubbish.
+const knownLanding = () => { const ms = KNOWN_SPLIT.map(id => visible().find(m => m.id === id)).filter(Boolean); return ((ms.find(m => statusOf(m).k !== 'done') || ms[0]) || { id: obNext() }).id; };
 // Where the builder opens: the first step that still needs the host, else Review and send.
 const obNext = () => (flowMods().find(m => statusOf(m).k !== 'done') || { id: 'send' }).id;
 // Only the listing, the town and a free web address are needed to send. Everything else is a first version to review, or optional.
@@ -525,8 +542,9 @@ addEventListener('porta-lang', () => { if (CM.on || !A._langAuto) return; const 
 const LANG_SAY = { en: 'Your guide is written in English. Add the languages your guests read.', es: 'Your guide is written in Spanish. Add the languages your guests read.', fr: 'Your guide is written in French. Add the languages your guests read.', ca: 'Your guide is written in Catalan. Add the languages your guests read.' };
 function render(){
   if (/(^|[#&])(access_token|error_description)=/.test(location.hash)) return;   // a sign-in link: accountBoot reads it first
-  if (!CM.on) langsDefault();
+  if (!CM.on) { langsDefault(); splitKnown(); }
   let r = route(); const main = $('#main');
+  if (r === 'known' && !CM.on) { if (!ACCT_KNOWN) return; history.replaceState(null, '', '#' + knownLanding()); r = route(); }
   if (!main) return;
   clearInterval(buildTimer); clearInterval(BL.timer);
   const ae = document.activeElement, fid = ae && ae.id, sel = ae && ae.selectionStart;
@@ -548,7 +566,7 @@ function render(){
   else if (r === 'building' || (A._sentAt && !location.hash && window.__acctGuide && window.__acctGuide() && window.__acctGuide().status !== 'draft')) { main.innerHTML = buildingHTML(); watchBuild(); }
   else if (r === 'thanks' || (A._sentAt && !location.hash)) main.innerHTML = thanksHTML();
   else if (r === 'yours') { main.innerHTML = yoursHTML(); phoneRender(); if (r !== lastRoute) log('open', 'yours'); }   // the wow: the guide in a phone
-  else if (m) { main.innerHTML = moduleHTML(m); PHONE.screen = (m.id === 'known' && KN.screen) || STEP_SCREEN[m.id] || 'home'; PHONE.build = false; phoneRender(); if (r !== lastRoute) log('open', m.id); if (A._last !== m.id || !(A._seen || []).includes(m.id)) { A._last = m.id; markSeen(m.id); } queueSave(); }
+  else if (m) { main.innerHTML = moduleHTML(m); PHONE.screen = (m.id === 'onlyyou' && KN.screen) || STEP_SCREEN[m.id] || 'home'; PHONE.build = false; phoneRender(); if (r !== lastRoute) log('open', m.id); if (A._last !== m.id || !(A._seen || []).includes(m.id)) { A._last = m.id; markSeen(m.id); } queueSave(); }
   else if (r === 'send') { main.innerHTML = sendHTML(); PHONE.screen = 'home'; PHONE.build = false; phoneRender(); if (r !== lastRoute) { log('open', 'send'); queueSave(); } }
   else if ((r === 'home' || r === 'start') && (r === 'start' || (!A._draftAt && !A._skipStart && !visible().some(m => statusOf(m).k !== 'new')))) { main.innerHTML = startHTML(); if (r !== lastRoute) { log('open', 'start'); queueSave(); } }
   else { history.replaceState(null, '', '#' + obNext()); return render(); }   // no overview page: straight to the next step
@@ -569,7 +587,7 @@ function softRefresh(){
   const d = document.querySelector('[data-done]'); if (d) d.disabled = !!miss.length;
   const t = document.querySelector('.foot .todo'); if (t) t.innerHTML = miss.length ? `Still needed for Done: <b>${miss.map(k => esc(NAME(k))).join(', ')}</b>` : s.k === 'done' ? 'This step is done. You can still change anything.' : 'Everything needed is here.';
   document.querySelectorAll('[data-k],[data-multi],[data-radio]').forEach(el => { const k = el.dataset.k || el.dataset.multi || el.dataset.radio; const f = el.closest('.f'); const b = f && f.querySelector('.req'); if (b) b.outerHTML = badge(k); });
-  if (m.id === 'known') knownTicks();
+  if (m.id === 'onlyyou') knownTicks();
   refreshNav();
 }
 window.addEventListener('hashchange', render);

@@ -204,6 +204,9 @@ function guideSections(){
   const found = (k, list) => (k === 'markets' ? marketsInReach : x => x)(((AREA.result || {})[k] || {})[list] || []).slice(0, 10), nm = x => typeof x === 'string' ? x : (x && (x[A.sourceLang || UIL] || x.en || Object.values(x)[0])) || '';
   const help = found('emergency', 'groups').flatMap(g => g.items || []).map(x => nm(x.name)).filter(n => n && !/^emergenc/i.test(n));
   if (on('emergency')) S.push({ id: 'emergency', title: 'Emergency and contacts', sub: '112, hospital, pharmacy', icon: 'phone', kind: 'contacts', research: help.length ? `Found near you: ${help.slice(0, 3).join(', ')}. When you send your guide, we add their hours and directions.` : 'When you send your guide, we add the nearest hospital, pharmacy and on-call doctor, with hours.' });
+  // Getting around (its own step since 1 Dec 2026): the taxis and ride apps the host keeps; the stations and stops come
+  // with the build (generate-site.py: the section is made when it has any of them, whatever the builder's ticks).
+  S.push({ id: 'transport', title: 'Getting around', sub: 'Taxi, trains and stops', icon: 'car', kind: 'transport', research: partOn('transport/trains') || partOn('transport/stops') ? 'When you send your guide, we add the train stations and bus stops near the house, with their lines.' : !(A.taxis || []).length && !v('taxi') && 'Add the taxi you trust in Getting around: guests call it with one tap.' });
   if (on('essentials')) S.push({ id: 'essentials', title: 'Shops and essentials', sub: 'Supermarket, bakery, pharmacy', icon: 'bag', kind: 'places', items: lines('essentials'), research: 'We add opening hours, distances and the ones you did not list.' });
   const picks = cats => swOnce(Object.values(A.swipes || {}).filter(x => x.d === 'yes' && cats.includes(x.cat)).map(swShown));   // the live card by its id (start.js)
   if (on('eat')) S.push({ picks: picks(['eat', 'coffee', 'drinks']), id: 'eat', title: 'Eat and drink', sub: 'Our favourite places', icon: 'heart', kind: 'places', items: placeRows('favEat').filter(plName).map(r => plName(r) + (r.c ? ': ' + r.c : '')), research: !placeRows('favEat').length && 'Add the places you recommend, with a link or a name and a comment. We do not add restaurants of our own.' });
@@ -300,6 +303,9 @@ function pvStyle(p){
 .pv .gt[data-k="emergency"]::before{width:0;height:0;border-left:34px solid transparent;border-right:34px solid transparent;border-bottom:46px solid var(--ink);right:-6px;top:-4px;transform:rotate(180deg)}
 .pv .gt.s-wide[data-k="emergency"]::before{border-left:0;border-top:34px solid transparent;border-bottom:34px solid transparent;border-right:46px solid var(--ink);right:-6px;top:50%;margin-top:-34px;transform:none}
 .pv .gt.s-tall[data-k="emergency"]::before{border-left-width:42px;border-right-width:42px;border-bottom-width:58px;right:-8px;top:-6px}
+.pv .gt[data-k="transport"]::before{width:44px;height:44px;background:var(--yellow);right:-10px;top:-10px;transform:rotate(14deg)}
+.pv .gt.s-wide[data-k="transport"]::before{width:56px;height:56px;right:-28px;top:50%;margin-top:-28px}
+.pv .gt.s-tall[data-k="transport"]::before{width:56px;height:56px;right:-12px;top:-12px}
 .pv .gt[data-k="markets"]::before{width:104px;height:104px;border-radius:50%;background:var(--red);right:-40px;top:-44px}
 .pv .gt.s-half[data-k="markets"]::before{width:84px;height:84px;right:-30px;top:-34px}
 .pv .gt[data-k="restaurants"]::before{width:84px;height:84px;border-radius:50%;background:var(--yellow);right:-30px;top:-34px}
@@ -406,6 +412,7 @@ const PV_ENG = {
   rubbish: { id: 'garbage', group: 'house', kind: 'garbage', tile: 'Garbage and recycling', lead: null },
   houseguide: { id: 'message', group: 'house', kind: 'info', tile: 'House guide', lead: 'Everything you need to know about the house.' },
   emergency: { id: 'emergency', group: 'house', kind: 'contacts', tile: 'Emergencies', title: 'Emergency contacts', lead: '' },
+  transport: { id: 'transport', group: 'house', kind: 'transport', tile: 'Getting around', lead: '' },
   markets: { id: 'markets', group: 'area', kind: 'markets', tile: 'Markets', lead: '' },
   eat: { id: 'restaurants', group: 'area', kind: 'spots', tile: 'Our favourite places to eat', lead: 'Our favourite places to eat and drink, tried and loved.' },
   todo: { id: 'todo', group: 'area', kind: 'spots', tile: 'What to do', lead: 'What to do and see around the house.' },
@@ -418,6 +425,7 @@ function pvOnHome(x){
   if (x.id === 'rubbish') return !!v('rubbishMode') || rubbishLines().length > 0;
   if (x.id === 'eat' || x.id === 'todo') return (x.picks || []).length + (x.items || []).length > 0;
   if (x.id === 'nightlife') return (x.items || []).length > 0;
+  if (x.id === 'transport') return (A.taxis || []).length > 0 || !!v('taxi') || (A.apps || []).length > 0 || partOn('transport/trains') || partOn('transport/stops');   // taxis, apps or stations
   return x.id !== 'events';
 }
 // The guide as the frame sees it (engine/src/modules/frame.js, pasted as FR; the engine's views/home.js frameGuide): the
@@ -499,7 +507,7 @@ async function renderPreview(){
 const PHONE = { screen: 'home', build: false, timer: null };
 const WOW = { stage: '', name: '' };   // the wow page: reading (the listing page), writing (Claude), done
 // The guide screen each step changes, shown next to it.
-const STEP_SCREEN = { place: 'house', nightlife: 'nightlife', known: 'wifi', wifi: 'wifi', stay: 'stay', howto: 'houseguide', photos: 'house', offers: 'house', arrival: 'arrival', rubbish: 'rubbish', contacts: 'emergency', nearby: 'todo', favourites: 'eat', taste: 'todo' };
+const STEP_SCREEN = { place: 'house', nightlife: 'nightlife', onlyyou: 'wifi', wifi: 'wifi', stay: 'stay', howto: 'houseguide', photos: 'house', offers: 'house', arrival: 'arrival', tips: 'tips', rubbish: 'rubbish', transport: 'transport', nearby: 'todo', favourites: 'eat', taste: 'todo' };
 const phoneHTML = () => `<div class="phone"><div class="phone-scr"><iframe id="phoneFrame" title="A preview of your guide"></iframe></div></div>`;
 // Under the phone before the build, the same words everywhere (Yohann, 1 Dec 2026: a host took the draft for the finished
 // guide): first, in bold, that it is a preview; then what the finished guide adds. The editor's phone, the real guide, has its own.
@@ -562,7 +570,12 @@ function pageHTML(x){
       ${offers.length ? `<section class="pv-card pv-hc"><h3>What this place offers</h3><ul class="pv-checks">${offers.slice(0, 8).map(o => `<li>${esc(o)}</li>`).join('')}</ul>${offers.length > 8 ? `<span class="pv-btn pv-wide">Show all ${offers.length} amenities</span>` : ''}</section>` : ''}`;
   }
   else if (x.kind === 'rooms') body = x.rooms.length ? x.rooms.map(r => `<section class="pv-card"><h3>${esc(r.r)}</h3>${r.photos.length ? `<div class="pv-photos">${r.photos.map(s => `<img src="${s}" alt="">`).join('')}</div>` : ''}${list(r.items)}</section>`).join('') : `<div class="pv-research"><b>Nothing here yet</b>Add how things work and photos by room in your answers.</div>`;
-  else if (x.kind === 'contacts') body = `<h2 class="sh" style="margin:0">Emergencies</h2><section class="pv-card mlist pv-clist"><div class="pv-list"><div class="pv-row"><b>Emergencies</b>Police, ambulance, fire<span class="pv-call">${ENG_LOOK.emergency.icon}112</span></div>${(Array.isArray(A.taxis) ? A.taxis : []).map(t => `<div class="pv-row"><b>Taxi</b><span translate="no">${esc(txName(t.name))}</span></div>`).join('')}${v('taxi') ? `<div class="pv-row"><b>Taxi</b>${esc(v('taxi'))}</div>` : ''}</div></section>${research}`;
+  else if (x.kind === 'contacts') body = `<h2 class="sh" style="margin:0">Emergencies</h2><section class="pv-card mlist pv-clist"><div class="pv-list"><div class="pv-row"><b>Emergencies</b>Police, ambulance, fire<span class="pv-call">${ENG_LOOK.emergency.icon}112</span></div></div></section>${research}`;
+  // Getting around as the guide draws it (engine/src/modules/transport/page.js): under "Taxi" the taxis, then the ride apps.
+  else if (x.kind === 'transport') { const apps = (Array.isArray(A.apps) ? A.apps : []).map(id => (AX_APPS.find(a => a.id === id) || {}).name).filter(Boolean);
+    const rows = [...(Array.isArray(A.taxis) ? A.taxis : []).map(t => `<div class="pv-row">${dot}<b translate="no">${esc(txName(t.name))}</b><span translate="no">${esc([t.town, txPhone(t.phone)].filter(Boolean).join(' · '))}</span></div>`),
+      ...(v('taxi') ? [`<div class="pv-row">${dot}<b>Taxi</b>${esc(v('taxi'))}</div>`] : []), ...apps.map(n => `<div class="pv-row">${dot}<b translate="no">${esc(n)}</b>Book and pay in the app</div>`)];
+    body = `${rows.length ? `<h2 class="sh" style="margin:0">Taxi</h2><section class="pv-card mlist pv-clist"><div class="pv-list">${rows.join('')}</div></section>` : ''}${research}`; }
   // A kept card: its name live, with Google Maps; no rating or kind of Google's, which the guide does not show either.
   else if (x.kind === 'places') body = `${(x.picks || []).length ? `<section class="pv-card mlist"><div class="pv-list">${x.picks.map(p => `<div class="pv-row">${dot}<b>${esc(p.gone ? 'A place you kept' : p.name)}</b>${esc([isOurs(p.id) ? p.type : '', p.km != null ? numUI(p.km) + ' km' : ''].filter(Boolean).join(' · '))}${p.c ? `<br><i>“${esc(p.c)}”</i>` : ''}<br><a href="${esc(swMaps(p) || '#')}" target="_blank" rel="noopener" translate="no">Google Maps</a></div>`).join('')}</div></section>` : ''}${x.items.length ? `<section class="pv-card mlist"><div class="pv-list">${x.items.map(t => { const r = x.id === 'todo' && placeRows('favDo').find(y => twRow(y) && String(y.p).trim() === t);
     // A town picked from our list: its kind, province and distance, the host's comment, and directions to its own position.

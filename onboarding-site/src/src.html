@@ -304,20 +304,30 @@ const MODULES = [
    lead:'What guests get stuck on. Tick the ready-made tips that are true for your house, then add what only you know: the boiler, the shutters, the pool pump.',need:[],fields:['howTips','howTos']},
   {id:'stay',group:'house',title:'Check-in and rules',sub:'Times, rules, leaving',icon:'key',tc:'var(--plum)',ti:'#fff',sh:'var(--sun)',shape:'circle',
    lead:'The times and the few rules that matter.',need:['checkIn','checkOut'],fields:['checkIn','checkOut','houseRules','checkoutTasks']},
-  {id:'wifi',group:'house',title:'Wi-Fi',sub:'Name and password',icon:'wifi',tc:'var(--pine)',ti:'#fff',sh:'var(--tomato)',shape:'half',sec:'wifi',part:'known',
+  {id:'wifi',group:'house',title:'Wi-Fi',sub:'Name and password',icon:'wifi',tc:'var(--pine)',ti:'#fff',sh:'var(--tomato)',shape:'half',sec:'wifi',part:'onlyyou',
    lead:'We make a QR code so guests join with one tap.',need:['wifiName','wifiPassword'],fields:['wifiName','wifiPassword','wifiNote']},
-  {id:'arrival',group:'practical',title:'Arrival and parking',sub:'For a night arrival',icon:'car',tc:'var(--sun)',ti:'#1b1407',sh:'var(--sky)',shape:'square',sec:'houseguide',part:'known',
+  {id:'arrival',group:'practical',title:'Arrival and parking',sub:'For a night arrival',icon:'car',tc:'var(--sun)',ti:'#1b1407',sh:'var(--sky)',shape:'square',sec:'houseguide',part:'onlyyou',
    lead:'Written for guests who arrive in the dark. No door codes here: send those privately.',need:['arrival'],fields:['arrival','up:arrivalPhoto']},
-  {id:'rubbish',group:'practical',title:'Rubbish',sub:'Bins and days',icon:'bin',tc:'var(--sky)',ti:'#fff',sh:'var(--sun)',shape:'circle',sec:'rubbish',part:'known',
-   lead:'Only you know how this works at the house, so we do not look it up. Tell us how it is collected and, if bins go out at the house, which day each one is emptied.',need:[],fields:['rubbishMode','rubbishSpots','rubbishPlan','rubbishTime','rubbishNotes']},
-  {id:'contacts',group:'practical',title:'Getting around',sub:'A taxi you trust',icon:'car',tc:'var(--tomato)',ti:'#fff',sh:'var(--ink)',shape:'tri',sec:'quick',part:'known',
-   lead:'Optional. The taxi you would call yourself: guests see it in the guide.',need:[],fields:['taxi']},
-  {id:'known',group:'practical',title:'Only you know',sub:'Wi-Fi, arrival, rubbish, taxi',icon:'key',tc:'var(--pine)',ti:'#fff',sh:'var(--sun)',shape:'half',
-   lead:'A few things we cannot find for you. Answer what you can: each one can wait.',need:[],fields:['wifiName','wifiPassword','arrival','up:arrivalPhoto','rubbishMode','rubbishSpots','rubbishPlan','rubbishTime','rubbishNotes','taxi']},
+  // "Only you know" in three steps (Yohann, 25 Nov 2026, testing the builder in Spanish: "we should have one for garbage,
+  // and then another one for the rest, and then we should have a transportation section"; it was one step since 29 Oct
+  // 2026, docs/plan-fast-builder.md step 6): Rubbish, Getting around, then Only you know with what is left (Wi-Fi, the way
+  // in, the local tips). Their names and icons are the guide's own sections' (garbage, transport); the editor's steps have
+  // the same addresses (#rubbish, #transport). An old address #known lands on the first of the three that needs the host.
+  {id:'rubbish',group:'practical',title:'Garbage and recycling',sub:'Bins and days',icon:'bin',tc:'var(--sky)',ti:'#fff',sh:'var(--sun)',shape:'circle',sec:'rubbish',
+   lead:'Only you know how it works at the house: how it is collected, which day each bin goes out, where the containers are.',need:[],fields:['rubbishMode','rubbishSpots','rubbishPlan','rubbishTime','rubbishNotes']},
+  {id:'transport',group:'practical',title:'Getting around',sub:'Taxis and ride apps',icon:'train',tc:'var(--pine)',ti:'#fff',sh:'var(--sun)',shape:'circle',sec:'quick',
+   lead:'Taxis and ride apps guests can use: check the ones we found near your house, or add the taxi you trust.',need:[],fields:['taxi']},
+  {id:'onlyyou',group:'practical',title:'Only you know',sub:'Wi-Fi, arrival, local tips',icon:'key',tc:'var(--plum)',ti:'#fff',sh:'var(--sun)',shape:'half',
+   lead:'The Wi-Fi, the way in and your local tips: we cannot find them for you, and each one can wait.',need:[],fields:['wifiName','wifiPassword','arrival','up:arrivalPhoto','localTips']},
+  // Local tips (Yohann, 25 Nov 2026, on Eat and drink: "I don't really understand why we have a separate section"): a part
+  // of Only you know, its last, since 1 Dec 2026. The answer keeps its key (localTips): guests still see the tips in the
+  // House guide, under Local tips.
+  {id:'tips',group:'practical',title:'Local tips',sub:'From your host',icon:'heart',tc:'var(--sun)',ti:'#1b1407',sh:'var(--pine)',shape:'circle',sec:'houseguide',part:'onlyyou',
+   lead:'What a guest would not find by searching.',need:[],fields:['localTips']},
   {id:'taste',group:'area',title:'Your style',sub:'Outings and tone',icon:'heart',tc:'var(--plum)',ti:'#fff',sh:'var(--sun)',shape:'circle',off:true,
    lead:'All optional. It tells us which things to do to look for and how to write to your guests.',need:[],fields:['doStyle','avoidTypes','tone','voiceNotes']},
   {id:'favourites',group:'area',title:'Eat and drink',sub:'Restaurants, cafés, bars',icon:'compass',tc:'var(--tomato)',ti:'#fff',sh:'var(--sun)',shape:'half',sec:'eat',
-   lead:'The restaurants, cafés, bakeries and bars you send friends to. Guests see exactly this list, with your comments. We add none of our own.',need:[],fields:['favEat','localTips']},
+   lead:'The restaurants, cafés, bakeries and bars you send friends to. Guests see exactly this list, with your comments. We add none of our own.',need:[],fields:['favEat']},
   {id:'nightlife',group:'area',title:'Nightlife',sub:'Bars, clubs, live music',icon:'moon',tc:'var(--ink)',ti:'#fff',sh:'var(--sun)',shape:'half',sec:'nightlife',
    lead:'Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night. We add none of our own.',need:[],fields:['favNight']},
   {id:'area',group:'area',title:'Your area',sub:'Interests and distance',icon:'link',tc:'var(--sun)',ti:'#1b1407',sh:'var(--pine)',shape:'circle',
@@ -559,8 +569,8 @@ function summary(m){
     case 'offers': return `${amenNow().length} amenities`;
     case 'stay': return `In ${v('checkIn') || '?'} · out ${v('checkOut') || '?'} · ${lines('houseRules')} rules`;
     case 'wifi': return v('wifiName') || 'Not filled';
-    case 'known': return knownParts().map(p => p.done() ? p.title : p.title + ' later').join(' · ');
-    case 'favourites': return `${placeRows('favEat').length} places to eat and drink${v('localTips') ? ' · local tips' : ''}`;
+    case 'onlyyou': return knownParts().map(p => p.done() ? p.title : p.title + ' later').join(' · ');
+    case 'favourites': return `${placeRows('favEat').length} places to eat and drink`;
     case 'nightlife': return `${placeRows('favNight').length} places for the night`;
     case 'taste': return [(A.doStyle || []).slice(0, 3).join(', '), v('tone')].filter(Boolean).join(' · ') || 'Not filled';
     case 'area': return [(A.interests || []).join(', '), v('radius')].filter(Boolean).join(' · ') || 'Not filled';
