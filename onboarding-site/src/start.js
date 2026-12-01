@@ -766,6 +766,30 @@ document.addEventListener('keydown', e => {
    on (INFO.HOW_ASKS, the guide's own list) are offered above the text, those this house has: a tap starts a line with the
    thing's name in the host's language ("Heating: ") and the host finishes it. A line nobody finished never reaches the
    guide (INFO.tipSaid). No offer for a house whose list has none of them. ---------- */
+// Ready-made tips (rule 18): what is true of most holiday homes and needs nothing only the host knows, those that fit this
+// house (INFO.tipsFit over the guide's own list, INFO_TIPS), most useful first, the first six and then the rest. A tick
+// puts the tip in the guide (A.howTips: ids), another tick takes it out; none is ticked for the host. Shown in the maker's
+// language; the guide holds each in its six. Nothing here is a fact about one house: those are the lines below.
+const HOWT = { all: false, first: 6 };
+const howTipsOn = () => Array.isArray(A.howTips) ? A.howTips : [];
+const howTipsFit = () => INFO.tipsFit(INFO_TIPS, amenNow());
+function howTipsHTML(){
+  const fit = howTipsFit(); if (!fit.length) return '';
+  const on = new Set(howTipsOn()), all = HOWT.all || fit.length <= HOWT.first + 1 || fit.slice(HOWT.first).some(t => on.has(t.id)), show = all ? fit : fit.slice(0, HOWT.first);
+  return `<div class="f full how-tips" id="how_tips"><span class="lab" id="l_howtips">Ready-made tips <span class="opt">optional</span></span>
+    <p class="hint">True of most homes. Tick the ones you want: they go into your guide as they are, already in your guests’ languages.</p>
+    <div class="tx-list" role="group" aria-labelledby="l_howtips">${show.map(t => `<label class="tx-row"><input type="checkbox" data-howtip="${esc(t.id)}"${on.has(t.id) ? ' checked' : ''}><span translate="no">${esc(t.t[UIL] || t.t.en)}</span></label>`).join('')}</div>
+    ${show.length < fit.length ? `<button class="how-more" type="button" data-howmore>${fit.length - show.length} more tips</button>` : ''}</div>`;
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || t.dataset.howtip === undefined) return;
+  const on = new Set(howTipsOn()); t.checked ? on.add(t.dataset.howtip) : on.delete(t.dataset.howtip);
+  set('howTips', INFO_TIPS.map(x => x.id).filter(id => on.has(id))); log('howto', t.checked ? 'tip' : 'untip'); if (typeof phoneSoon === 'function') phoneSoon();
+});
+document.addEventListener('click', e => {
+  if (!(e.target.closest && e.target.closest('[data-howmore]'))) return;
+  HOWT.all = true; const box = document.getElementById('how_tips'); if (box) { box.outerHTML = howTipsHTML(); const first = document.querySelectorAll('#how_tips [data-howtip]')[HOWT.first]; if (first) first.focus(); }
+});
 // What is written now: the text on the screen when the step is open (it is ahead of the saved answer while typing).
 const howText = () => { const ta = document.getElementById('f_howTos'); return String(ta && route() === 'howto' ? ta.value : A.howTos || ''); };
 const howStarted = text => text.split('\n').map(l => l.includes(':') ? amenMatch(l.split(':')[0]) : '').filter(Boolean);

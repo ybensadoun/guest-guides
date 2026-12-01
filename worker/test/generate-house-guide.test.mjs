@@ -1,5 +1,5 @@
 // The generator (engine/scripts/generate-site.py) writes the house guide's parts (content/message.json;
-// engine/src/modules/info/README.md, rules 11 to 17): the line under a part's title and "Also in ..." are said in our own
+// engine/src/modules/info/README.md, rules 11 to 18): the line under a part's title and "Also in ..." are said in our own
 // names for things, in every language of the guide, never in the listing's raw words; what is outdoors goes outside; and
 // which of the parts guests then see is the guide's own rule (partShown). Made-up answers; the site folder is removed after.
 //   node --test 'worker/test/*.test.mjs'
@@ -100,4 +100,22 @@ test('How things work: "Chauffage : ..." goes to the living room, "Lavadora: ...
   assert.equal(where['Spare batteries are in the TV unit'], 'living');
   assert.equal(where['Note: the oven is slow'], 'kitchen');
   assert.ok(!JSON.stringify(g.blocks).includes('Heating:"') && !JSON.stringify(g.blocks).includes('Piscine'), 'the unfinished starts are left out');
+});
+
+// Rule 18: the ready-made tips the host ticked reach their rooms in every language of the guide, after the host's own
+// lines, with nothing to translate; a tip whose thing the house does not have, and an id the list does not know, are left out.
+test('ready-made tips: each in its room, in the guide\'s languages as the list holds them; a pool tip without a pool is left out', () => {
+  const g = generate({ amenities: ['ac', 'bbq'], howTips: ['wipes', 'ac', 'bbq', 'pool_kids', 'no-such-tip'], howTos: 'Barbecue: the gas tap is under the left shelf' });
+  const texts = id => (g(id) ? g(id).items : []).map(i => i.en);
+  assert.deepEqual(texts('outside'), ['Barbecue: the gas tap is under the left shelf', 'Never leave the barbecue alone while it is lit, and let it cool down before you clean it.']);
+  assert.deepEqual(g('bathrooms').items, [{ en: 'Only toilet paper goes in the toilet: no wipes, no pads.', de: 'In die Toilette gehört nur Toilettenpapier: keine Feuchttücher, keine Binden.', fr: 'Dans les toilettes, seulement du papier toilette\u00a0: ni lingettes ni serviettes hygiéniques.' }]);
+  assert.equal(g('other').items[0].de, 'Schaltet die Klimaanlage aus, wenn ihr geht, und lasst die Fenster zu, solange sie läuft.');
+  assert.equal(g('pool'), undefined);
+  for (const b of g.blocks) assert.equal(partShown(b, g.house), true, b.id);   // a part made of ticked tips has words: guests see it
+});
+
+test('ready-made tips: none ticked, or an answer that is not a list, changes nothing', () => {
+  const a = JSON.stringify(generate({ amenities: ['ac'], howTos: 'Spare batteries are in the TV unit' }).blocks);
+  assert.equal(JSON.stringify(generate({ amenities: ['ac'], howTos: 'Spare batteries are in the TV unit', howTips: [] }).blocks), a);
+  assert.equal(JSON.stringify(generate({ amenities: ['ac'], howTos: 'Spare batteries are in the TV unit', howTips: 'wipes' }).blocks), a);
 });

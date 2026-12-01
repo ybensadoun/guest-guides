@@ -191,9 +191,12 @@ ENG_DATA+=_re.sub(r'(?m)^export ','',_tsrc)+'\n'
 # says on a part's row when guests do not see it. The guide's own rule, pasted whole. Never a second copy.
 _isrc=open(__import__('os').path.join(_MD,'info','plan.js'),encoding='utf-8').read()
 assert not _re.search(r'(?m)^import ',_isrc),'engine/src/modules/info/plan.js: an import the maker does not paste'
-for _need in ('export const partShown','export const stayTimes','export const partItems','export const HOW_ASKS','export const howAsks','export const tipSaid'):
+for _need in ('export const partShown','export const stayTimes','export const partItems','export const HOW_ASKS','export const howAsks','export const tipSaid','export const tipsFit'):
     assert _need in _isrc,'engine/src/modules/info/plan.js: '+_need+' not found'
-ENG_DATA+='const INFO = (() => {\n'+_re.sub(r'(?m)^export ','',_isrc)+'\nreturn { partShown, stayTimes, partItems, HOW_ASKS, howAsks, tipSaid };\n})();\n'
+ENG_DATA+='const INFO = (() => {\n'+_re.sub(r'(?m)^export ','',_isrc)+'\nreturn { partShown, stayTimes, partItems, HOW_ASKS, howAsks, tipSaid, tipsFit };\n})();\n'
+# The ready-made tips of the house guide (engine/src/modules/info/tips.json): the builder's step How things work offers
+# those that fit the house, in the maker's language; the generator reads the same file. Never a second copy.
+ENG_DATA+='const INFO_TIPS = '+__import__('json').dumps(__import__('json').load(open(__import__('os').path.join(_MD,'info','tips.json'),encoding='utf-8'))['tips'],ensure_ascii=False,separators=(',',':'))+';\n'
 # The taxis a house is offered from our open directory (engine/src/modules/transport/taxis.js): the builder's "Taxis near
 # your house" and the editor's. Its one import is pick.js, pasted just above.
 _xsrc=open(__import__('os').path.join(_MD,'transport','taxis.js'),encoding='utf-8').read()

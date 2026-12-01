@@ -173,6 +173,7 @@ function wpsSwap(html){
 // The guide's sections, built from what the host chose and wrote.
 const lines = k => (v(k) || '').split('\n').map(x => x.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
 const PV_ROOM = { 'Living room': 'Living room', Kitchen: 'Kitchen', Bedroom: 'Bedrooms', Bathroom: 'Bathrooms', Pool: 'Pool', Garden: 'Outside', Terrace: 'Outside', Outside: 'Outside', View: 'Outside', Office: 'Office', Laundry: 'Laundry' };
+const PV_TIP_ROOM = { living: 'Living room', kitchen: 'Kitchen', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', pool: 'Pool', outside: 'Outside', laundry: 'Laundry', office: 'Office', other: 'Good to know' };   // a ready-made tip's room (engine/src/modules/info/tips.json) and its part here
 // The parts of the house guide, as the build makes them: in the order of the host's rooms, each kind of room one part.
 // Only a part with a line is shown, as guests will see it (engine/src/modules/info/README.md, rule 11): its photos alone
 // are the house page's.
@@ -181,6 +182,8 @@ function houseParts(){
   rooms.forEach(r => { if (part(r.c) !== 'Good to know') at(part(r.c)); });
   lines('howTos').filter(INFO.tipSaid).forEach(l => at(part(Object.keys(ROOMKW).find(k => ROOMKW[k].test(l)))).items.push(l));   // a line start nobody finished ("Heating:") is not shown, as in the built guide
   rooms.forEach(r => String(r.t || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(l => at(part(r.c)).items.push(rooms.filter(x => part(x.c) === part(r.c)).length > 1 ? `${r.n}: ${l}` : l)));
+  // The ready-made tips the host ticked (start.js howTipsHTML), each in its room, after the host's own lines, in the guide's language.
+  if (typeof INFO_TIPS !== 'undefined') INFO.tipsFit(INFO_TIPS, amenNow()).filter(t => (Array.isArray(A.howTips) ? A.howTips : []).includes(t.id)).forEach(t => at(PV_TIP_ROOM[t.room] || 'Good to know').items.push(t.t[A.sourceLang || UIL] || t.t.en));
   uploads.filter(u => u.kind === 'photo').forEach(u => at(part(u.room)).photos.push(u.url));
   const parts = [...out.values()].filter(p => p.items.length);
   return [...parts.filter(p => p.r !== 'Good to know'), ...parts.filter(p => p.r === 'Good to know')];

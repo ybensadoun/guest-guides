@@ -2558,6 +2558,25 @@ async function gRoomsOffers() {
     { const foot0 = await p.textContent('.card .foot .todo').catch(() => ''), empty = !(await p.inputValue('[data-k="howTos"]').catch(() => 'x'));
       ok('How things work: empty, its foot says only the host knows this, never "Filled in from your listing"', empty && /Only you know this: a listing does not say it/.test(foot0) && !/Filled in/.test(foot0), foot0);
       ok('How things work: no "Manuals or labels" to send (they never reached the guide)', !(await p.$('[data-file="manual"]')) && !/Manuals or labels/.test(await p.textContent('.card')));
+      // Rule 18: ready-made tips to tick, those that fit this house (a pool, a hot tub, a washing machine; no air
+      // conditioning, no barbecue), most useful first, none ticked for the host. A tick shows the tip in the phone, in
+      // its room; another tick takes it out. Seven fit, so all are shown and there is no "more".
+      const tips = () => p.$$eval('#how_tips [data-howtip]', xs => xs.map(x => [x.dataset.howtip, x.checked, x.closest('label').textContent.trim()]));
+      const tp0 = await tips();
+      ok('How things work: the ready-made tips that fit the house, most useful first, none ticked, none for a thing it does not have', tp0.map(x => x[0]).join() === 'pool_kids,wipes,windows,lights,pool_glass,hot_tub,washer' && tp0.every(x => !x[1])
+        && tp0[0][2] === 'Children must never be at the pool without an adult.' && !(await p.$('[data-howmore]')), JSON.stringify(tp0.map(x => x[0])));
+      ok('How things work: the tips come first, then the host\'s own lines with their line starts', await p.evaluate(() => { const a = document.getElementById('how_tips'), b = document.getElementById('how_asks'), c = document.getElementById('f_howTos');
+        return !!(a && b && c) && !!(a.compareDocumentPosition(b) & 4) && !!(b.compareDocumentPosition(c) & 4) && /Your own tips/.test(document.querySelector('label[for="f_howTos"]').textContent); }));
+      await p.check('[data-howtip="pool_kids"]'); await p.check('[data-howtip="wipes"]'); await settle(p, 1500);
+      const ph1 = (await inPhone(p, `d => d.body.innerText`).catch(() => '')) || '';
+      ok('How things work: two taps, and the phone\'s house guide shows both tips, each in its room (Pool, Bathrooms)', /Pool\s*Children must never be at the pool without an adult\./.test(ph1) && /Bathrooms\s*Only toilet paper goes in the toilet/.test(ph1), ph1.replace(/\s+/g, ' ').slice(-260));
+      await p.screenshot({ path: join(SHOTS, 'builder-howto-tips-360.png'), fullPage: true });
+      await p.uncheck('[data-howtip="wipes"]'); await settle(p, 1500);
+      const ph2 = (await inPhone(p, `d => d.body.innerText`).catch(() => '')) || '';
+      ok('How things work: a tip unticked leaves the phone; the other stays', !/Only toilet paper/.test(ph2) && /Children must never be at the pool/.test(ph2));
+      await go(p, '#stay'); await settle(p, 200); await go(p, '#howto'); await settle(p, 300);
+      ok('How things work: the tick is kept when the host comes back to the step', (await tips()).filter(x => x[1]).map(x => x[0]).join() === 'pool_kids');
+      await p.uncheck('[data-howtip="pool_kids"]'); await settle(p, 400);
       // Rule 17: the things this house has that guests ask about (it has a pool, a hot tub, a TV, a washing machine, a
       // dryer and a dishwasher by now, no heating and no barbecue), most asked first, as line starts above the text. A
       // tap starts a line and leaves the cursor at its end; the offer then leaves.
@@ -2591,6 +2610,17 @@ async function gRoomsOffers() {
     const { ctx, p, errors } = await open(browser, G, 1280, 860, { 'porta-lang-v1': 'fr' });
     await p.goto('http://editor.test/#howto'); await ready(p); await settle(p, 400);
     const fr = await p.$$eval('#how_asks:not([hidden]) [data-howask]', bs => bs.map(b => b.textContent.trim()));
+    // Rule 18 on a desktop, in French: nine tips fit (pool, barbecue, washing machine, heating, air conditioning), the
+    // first six are shown and the rest waits behind one button; the tips are in the host's language.
+    const tf = () => p.$$eval('#how_tips [data-howtip]', xs => xs.map(x => [x.dataset.howtip, x.closest('label').textContent.trim()]));
+    const tf0 = await tf(), more = (await p.textContent('[data-howmore]').catch(() => '')) || '';
+    ok('How things work, desktop, French: six ready-made tips in French, then "3 conseils de plus"', tf0.map(x => x[0]).join() === 'ac,pool_kids,wipes,windows,bbq,heating' && tf0[0][1] === 'Éteignez la climatisation en sortant et gardez les fenêtres fermées quand elle fonctionne.' && more.trim() === '3 conseils de plus', JSON.stringify([tf0.map(x => x[0]), more]));
+    await p.screenshot({ path: join(SHOTS, 'builder-howto-tips-1280-fr.png'), fullPage: true });
+    await p.click('[data-howmore]'); await settle(p, 200);
+    ok('How things work, desktop: the button shows the other three and leaves', (await tf()).map(x => x[0]).join() === 'ac,pool_kids,wipes,windows,bbq,heating,lights,pool_glass,washer' && !(await p.$('[data-howmore]')));
+    await p.check('[data-howtip="ac"]'); await p.check('[data-howtip="bbq"]'); await p.check('[data-howtip="heating"]'); await p.check('[data-howtip="washer"]'); await settle(p, 1500);
+    const pf = (await inPhone(p, `d => d.body.innerText`).catch(() => '')) || '';
+    ok('How things work, desktop: four taps and the phone\'s house guide has four tips, in the guide\'s language, with nothing typed', /Éteignez la climatisation/.test(pf) && /Ne laissez jamais le barbecue/.test(pf) && /Baissez le chauffage/.test(pf) && /Laissez la porte du lave-linge/.test(pf), pf.replace(/\s+/g, ' ').slice(0, 260));
     ok('How things work, desktop, French: the house\'s things in the host\'s language, most asked first', fr.join('|') === '+ Chauffage|+ Climatisation|+ Piscine|+ Lave-linge|+ Barbecue', fr.join('|'));
     await p.click('[data-howask="heating"]'); await settle(p, 200); await p.keyboard.type('le thermostat est près de la porte'); await settle(p, 300);
     ok('How things work, desktop, French: the line starts with the thing\'s French name', (await p.inputValue('#f_howTos')) === 'Chauffage: le thermostat est près de la porte');

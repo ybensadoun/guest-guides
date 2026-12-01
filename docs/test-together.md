@@ -424,6 +424,9 @@ made-up list, in German and French at 360 px, at 18:00, 23:45, 0:30, 1:30, 2:30 
 | 11.26 | In How things work, look above the text | Up to eight buttons, the things your listing says the house has that guests ask about ("+ Heating", "+ Pool"...), in your language |
 | 11.27 | Tap one, finish the line, tap another | Each tap starts a new line ("Heating: ") with the cursor after it; a tapped button leaves and another comes |
 | 11.28 | Leave one line unfinished ("Pool: "), build the guide | The finished lines are in the house guide, each in its room (heating under Living room, the pool under Pool); the unfinished one is nowhere |
+| 11.29 | In How things work, look at "Ready-made tips" | A short list in your language, none ticked: only tips that fit the house (a pool tip only with a pool), six and then "n more tips" |
+| 11.30 | Tick four of them, type nothing | The phone's house guide shows the four, each in its room; a tick again takes one out |
+| 11.31 | Build the guide, open its house guide in German and in French | The four tips are there in that language at once, with no translation to wait for; they can be changed in the editor like any line |
 | 11.24 | In Only you know, add one or two photos under "Photos to help find the place or the key", then build | The built guide's Getting here opens on those photos, then its lines |
 | 11.25 | The built guide's Check-in and check-out part | "Check-in from ..." and "Check-out by ..." first, in the guest's language, then the check-out tasks |
 

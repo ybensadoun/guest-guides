@@ -35,3 +35,6 @@ export const HOW_ASKS = ['heating', 'floor_heating', 'ac', 'hot_water', 'pool', 
 export const howAsks = (has, started) => HOW_ASKS.filter(id => (has || []).includes(id) && !(started || []).includes(id)).slice(0, 8);
 // A tip as it reaches the guide: a line start nobody finished ("Heating:") says nothing and is left out.
 export const tipSaid = ln => !/:\s*$/.test(String(ln || '')) && !!String(ln || '').trim();
+// Ready-made tips (tips.json beside this file; README.md, rule 18): those that fit a house, in the list's order, most
+// useful first. A tip with no need fits every house; another needs one of its things (a pool tip only with a pool).
+export const tipsFit = (tips, has) => (tips || []).filter(t => !(t.needs || []).length || t.needs.some(id => (has || []).includes(id)));

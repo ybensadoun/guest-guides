@@ -1,0 +1,214 @@
+{
+ "_doc": "Ready-made tips for the house guide (README.md beside this file, rule 18): things that are true of most holiday homes, or that most hosts ask of their guests, and need nothing only the host knows. Never a fact about one house: where a thing is or how it works is the host's to write. The builder's step How things work offers those that fit the house, most useful first; a host ticks the ones they want (answers.howTips: ids) and the generator writes each into its room, in every language of the guide, so nothing waits for a translation. id: kept in the answers, never renamed. needs: ids of engine/src/amenities.json, any one of which the house must have (empty: every house). room: the part of the house guide it goes to (the generator's keys: living, kitchen, bedrooms, bathrooms, pool, outside, laundry, office, other). t: the tip in the six languages, as a host speaks to guests (es and ca vosotros and vosaltres, fr vous, de ihr, nl je), no em-dashes.",
+ "tips": [
+  {
+   "id": "ac",
+   "needs": [
+    "ac"
+   ],
+   "room": "other",
+   "t": {
+    "en": "Turn off the air conditioning when you go out, and keep the windows closed while it is on.",
+    "es": "Apagad el aire acondicionado al salir y mantened las ventanas cerradas mientras esté encendido.",
+    "fr": "Éteignez la climatisation en sortant et gardez les fenêtres fermées quand elle fonctionne.",
+    "ca": "Apagueu l’aire condicionat en sortir i tingueu les finestres tancades mentre funcioni.",
+    "de": "Schaltet die Klimaanlage aus, wenn ihr geht, und lasst die Fenster zu, solange sie läuft.",
+    "nl": "Zet de airco uit als je weggaat en houd de ramen dicht zolang hij aanstaat."
+   }
+  },
+  {
+   "id": "pool_kids",
+   "needs": [
+    "pool"
+   ],
+   "room": "pool",
+   "t": {
+    "en": "Children must never be at the pool without an adult.",
+    "es": "Los niños nunca deben estar en la piscina sin un adulto.",
+    "fr": "Les enfants ne doivent jamais rester à la piscine sans un adulte.",
+    "ca": "Els nens no han d’estar mai a la piscina sense un adult.",
+    "de": "Kinder dürfen nie ohne Erwachsene am Pool sein.",
+    "nl": "Kinderen mogen nooit zonder volwassene bij het zwembad zijn."
+   }
+  },
+  {
+   "id": "wipes",
+   "needs": [],
+   "room": "bathrooms",
+   "t": {
+    "en": "Only toilet paper goes in the toilet: no wipes, no pads.",
+    "es": "Al inodoro solo va papel higiénico: ni toallitas ni compresas.",
+    "fr": "Dans les toilettes, seulement du papier toilette : ni lingettes ni serviettes hygiéniques.",
+    "ca": "Al vàter només hi va paper higiènic: ni tovalloletes ni compreses.",
+    "de": "In die Toilette gehört nur Toilettenpapier: keine Feuchttücher, keine Binden.",
+    "nl": "In het toilet hoort alleen toiletpapier: geen doekjes, geen maandverband."
+   }
+  },
+  {
+   "id": "outdoors",
+   "needs": [
+    "patio",
+    "outdoor_furniture",
+    "outdoor_dining",
+    "sun_loungers"
+   ],
+   "room": "outside",
+   "t": {
+    "en": "Close the parasols and awnings when it is windy and when you go out.",
+    "es": "Cerrad las sombrillas y los toldos cuando haga viento y al salir.",
+    "fr": "Fermez les parasols et les stores quand il y a du vent et en sortant.",
+    "ca": "Tanqueu els para-sols i els tendals quan faci vent i en sortir.",
+    "de": "Schließt Sonnenschirme und Markisen bei Wind und wenn ihr geht.",
+    "nl": "Sluit parasols en zonneschermen bij wind en als je weggaat."
+   }
+  },
+  {
+   "id": "windows",
+   "needs": [],
+   "room": "other",
+   "t": {
+    "en": "Close the windows and lock the door every time you go out.",
+    "es": "Cerrad las ventanas y la puerta con llave cada vez que salgáis.",
+    "fr": "Fermez les fenêtres et verrouillez la porte à chaque sortie.",
+    "ca": "Tanqueu les finestres i la porta amb clau cada vegada que sortiu.",
+    "de": "Schließt die Fenster und sperrt die Tür ab, wenn ihr das Haus verlasst.",
+    "nl": "Sluit de ramen en doe de deur op slot als je weggaat."
+   }
+  },
+  {
+   "id": "hot_water",
+   "needs": [
+    "hot_water"
+   ],
+   "room": "bathrooms",
+   "t": {
+    "en": "Hot water can take a minute to arrive: let the tap run a little.",
+    "es": "El agua caliente puede tardar un minuto en llegar: dejad correr el grifo un poco.",
+    "fr": "L’eau chaude peut mettre une minute à arriver : laissez couler un peu le robinet.",
+    "ca": "L’aigua calenta pot trigar un minut a arribar: deixeu rajar l’aixeta una mica.",
+    "de": "Warmes Wasser braucht manchmal eine Minute: lasst den Hahn kurz laufen.",
+    "nl": "Warm water kan een minuutje op zich laten wachten: laat de kraan even lopen."
+   }
+  },
+  {
+   "id": "bbq",
+   "needs": [
+    "bbq"
+   ],
+   "room": "outside",
+   "t": {
+    "en": "Never leave the barbecue alone while it is lit, and let it cool down before you clean it.",
+    "es": "No dejéis nunca la barbacoa sola mientras esté encendida y dejadla enfriar antes de limpiarla.",
+    "fr": "Ne laissez jamais le barbecue sans surveillance quand il est allumé et laissez-le refroidir avant de le nettoyer.",
+    "ca": "No deixeu mai la barbacoa sola mentre estigui encesa i deixeu-la refredar abans de netejar-la.",
+    "de": "Lasst den Grill nie unbeaufsichtigt, solange er brennt, und lasst ihn vor dem Reinigen abkühlen.",
+    "nl": "Laat de barbecue nooit alleen als hij aan is en laat hem afkoelen voor je hem schoonmaakt."
+   }
+  },
+  {
+   "id": "heating",
+   "needs": [
+    "heating",
+    "floor_heating",
+    "heat_or_fire"
+   ],
+   "room": "living",
+   "t": {
+    "en": "Turn the heating down when you go out.",
+    "es": "Bajad la calefacción al salir.",
+    "fr": "Baissez le chauffage en sortant.",
+    "ca": "Abaixeu la calefacció en sortir.",
+    "de": "Dreht die Heizung herunter, wenn ihr geht.",
+    "nl": "Zet de verwarming lager als je weggaat."
+   }
+  },
+  {
+   "id": "lights",
+   "needs": [],
+   "room": "other",
+   "t": {
+    "en": "Switch off the lights and appliances when you go out.",
+    "es": "Apagad las luces y los aparatos al salir.",
+    "fr": "Éteignez les lumières et les appareils en sortant.",
+    "ca": "Apagueu els llums i els aparells en sortir.",
+    "de": "Schaltet Licht und Geräte aus, wenn ihr geht.",
+    "nl": "Doe de lichten en apparaten uit als je weggaat."
+   }
+  },
+  {
+   "id": "pool_glass",
+   "needs": [
+    "pool"
+   ],
+   "room": "pool",
+   "t": {
+    "en": "No glass near the pool.",
+    "es": "Nada de cristal cerca de la piscina.",
+    "fr": "Pas de verre près de la piscine.",
+    "ca": "Res de vidre a prop de la piscina.",
+    "de": "Kein Glas am Pool.",
+    "nl": "Geen glas bij het zwembad."
+   }
+  },
+  {
+   "id": "fireplace",
+   "needs": [
+    "fireplace"
+   ],
+   "room": "living",
+   "t": {
+    "en": "Never leave the fire alone, and make sure it is out before you go to bed or go out.",
+    "es": "No dejéis nunca el fuego solo y comprobad que esté apagado antes de acostaros o de salir.",
+    "fr": "Ne laissez jamais le feu sans surveillance et vérifiez qu’il est éteint avant de vous coucher ou de sortir.",
+    "ca": "No deixeu mai el foc sol i comproveu que estigui apagat abans d’anar a dormir o de sortir.",
+    "de": "Lasst das Feuer nie unbeaufsichtigt und achtet darauf, dass es aus ist, bevor ihr schlafen geht oder das Haus verlasst.",
+    "nl": "Laat het vuur nooit alleen en zorg dat het uit is voor je gaat slapen of weggaat."
+   }
+  },
+  {
+   "id": "hot_tub",
+   "needs": [
+    "hot_tub"
+   ],
+   "room": "pool",
+   "t": {
+    "en": "Shower before you use the hot tub.",
+    "es": "Duchaos antes de usar el jacuzzi.",
+    "fr": "Douchez-vous avant d’utiliser le jacuzzi.",
+    "ca": "Dutxeu-vos abans de fer servir el jacuzzi.",
+    "de": "Duscht, bevor ihr den Whirlpool benutzt.",
+    "nl": "Douche voordat je het bubbelbad gebruikt."
+   }
+  },
+  {
+   "id": "beach_towels",
+   "needs": [
+    "beach_towels"
+   ],
+   "room": "bathrooms",
+   "t": {
+    "en": "For the pool and the beach, use the beach towels, not the bath towels.",
+    "es": "Para la piscina y la playa, usad las toallas de playa, no las de baño.",
+    "fr": "Pour la piscine et la plage, prenez les serviettes de plage, pas celles de bain.",
+    "ca": "Per a la piscina i la platja, feu servir les tovalloles de platja, no les de bany.",
+    "de": "Für Pool und Strand nehmt bitte die Strandtücher, nicht die Badetücher.",
+    "nl": "Gebruik voor het zwembad en het strand de strandlakens, niet de badhanddoeken."
+   }
+  },
+  {
+   "id": "washer",
+   "needs": [
+    "washer"
+   ],
+   "room": "laundry",
+   "t": {
+    "en": "Leave the washing machine door open after a wash.",
+    "es": "Dejad la puerta de la lavadora abierta después de cada lavado.",
+    "fr": "Laissez la porte du lave-linge ouverte après chaque lavage.",
+    "ca": "Deixeu la porta de la rentadora oberta després de cada rentada.",
+    "de": "Lasst die Tür der Waschmaschine nach dem Waschen offen.",
+    "nl": "Laat de deur van de wasmachine open na het wassen."
+   }
+  }
+ ]
+}

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toneOf, paragraphs, directionsTo, partShown, stayTimes, partItems, isTimeLine, HOW_ASKS, howAsks, tipSaid } from '../src/modules/info/plan.js';
+import { toneOf, paragraphs, directionsTo, partShown, stayTimes, partItems, isTimeLine, HOW_ASKS, howAsks, tipSaid, tipsFit } from '../src/modules/info/plan.js';
 
 test('toneOf: ink, yellow as the taxi\'s, else the tone of that name', () => {
   assert.equal(toneOf('ink'), 'var(--ink)');
@@ -109,4 +109,34 @@ test('howAsks: the house\'s own things, most asked first, without those a line a
 test('tipSaid: a line start nobody finished says nothing; a finished line does', () => {
   assert.equal(tipSaid('Heating:'), false); assert.equal(tipSaid('Chauffage : '), false); assert.equal(tipSaid('  '), false); assert.equal(tipSaid(undefined), false);
   assert.equal(tipSaid('Heating: the thermostat is by the front door'), true); assert.equal(tipSaid('Spare batteries are in the TV unit'), true);
+});
+
+// Rule 18: the ready-made tips (tips.json). Their words are checked here because nothing else reads all six languages.
+const TIPS = JSON.parse(readFileSync(new URL('../src/modules/info/tips.json', import.meta.url), 'utf8')).tips;
+test('tips.json: every tip has an id of its own, a room of the house guide, things our list knows, and its six languages', () => {
+  const things = new Set(JSON.parse(readFileSync(new URL('../src/amenities.json', import.meta.url), 'utf8')).items.map(x => x.id));
+  const rooms = ['living', 'kitchen', 'bedrooms', 'bathrooms', 'pool', 'outside', 'laundry', 'office', 'other'];
+  assert.ok(TIPS.length >= 10); assert.equal(new Set(TIPS.map(t => t.id)).size, TIPS.length);
+  for (const t of TIPS) { assert.ok(rooms.includes(t.room), `${t.id}: room ${t.room}`); for (const n of t.needs) assert.ok(things.has(n), `${t.id}: ${n}`);
+    assert.deepEqual(Object.keys(t.t).sort(), ['ca', 'de', 'en', 'es', 'fr', 'nl'], t.id); }
+});
+
+test('tips.json: the writing rules, in every language: no dash, one sentence that ends, French spaces, Spanish marks, no contact with the hosts', () => {
+  for (const t of TIPS) for (const [l, s] of Object.entries(t.t)) { const at = `${t.id} ${l}: ${s}`;
+    assert.ok(s.trim() === s && /[.]$/.test(s) && s.length <= 130, at);
+    assert.ok(!/[—–]| - |"/.test(s), at);
+    if (l === 'fr') assert.ok(!/[^\u00a0\u202f][:;!?]/.test(s), at);                      // a no-break space before : ; ! ?
+    if (l === 'es') assert.ok(!/[?!]/.test(s) || /[¿¡]/.test(s), at);
+    if (l === 'ca') assert.ok(!/l\.l/.test(s), at);
+    if (l === 'nl') assert.ok(!/\bIj/.test(s), at);
+    assert.ok(!/contact|call us|ask us|llam|appelez|ruft uns|bel ons|truca/i.test(s), at); }
+});
+
+test('tipsFit: a tip with no need fits every house; a pool tip only with a pool; the order is the list\'s', () => {
+  const ids = has => tipsFit(TIPS, has).map(t => t.id);
+  assert.deepEqual(ids([]), ['wipes', 'windows', 'lights']);
+  assert.deepEqual(ids(['pool', 'ac']), ['ac', 'pool_kids', 'wipes', 'windows', 'lights', 'pool_glass']);
+  assert.ok(!ids(['bbq']).includes('pool_kids') && ids(['bbq']).includes('bbq'));
+  assert.ok(ids(['floor_heating']).includes('heating') && ids(['sun_loungers']).includes('outdoors'));
+  assert.deepEqual(tipsFit(undefined, undefined), []);
 });

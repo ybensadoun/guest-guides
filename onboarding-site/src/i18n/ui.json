@@ -3592,6 +3592,31 @@
 "es": "Opcional. Lo que añadas aquí se guarda mientras escribes.",
 "fr": "Facultatif. Ce que vous ajoutez ici s’enregistre pendant la saisie."
 },
+"Ready-made tips": {
+"ca": "Consells ja fets",
+"es": "Consejos ya hechos",
+"fr": "Conseils tout prêts"
+},
+"True of most homes. Tick the ones you want: they go into your guide as they are, already in your guests’ languages.": {
+"ca": "Valen per a la majoria de cases. Marca els que vulguis: van a la teva guia tal com són, ja en els idiomes dels teus hostes.",
+"es": "Valen para la mayoría de las casas. Marca los que quieras: van a tu guía tal cual, ya en los idiomas de tus huéspedes.",
+"fr": "Vrais pour la plupart des logements. Cochez ceux que vous voulez : ils vont dans votre guide tels quels, déjà dans les langues de vos voyageurs."
+},
+"{n} more tips": {
+"ca": "{n} consells més",
+"es": "{n} consejos más",
+"fr": "{n} conseils de plus"
+},
+"Your own tips": {
+"ca": "Els teus consells",
+"es": "Tus propios consejos",
+"fr": "Vos propres conseils"
+},
+"What guests get stuck on. Tick the ready-made tips that are true for your house, then add what only you know: the boiler, the shutters, the pool pump.": {
+"ca": "Allò amb què s’encallen els hostes. Marca els consells ja fets que valguin per a casa teva i afegeix el que només tu saps: la caldera, les persianes, la bomba de la piscina.",
+"es": "Lo que suele atascar a los huéspedes. Marca los consejos ya hechos que valgan para tu casa y añade lo que solo tú sabes: la caldera, las persianas, la bomba de la piscina.",
+"fr": "Ce qui bloque les voyageurs. Cochez les conseils tout prêts qui valent pour votre logement, puis ajoutez ce que vous seul savez : la chaudière, les volets, la pompe de la piscine."
+},
 "Your house has these, and guests often ask about them. Tap one, then finish the line.": {
 "ca": "La teva casa té això, i els hostes sovint ho pregunten. Toca’n un i acaba la línia.",
 "es": "Tu casa tiene esto, y los huéspedes suelen preguntar por ello. Toca uno y termina la línea.",

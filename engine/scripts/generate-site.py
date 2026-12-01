@@ -400,6 +400,15 @@ for r in rooms:
     for ln in text_lines(r.get('t')):
         items[room_kind(r)].append(f"{r['n'].strip()}: {ln}" if sum(room_kind(x) == room_kind(r) for x in rooms) > 1 else ln)
 if not HOUSE_PAGE: items['bedrooms'] = lines('sleeping') + items['bedrooms']   # sleeping arrangements as the listing states them; the house page has them otherwise
+# The ready-made tips the host ticked in the builder (answers.howTips: ids of engine/src/modules/info/tips.json; rule 18):
+# each into its room, after the host's own lines, in every language of the guide as the file holds it, so nothing waits
+# for a translation. A tip whose thing the house does not have (the pool was unticked since) is left out.
+_tips_on = set(str(x) for x in (A.get('howTips') or [])) if isinstance(A.get('howTips'), list) else set()
+if _tips_on:
+    _house_has = set(am_ids([str(x).strip() for x in (A.get('amenities') or []) if str(x).strip()]))
+    for tp in json.loads((ROOT / 'engine/src/modules/info/tips.json').read_text())['tips']:
+        if tp['id'] in _tips_on and (not tp['needs'] or _house_has & set(tp['needs'])) and tp['room'] in items:
+            items[tp['room']].append({l: tp['t'].get(l) or tp['t']['en'] for l in LANGS})
 # The listing's own equipment list (answers.listingAmenities, as the page states it), sorted into the rooms: each room
 # gets a short line under its title and "Also in the kitchen: ...", like Ca La Kimberly's house guide. Said in our own
 # names (engine/src/amenities.json, six languages), never in the listing's raw words ("Free washer – In unit"): a thing
@@ -442,7 +451,7 @@ for k in first + [k for k in ROOM if k not in first]:
         b['sub'] = {l: am_say(am_room[k][:3], l) for l in LANGS}
         if len(am_room[k]) > 3: b['body'] = {l: am_also(k, l) for l in LANGS}   # up to three are all in the line under the title
     if room_photos.get(k): b['photos'] = room_photos[k]
-    if items[k]: b['items'] = [L(x) for x in items[k]]
+    if items[k]: b['items'] = [x if isinstance(x, dict) else L(x) for x in items[k]]   # a ready-made tip comes written in every language
     blocks.append(b)
 # No Wi-Fi block here: Wi-Fi is the first thing on Home (its card opens the network, password and QR code), as in Ca La Kimberly.
 # The host's photos that help find the place or the key (the builder's "Only you know"): shown in "Getting here" (rule 15).

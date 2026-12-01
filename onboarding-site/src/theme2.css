@@ -387,6 +387,10 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .am-g summary small{color:var(--muted);font-weight:600;white-space:nowrap}
 .am-g summary::after{content:'';flex:none;width:8px;height:8px;margin:0 4px 4px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
 .am-g[open] summary::after{margin-top:6px;margin-bottom:0;transform:rotate(-135deg)}
+/* How things work: ready-made tips to tick (start.js howTipsHTML): the taxis' rows, a tip on as many lines as it needs */
+.how-tips .tx-row{align-items:flex-start;min-height:0;padding:12px}.how-tips .tx-row input{margin-top:2px}.how-tips .tx-row span{font-size:15px;line-height:1.4;overflow-wrap:break-word;min-width:0}
+.how-more{border:0;background:none;font:inherit;font-weight:700;color:var(--ink);text-decoration:underline;cursor:pointer;padding:8px 4px;min-height:40px;margin-top:4px}
+.how-more:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 /* How things work: what the house has, as line starts above the text (start.js howAsksHTML) */
 .how-asks{margin:0 0 10px}.how-asks .hint{margin-bottom:8px}
 .how-ask{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;border-radius:999px}

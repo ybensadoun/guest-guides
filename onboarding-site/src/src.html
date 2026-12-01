@@ -301,7 +301,7 @@ const MODULES = [
   {id:'offers',group:'house',title:'What the place offers',sub:'Amenities, by group',icon:'star',tc:'var(--sun)',ti:'#1b1407',sh:'var(--pine)',shape:'circle',
    lead:'Guests see these on the house page, the most asked for first. What your listing says is already ticked. Search for anything else, or open a group.',need:[],fields:['amenities']},
   {id:'howto',group:'house',title:'How things work',sub:'Boiler, pool, TV…',icon:'tool',tc:'var(--clay)',ti:'#fff',sh:'var(--ink)',shape:'bar',sec:'houseguide',
-   lead:'Anything guests get stuck on that belongs to no room in particular: the boiler, the shutters, the pool pump. Each room has its own notes in Rooms and photos.',need:[],fields:['howTos']},
+   lead:'What guests get stuck on. Tick the ready-made tips that are true for your house, then add what only you know: the boiler, the shutters, the pool pump.',need:[],fields:['howTips','howTos']},
   {id:'stay',group:'house',title:'Check-in and rules',sub:'Times, rules, leaving',icon:'key',tc:'var(--plum)',ti:'#fff',sh:'var(--sun)',shape:'circle',
    lead:'The times and the few rules that matter.',need:['checkIn','checkOut'],fields:['checkIn','checkOut','houseRules','checkoutTasks']},
   {id:'wifi',group:'house',title:'Wi-Fi',sub:'Name and password',icon:'wifi',tc:'var(--pine)',ti:'#fff',sh:'var(--tomato)',shape:'half',sec:'wifi',part:'known',
@@ -346,7 +346,7 @@ const Q = {
   lookAvoid:{t:'area',rows:2,label:'Anything to avoid?',opt:true,full:true,ph:'No pink, nothing too corporate…'},
   moduleIdeas:{t:'area',rows:2,label:'An idea we don’t have yet?',opt:true,full:true,ph:'A page about the vineyard next door…',hint:'We build new ideas as new sections.'},
   amenities:{t:'amen',label:'What the place offers',opt:true},
-  howTos:{t:'area',rows:8,label:'How things work',opt:true,full:true,hint:'One tip per line. Say the room if it is not obvious: we put each line in the room it talks about.',ph:'Cleaning products and dishwasher tablets are under the kitchen sink\nSpare batteries are in the TV unit\nOne bath towel per person; beach towels are in the hall cupboard\nThe pool is not heated; the cover key hangs by the door\nThe heating is set on the thermostat by the front door'},
+  howTos:{t:'area',rows:6,label:'Your own tips',opt:true,full:true,hint:'One tip per line. Say the room if it is not obvious: we put each line in the room it talks about.',ph:'Cleaning products and dishwasher tablets are under the kitchen sink\nSpare batteries are in the TV unit\nOne bath towel per person; beach towels are in the hall cupboard\nThe pool is not heated; the cover key hangs by the door\nThe heating is set on the thermostat by the front door'},
   checkIn:{t:'time',label:'Check-in from'},
   checkOut:{t:'time',label:'Check-out by'},
   houseRules:{t:'area',rows:4,label:'House rules',opt:true,full:true,ph:'Quiet after 23:00\nNo parties\nNo smoking inside'},
@@ -471,6 +471,7 @@ function field(k){
   if (k === 'privacyNote') return `<div class="note full"><span aria-hidden="true">⌂</span><div>We never show your street address. The map uses a point near the house.</div></div>`;
   if (k === 'wifiNote') return `<div class="note full"><div>Guests see the password in the guide, so use your guest network if you have one.</div></div>`;
   if (k === 'sectionPicker') return sectionPicker();
+  if (k === 'howTips') return typeof howTipsHTML === 'function' ? howTipsHTML() : '';   // ready-made tips to tick, above the host's own lines (start.js)
   if (k === 'up:cover' && typeof coverChoiceHTML === 'function') return coverChoiceHTML();
   if (k === 'up:photo' && typeof roomsHTML === 'function') return roomsHTML();
   if (k.startsWith('up:')) return drop(k.slice(3));
@@ -554,7 +555,7 @@ function summary(m){
     case 'look': return [n('logo') ? 'Logo' : '', n('cover') ? 'Own cover' : A.coverChoice === 'drawn' ? 'Drawn cover' : A.coverUrl ? 'Listing photo' : '', WORLD_NAME[worldSel()] || ''].filter(Boolean).join(' · ') || 'Not started';
     case 'sections': return SECTIONS.filter(s => secOn(s.id)).map(s => s.name).join(', ');
     case 'photos': return `${roomsNow().length} rooms, ${n('photo')} photos`;
-    case 'howto': return `${lines('howTos')} how-tos`;
+    case 'howto': return `${lines('howTos') + (Array.isArray(A.howTips) ? A.howTips.length : 0)} how-tos`;
     case 'offers': return `${amenNow().length} amenities`;
     case 'stay': return `In ${v('checkIn') || '?'} · out ${v('checkOut') || '?'} · ${lines('houseRules')} rules`;
     case 'wifi': return v('wifiName') || 'Not filled';
