@@ -353,7 +353,7 @@ const samePlace = (a, b) => { const x = plainName(a), y = plainName(b); if (!x |
   return x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x))) || PSORT.sameNames(a, b, 'todo'); };
 // The Google ids the host already decided on in the deck (kept or skipped) or added themselves.
 const swTaken = () => new Set([...Object.keys(swipes()).filter(id => !String(id).startsWith('r:')), ...(Array.isArray(A.favDo) ? placeRows('favDo').map(r => r.gid).filter(Boolean) : [])]);
-const addedPlaces = () => (Array.isArray(A.favDo) ? placeRows('favDo').map(plName) : String(A.favDo || '').split(/[,\n]+/)).map(x => x.trim()).filter(Boolean);
+const addedPlaces = () => (Array.isArray(A.favDo) ? placeRows('favDo').map(r => r.p) : String(A.favDo || '').split(/[,\n]+/)).map(x => x.trim()).filter(Boolean);
 // Markets have their own section: never a card among the attractions (the same words as /api/places).
 const MARKET = /(?<!\p{L})(markets?|mercados?|mercats?|mercadillos?|mercadets?|march[ée]s?|m[äa]rkte?|mercato|mercati|markthal)(?!\p{L})/iu;
 const shownText = x => (typeof x === 'string' ? x : (x && (x[UIL] || x.en || Object.values(x)[0])) || '');
@@ -413,11 +413,14 @@ const swLive = p => { const L = isOurs(p.id) && p.gid && SW.live.get(p.gid); ret
 const swKindColour = () => worldPal(worldNow()).acc[3];
 const isOurs = id => String(id).startsWith('r:');
 // A decision as the screen shows it: the live card (Google's from memory, ours from the research) with the host's comment.
-// A Google card not in memory (after a reload, before the deck is loaded again) is a kept place with no name, and its link.
+// A Google card not in memory (after a reload, before the deck is loaded again) is a kept place with no name, and its link,
+// until Google has said its name again (gName: shown beside "Google Maps", never kept).
 // A researched card kept earlier keeps its own saved name.
 function swShown(x){
   const p = isOurs(x.id) ? researchCards().find(r => r.id === x.id) || x : SW.mem.get(x.id);
-  return p ? { ...p, c: x.c || '' } : { id: x.id, c: x.c || '', gone: true };
+  if (p) return { ...p, c: x.c || '' };
+  const late = isOurs(x.id) ? '' : gName(x.id);   // Google's own name by the id, asked once (gName)
+  return late ? { id: x.id, name: late, c: x.c || '' } : { id: x.id, c: x.c || '', gone: true };
 }
 const gmLink = (words, id) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(words || 'place')}&query_place_id=${encodeURIComponent(id)}`;
 const swMaps = p => p.maps || (isOurs(p.id) ? '' : gmLink(p.name, p.id));
@@ -662,10 +665,43 @@ const BIN_ROWS = [['organic', 'Organic (food scraps)'], ['packaging', 'Packaging
 const placeRowsRaw = k => (Array.isArray(A[k]) && A[k].length ? A[k] : [{ p: '', c: '' }]);
 // A row counts with a name, or with a place picked on Google and no name yet (its name is asked, else looked up at the build).
 const placeRows = k => (Array.isArray(A[k]) ? A[k] : []).filter(r => r && (String(r.p || '').trim() || r.gid));
-// A row's name as the maker shows it: the host's words; with none yet (a pick whose typed words did not name it), the place's
-// own name while this session remembers the pick (PS.seen), shown only, never kept in the answers (Google's name is not
-// ours to store: only its id). After a reload such a row has no name to show until the host types one or the build finds it.
-const plName = r => String((r && r.p) || '').trim() || ((r && r.gid && PS.seen.get(r.gid)) || {}).name || '';
+// A place picked on Google keeps only its id: its own name is Google's, shown and never kept (places README rules 19 and
+// 28). gName(id): that name as this page knows it, from the cards and suggestions it has loaded, else asked of Google by
+// the id (/api/places?name=, in the maker's language) and held in memory for the visit: never in the answers, the device's
+// storage, the account or a log. One question per place and per visit, none for a place that has a name of the host's or
+// of ours, at most GN.max a visit, no second try; the questions are counted in the maker's own log (log('gname'): the
+// event alone). Asked a moment after the page is drawn, so that a deck loading its cards answers first, for free. While
+// the answer is on its way, and if none comes (no key, offline, the cap), a row says what it said before.
+const GN = { names: new Map(), asked: new Set(), wait: new Set(), n: 0, max: 40, timer: 0, paint: 0, late: false };
+const gKnown = id => { const m = SW.mem.get(id) || PS.seen.get(id); return (m && m.name) || GN.names.get(id) || ''; };
+function gName(id){
+  id = String(id || ''); if (!id || isOurs(id)) return '';
+  const k = gKnown(id); if (k) return k;
+  if (!GN.asked.has(id) && !GN.wait.has(id) && !window.__placesOff) { GN.wait.add(id); clearTimeout(GN.timer); GN.timer = setTimeout(gAsk, 1200); }
+  return '';
+}
+function gAsk(){
+  for (const id of [...GN.wait]) { GN.wait.delete(id);
+    if (gKnown(id) || GN.asked.has(id) || GN.n >= GN.max || window.__placesOff) continue;
+    GN.asked.add(id); GN.n++; log('gname');
+    fetch('/api/places?' + new URLSearchParams({ name: id, lang: UIL })).then(r => r.json())
+      .then(d => { if (d && d.ok && d.name) { GN.names.set(id, String(d.name)); clearTimeout(GN.paint); GN.paint = setTimeout(gPaint, 200); } }).catch(() => {});   // no answer: the row stays as it is
+  }
+}
+// A name has come: the lines under the rows' fields, Your picks (not under a comment being typed: when the host leaves it),
+// the phone or the full-page preview.
+const gTyping = () => { const a = document.activeElement, sw = document.getElementById('swipe'); return !!(a && sw && sw.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)); };
+function gPaint(){
+  document.querySelectorAll('input[data-gs][data-pl]').forEach(el => { const r = placeRowsRaw(el.dataset.pl)[+el.dataset.i]; if (r && r.gid && !twRow(r) && el.parentElement.querySelector('.pl-at')) plShow(el, r); });
+  if (document.getElementById('swipe')) { if (gTyping()) GN.late = true; else refreshSwipe(); }
+  if (document.querySelector('.pv-bar')) renderPreview(); else phoneSoon();
+}
+document.addEventListener('focusout', () => { if (GN.late) setTimeout(() => { if (GN.late && !gTyping()) { GN.late = false; refreshSwipe(); } }, 0); });
+// A list's rows as the phone and the full-page preview show them: a row with the host's own name is a line of theirs
+// (rowItems); a row picked on Google with no name of the host's is listed by Google's name, beside "Google Maps", as a
+// kept card is (rowPicks), once this page knows it.
+const rowItems = k => placeRows(k).filter(r => String(r.p || '').trim()).map(r => r.p + (r.c ? ': ' + r.c : ''));
+const rowPicks = k => placeRows(k).filter(r => !String(r.p || '').trim() && r.gid && !twRow(r) && gName(r.gid)).map(r => ({ id: r.gid, name: gName(r.gid), c: r.c || '' }));
 document.addEventListener('input', e => {
   const t = e.target; if (!t.dataset || !t.dataset.pl) return;
   const k = t.dataset.pl, rows = placeRowsRaw(k).map(r => ({ ...r })), r = rows[+t.dataset.i], was = r[t.dataset.f]; r[t.dataset.f] = t.value;
@@ -752,13 +788,14 @@ function psKeeps(k, r, was){
   PS.ask.add(k + ':' + r.gid); return true;
 }
 // Under the name: which place it is, with "Google Maps" opening it by its id, or that it is not matched yet (not while typing:
-// see theme2.css). Google's name and address only while this session remembers the pick; after a reload, that it is matched.
+// see theme2.css). Google's name and address while this session remembers the pick; after a reload its name, asked again
+// (gName), or that it is matched while the answer is on its way or if none comes.
 function plAt(r){
   if (twRow(r)) return twAt(r);
   const none = !String(r.p || '').trim() || psIsLink(r.p) || window.__placesOff;
   // No name yet (asked for, or left empty): said under the line once the host has moved on (theme2.css); the build looks it up.
-  if (r.gid) { const s = PS.seen.get(r.gid), link = `<a href="${esc(gmLink(r.p, r.gid))}" target="_blank" rel="noopener" translate="no">Google Maps</a>`;
-    return `<p class="pl-at ok"${s ? ' data-glive' : ''}><span aria-hidden="true">✓</span> ${s ? `<span translate="no">${esc([s.name, s.where, s.km ? numUI(s.km) + '\u00a0km' : ''].filter(Boolean).join(' · '))}</span>` : 'Matched on'} ${link}${String(r.p || '').trim() ? '' : '<span class="pl-nn">No name yet: type it, or we look it up in an open directory.</span>'}</p>`; }
+  if (r.gid) { const s = PS.seen.get(r.gid), late = s || String(r.p || '').trim() ? '' : gName(r.gid), link = `<a href="${esc(gmLink(r.p || late, r.gid))}" target="_blank" rel="noopener" translate="no">Google Maps</a>`;   // late: after a reload, a row with no name of the host's has Google's asked again
+    return `<p class="pl-at ok"${s || late ? ' data-glive' : ''}><span aria-hidden="true">✓</span> ${s ? `<span translate="no">${esc([s.name, s.where, s.km ? numUI(s.km) + '\u00a0km' : ''].filter(Boolean).join(' · '))}</span>` : late ? `<span translate="no">${esc(late)}</span>` : 'Matched on'} ${link}${String(r.p || '').trim() ? '' : '<span class="pl-nn">No name yet: type it, or we look it up in an open directory.</span>'}</p>`; }
   return `<p class="pl-at${none ? '' : ' miss'}">${none ? '' : 'Not matched on Google. Pick it from the list, or keep it as typed: it may have no map pin.'}</p>`;
 }
 function plShow(el, r){ el.parentElement.querySelector('.pl-at').outerHTML = plAt(r); }

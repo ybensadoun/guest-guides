@@ -1723,6 +1723,62 @@ async function gBuilder() {
     await everyPage(p, 'builder');
     ok('builder: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
+  // ---- A place picked on Google shows its own name on every screen before the build, asked live, nothing kept (Yohann, 1 Dec
+  // 2026: six rows that each said "Un lloc que has guardat"). A fake Google: /api/places?name=<id> answers by the id. ----
+  { const NAMES = { 'g-eat': 'Local social Can Gordei', 'g-do': 'Cala Fonda', 'g-kept': 'Castell de Tamarit', 'g-named': 'NEVER ASKED' };
+    const answers = { ...B.answers, favEat: [{ p: '', c: 'El millor arròs', gid: 'g-eat' }, { p: 'Bar Pepe', c: '', gid: 'g-named' }], favDo: [{ p: '', c: '', gid: 'g-do' }], swipes: { 'g-kept': { id: 'g-kept', d: 'yes', cat: 'todo', c: 'Una cala meravellosa' } } };
+    const fake = (ctx, asked, o = {}) => ctx.route('**/api/places**', r => { const q = new URL(r.request().url()).searchParams, id = q.get('name');
+      if (id) { asked.push(`${id}:${q.get('lang')}`); return json(r, o.silent ? { ok: false, message: 'Could not reach Google right now.' } : { ok: true, name: NAMES[id] || 'Place ' + id }); }
+      return json(r, q.get('probe') ? { ok: true, enabled: true } : { ok: true, lat: A0.lat, lng: A0.lng, places: [] }); });
+    for (const [w, h, lang, kept, matched] of [[1280, 860, 'ca', 'Un lloc que has guardat', 'Trobat a'], [360, 780, 'es', 'Un sitio que has guardado', 'Encontrado en']]) {
+      const { ctx, p, errors } = await open(browser, { ...B, answers }, w, h, { 'porta-lang-v1': lang }), asked = [], tag = `a picked place's name, ${w} px, ${lang}`; await fake(ctx, asked);
+      await p.goto('http://editor.test/#favourites'); await ready(p); await settle(p, 250);
+      const line = () => p.$$eval('#pl_favEat .pl-at.ok', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+      const before = await line();
+      ok(`${tag}: while Google's answer is on its way, the row says what it said before`, before.length === 2 && before.every(t => t.startsWith(`✓ ${matched} Google Maps`)) && !asked.length, before.join(' | '));
+      await settle(p, 2200);
+      const after = await line(), field = await p.inputValue('#pl_favEat .pl-row input').catch(() => 'x');
+      ok(`${tag}: then the line under the field says the place's own name, beside "Google Maps"; the field stays the host's (empty)`, /^✓ Local social Can Gordei Google Maps/.test(after[0] || '') && after[1].startsWith(`✓ ${matched} Google Maps`) && field === '', `${after.join(' | ')} | field "${field}"`);
+      if (w >= 1000) { const ph = (await inPhone(p, d => d.body.textContent)) || '';
+        ok(`${tag}: the phone lists it by that name with the host's comment and "Google Maps", and the host's own "Bar Pepe" as before`, /Local social Can Gordei/.test(ph) && /El millor arròs/.test(ph) && /Google Maps/.test(ph) && /Bar Pepe/.test(ph), ph.replace(/\s+/g, ' ').slice(0, 200)); }
+      await p.screenshot({ path: join(SHOTS, `place-name-live-${w}-${lang}.png`), fullPage: w < 1000 });
+      await go(p, '#nearby'); await p.waitForSelector('.sw-picks', { timeout: 5000 }).catch(() => {}); await settle(p, 2300);
+      const picks = (await p.textContent('.sw-picks').catch(() => '')) || '', links = await p.$$eval('.sw-pick a', els => els.map(a => a.textContent + ' ' + a.href));
+      ok(`${tag}: Your picks names the kept place, with "Google Maps" by its id, no longer "${kept}"`, /Castell de Tamarit/.test(picks) && !picks.includes(kept) && links.some(l => /^Google Maps .*query_place_id=g-kept/.test(l)), picks.replace(/\s+/g, ' ').slice(0, 160));
+      await p.screenshot({ path: join(SHOTS, `place-name-live-picks-${w}-${lang}.png`), fullPage: w < 1000 });
+      await go(p, '#favourites'); await settle(p, 1700); await go(p, '#nearby'); await settle(p, 1700);
+      const ids = asked.map(x => x.split(':')[0]).sort();
+      ok(`${tag}: one question per place for the visit, in the maker's language, none for the place the host named`, ids.join() === 'g-do,g-eat,g-kept' && asked.every(x => x.endsWith(':' + lang)), asked.join(' '));
+      await settle(p, 1300);
+      { const A = await stored(p), all = JSON.stringify({ ...A, _log: undefined }), n = (A._log || []).filter(x => x.e === 'gname').length;
+        ok(`${tag}: nothing of Google's is saved (no name in the answers), and the questions are counted in the maker's own log`, !/Gordei|Cala Fonda|Tamarit/.test(JSON.stringify(A)) && !/gname/.test(all) && n === 3, `${n} in the log`); }
+      ok(`${tag}: no page wider than the screen, no page errors`, !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !errors.length, errors.join(' | '));
+      await ctx.close(); }
+    // The full-page preview before the build (his photo): the list of things to do names the places.
+    { const { ctx, p, errors } = await open(browser, { ...B, answers }, 1280, 860, { 'porta-lang-v1': 'ca' }), asked = []; await fake(ctx, asked);
+      await p.goto('http://editor.test/#nearby'); await ready(p); await settle(p, 1500);   // the house's answers reach this device first, as for a host who was in the builder
+      await p.goto('http://editor.test/preview'); await settle(p, 900);
+      await p.click('[data-pv="todo"]').catch(() => {}); await settle(p, 2600);
+      const body = ((await p.textContent('body').catch(() => '')) || '').replace(/\s+/g, ' ');
+      ok('a picked place\'s name, the full-page preview in Catalan: things to do are named (the kept card, the picked row), each with "Google Maps", none says "Un lloc que has guardat"', /Castell de Tamarit/.test(body) && /Cala Fonda/.test(body) && /Una cala meravellosa/.test(body) && !/Un lloc que has guardat/.test(body) && (body.match(/Google Maps/g) || []).length >= 2, body.slice(0, 200));
+      await p.screenshot({ path: join(SHOTS, 'place-name-live-preview-1280-ca.png'), fullPage: true });
+      ok('a picked place\'s name, the full-page preview: no page errors', !errors.length, errors.join(' | '));
+      await ctx.close(); }
+    // Google does not answer: every row says what it said before, and it is asked once, never again in the visit.
+    { const { ctx, p, errors } = await open(browser, { ...B, answers }, 1280, 860), asked = []; await fake(ctx, asked, { silent: true });
+      await p.goto('http://editor.test/#nearby'); await ready(p); await p.waitForSelector('.sw-picks', { timeout: 5000 }).catch(() => {}); await settle(p, 2300);
+      const picks = (await p.textContent('.sw-picks').catch(() => '')) || '';
+      await go(p, '#favourites'); await settle(p, 1700); const at = await p.$$eval('#pl_favEat .pl-at.ok', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+      await go(p, '#nearby'); await settle(p, 1700);
+      ok('a picked place\'s name, no answer from Google: "A place you kept" and "Matched on" as before, asked once per place and not again', /A place you kept/.test(picks) && at[0].startsWith('✓ Matched on Google Maps') && asked.map(x => x.split(':')[0]).sort().join() === 'g-do,g-eat,g-kept' && !errors.length, `${asked.join(' ')} | ${at[0]}`);
+      await ctx.close(); }
+    // The cap: 45 picked rows with no name, 40 questions in the visit.
+    { const many = { ...B.answers, favEat: Array.from({ length: 45 }, (_, i) => ({ p: '', c: '', gid: 'g-many-' + i })), favDo: [], swipes: {} };
+      const { ctx, p, errors } = await open(browser, { ...B, answers: many }, 1280, 860), asked = []; await fake(ctx, asked);
+      await p.goto('http://editor.test/#favourites'); await ready(p); await settle(p, 3000);
+      ok('a picked place\'s name, the cap: at most 40 questions in a visit', asked.length === 40 && new Set(asked).size === 40 && !errors.length, String(asked.length));
+      await ctx.close(); }
+  }
   // ---- A name left half typed is never kept (Yohann's test of 25 Nov 2026, desktop): "Local Social Can Gor", picked as Local
   // social Can Gordei, stayed in the field and in the phone. The words typed do not name the place: the field asks for the
   // name, the place found is said under it (a number with its unit) and shown in the phone, and nothing of Google's is saved. ----

@@ -80,6 +80,21 @@ export default async (req) => {
       return json({ ok: true, closed: closedOf(p.businessStatus) });
     } catch (e) { return json({ ok: false, message: 'Could not reach Google right now.' }); }
   }
+  // ?name=<google id>&lang=..: a picked place's own name, in the maker's language, for the screens before the build (the
+  // step's rows, Your picks, the phone, the full-page preview): a place picked on Google keeps only its id (its name may not
+  // be kept), so after a reload its row had no name to show (Yohann, 1 Dec 2026). Shown beside "Google Maps", never kept:
+  // the builder holds it in memory for the visit, nothing of it is saved anywhere, and this answer is not cached (json()).
+  // Answers { ok: true, name }. Place Details Pro (displayName alone): 5,000 free a month, then 17 USD per 1,000; the
+  // builder asks once per place and per visit, at most 40 a visit, and never for a place that has a name (start.js gName).
+  if (u.searchParams.get('name')) {
+    try {
+      const lang = (u.searchParams.get('lang') || 'en').replace(/[^A-Za-z-]/g, '').slice(0, 5) || 'en';
+      const r = await fetch(G + 'places/' + encodeURIComponent(u.searchParams.get('name').slice(0, 300)) + '?languageCode=' + lang, { signal: AbortSignal.timeout(8000), headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'displayName' } });
+      if (!r.ok) throw new Error('google_' + r.status);
+      const p = await r.json();
+      return json({ ok: true, name: String((p.displayName || {}).text || '').slice(0, 160) });
+    } catch (e) { return json({ ok: false, message: 'Could not reach Google right now.' }); }
+  }
   // ?id=<google id>&lat=..&lng=..: the place a host picked from those suggestions, in the editor.
   if (u.searchParams.get('id')) {
     if (!(la && ln)) return json({ ok: false, message: 'The guide does not know where the house is.' });
