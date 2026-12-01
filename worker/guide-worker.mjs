@@ -18,7 +18,7 @@ import { townPoint, municipalityAt, overtureTaxis, gazetteer, featureFor } from 
 import { researchPrompt, HOURS_RULE, MARKETS_RULE, TODO_RULE, earlyRules, EV_REACH, EV_MAIN, EV_EARLY, evFits, inReach, eventsInReach, listed, named } from './research-brief.mjs';   // the research's brief, how far it reaches
 import { makeStore, mergeFacts } from './place-store.mjs';
 import { makeSweep } from './sweep-photos.mjs';
-import { cardWords, applyWords } from './card-words.mjs';   // a found place's description and kind in the maker's languages (the deck's cards)
+import { cardWords, applyWords, localNames } from './card-words.mjs';   // a found place's description and kind in the maker's languages (the deck's cards)
 import { countryOf, readLaunch, launchFor } from './launch.mjs';   // what is on for a house's country (the launch desk)
 import { argOf } from './args.mjs';   // an option's value on the command line, '' when it is not given
 import { repairSite } from '../engine/scripts/host-text.mjs';   // the host's own words repaired before the content check (dashes, ¿ ¡, l·l, „…“)
@@ -810,12 +810,15 @@ async function researchJob(j, jp) {
     await research(A, dir, null, { meter, parts: ['todo', 'markets'], rules: earlyRules(A), early: true, onPart: async kind => {
       if (kind === 'todo') { const f = join(dir, 'todo.json'), o = JSON.parse(readFileSync(f, 'utf8')), ids = new Set();
         for (const it of o.items || []) { let n = slugOf(it.name_local || nameOf(it.name)); while (ids.has(n)) n += '-2'; ids.add(n); it.id = n; }
-        o.items = await checkOnGoogle(o.items || [], 'todo', { lat: +A.lat, lng: +A.lng }, () => {}); writeFileSync(f, JSON.stringify(o, null, 1));
+        o.items = await checkOnGoogle(o.items || [], 'todo', { lat: +A.lat, lng: +A.lng }, () => {});
+        localNames(o.items);   // a place's own local name for Spanish, French and Catalan, where no translator is needed (1 Dec 2026)
+        writeFileSync(f, JSON.stringify(o, null, 1));
         // Their description and kind in Spanish, French and Catalan (21 Nov 2026): one question to the translator, beside the
         // rest of the research, which never waits for it. The cards go to the host in English at once (below) and again
         // with their words when they come; on any error, past its ceiling or past the day's budget the English stays.
         wordsP = cardWords(o.items, (texts, langs, src) => translate(texts, langs, src, null, meter), { log: m => log('  ' + m) })
-          .then(map => { if (!map || wordsOff) return null; words = map; log(`  cards' words: ${Object.keys(map).length} texts in ${['es', 'fr', 'ca'].join(', ')}`); return jp({ result: read() }); }).catch(() => {}); }
+          .then(map => { if (wordsOff) return null; words = map || {};   // none came: an empty map, so a name that waited for its words is its local name alone
+            if (map) log(`  cards' words: ${Object.keys(map).length} texts in ${['es', 'fr', 'ca'].join(', ')}`); return jp({ result: read() }); }).catch(() => {}); }
       // The markets located too (13 Nov 2026): Google's id only, so a guest who opens a market we hold no hours for gets
       // Google's own live line (engine/src/gcard.js). Nothing is asked about its status and no market is dropped here:
       // for an account billed in Europe Google's "closed" may only be shown to a person, never used by a job.

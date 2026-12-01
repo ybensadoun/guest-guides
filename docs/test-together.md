@@ -209,7 +209,7 @@ is Things to do's own is said here.
 |---|---|---|
 | 6.1 | Go to Attractions | The card's place is there at once; the words "Looking for places near you…" only if it takes more than a moment; nothing says "best-rated" |
 | 6.2 | Look at a card the research found (it has a line of description) | Its kind is in your language ("Castell · 9,4 km"), the distance with a comma in Catalan, Spanish and French |
-| 6.3 | Read that card's description | In your language, at once or within about half a minute of the card showing (it changes in place, the buttons do not move); the place's name stays as found |
+| 6.3 | Read that card's name and description | In your language, at once or within about half a minute of the card showing (it changes in place, the buttons do not move). The name is the place's own local name, with the words that explain it in your language ("Arc de Berà, arc de triomf romà"), never "Roman triumphal arch"; the same in "Your picks" and in the phone |
 | 6.4 | Look at a card from Google (a photo, a rating) | Its kind in your language, "★ 4,6 (1.204 ressenyes)", "Google Maps" beside it |
 | 6.5 | Click "Recommend", then "Not for us", several times, quickly | The two buttons never move; the count says "3 of 25" |
 | 6.5b | Sign in from the first step, go straight to Attractions and decide every card before the research has answered (within about 3 minutes) | A waiting card in the card's place: no tick, a small sign turning, "More places are on their way.", "About 3 min left." counting down, "You can go on to the next step: they will wait for you here." Then the found places take its place by themselves |
@@ -246,9 +246,9 @@ is Things to do's own is said here.
 
 ### Known, not to report
 - While the waiting card shows, the step still says "Done" in its header and in the list of steps (the builder's frame: with the main conversation).
-- A found place's name is not translated ("Querol Castle" on a Catalan screen): the name is how the maker knows the place.
-- When the day's research budget is spent or the translation fails, a found place's description stays in English and its
-  kind is the plain one ("Castell, Querol").
+- A found place with no local name from the research keeps its English name; one whose English name is not its local name with words after it shows the local name alone ("Museu Pau Casals").
+- When the day's research budget is spent or the translation fails, a found place's description stays in English, its
+  kind is the plain one ("Castell, Querol") and its name is the local name alone.
 - A place's coordinates under "move the pin" keep their points (41.2345): they are not distances.
 - The deck is one card at a time on a desktop too (a grid to tick is a proposal, not built).
 - Altafulla, Tarragona and Montblanc still sit under "Hours not known" when "Open now" is chosen: in Ca La Kimberly's

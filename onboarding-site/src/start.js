@@ -359,12 +359,17 @@ const MARKET = /(?<!\p{L})(markets?|mercados?|mercats?|mercadillos?|mercadets?|m
 const shownText = x => (typeof x === 'string' ? x : (x && (x[UIL] || x.en || Object.values(x)[0])) || '');
 // Only the cards within the host's distance (Your area): widened, the farther ones come in at once, with no search. A card
 // with no distance stays, and so does one the host already decided on.
+// A found place's name. The research's English name is its key, steady whatever language the maker is in and whenever
+// its other names arrive: the card's id, the swipe's saved name, and the name the build finds it by. What the host reads
+// is its name in their language: the place's own local name, with the words that explain it said in that language
+// (worker/card-words.mjs; Yohann, 1 Dec 2026: "the suggestions should follow the language of the user").
+const swKey = it => (it.name && typeof it.name === 'object' && typeof it.name.en === 'string' && it.name.en.trim()) || shownText(it.name);
 function researchCards(){
   const S = swipes(), chosen = [...Object.values(S).filter(x => !String(x.id).startsWith('r:')).map(x => (SW.mem.get(x.id) || {}).name).filter(Boolean), ...addedPlaces()], max = reachNow(), taken = swTaken();
-  const near = it => { const k = kmNum(it.km_from_house); return k == null || k <= max || !!S['r:' + plainName(shownText(it.name))]; };
-  return (((AREA.full || {}).todo || {}).items || []).filter(it => shownText(it.name) && !MARKET.test(shownText(it.name) + ' ' + shownText(it.type)) && !(it.gid && taken.has(String(it.gid))) && !chosen.some(n => samePlace(n, shownText(it.name))) && near(it)).map(it => { const name = shownText(it.name);
-    return { id: 'r:' + plainName(name), name, type: swType(it), km: it.km_from_house, lat: it.lat, lng: it.lng, summary: shownText(it.description),
-      maps: it.gmaps || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([name, it.town].filter(Boolean).join(' ')),
+  const near = it => { const k = kmNum(it.km_from_house); return k == null || k <= max || !!S['r:' + plainName(swKey(it))]; };
+  return (((AREA.full || {}).todo || {}).items || []).filter(it => shownText(it.name) && !MARKET.test(shownText(it.name) + ' ' + shownText(it.type)) && !(it.gid && taken.has(String(it.gid))) && !chosen.some(n => samePlace(n, shownText(it.name)) || samePlace(n, swKey(it))) && near(it)).map(it => { const name = shownText(it.name), key = swKey(it);
+    return { id: 'r:' + plainName(key), key, name, type: swType(it), km: it.km_from_house, lat: it.lat, lng: it.lng, summary: shownText(it.description),
+      maps: it.gmaps || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([it.name_local || key, it.town].filter(Boolean).join(' ')),
       ...(it.gid ? { gid: it.gid } : {}), ...(it.icon ? { icon: it.icon } : {}) }; });
 }
 // A researched card's kind as the host reads it. The research writes its texts in English only (worker/research-brief.mjs)
@@ -420,11 +425,11 @@ const swMaps = p => p.maps || (isOurs(p.id) ? '' : gmLink(p.name, p.id));
 // without the places the host added themselves.
 const swList = () => { const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list;
   const cards = researchCards(), S = swipes(), added = Array.isArray(A.favDo) ? placeRows('favDo') : [];
-  const twin = p => cards.some(c => (c.gid && String(c.gid) === String(p.id)) || samePlace(c.name, p.name)) || (!S[p.id] && added.some(r => (r.gid && String(r.gid) === String(p.id)) || samePlace(r.p, p.name)));
+  const twin = p => cards.some(c => (c.gid && String(c.gid) === String(p.id)) || samePlace(c.name, p.name) || samePlace(c.key, p.name)) || (!S[p.id] && added.some(r => (r.gid && String(r.gid) === String(p.id)) || samePlace(r.p, p.name)));
   return swOrder([...cards, ...list.filter(p => !twin(p))]); };
 // The picks as shown, each place once: answers saved before 1 Dec 2026 may hold the same place kept twice, as Google's
 // card and as the research's (the research's is shown; the build lists it once too, by its Google id).
-const swGid = x => x.gid || ((((AREA.full || {}).todo || {}).items || []).find(it => it.gid && 'r:' + plainName(shownText(it.name)) === x.id) || {}).gid || '';   // a swipe saved before the id was kept: the research's own
+const swGid = x => x.gid || ((((AREA.full || {}).todo || {}).items || []).find(it => it.gid && 'r:' + plainName(swKey(it)) === x.id) || {}).gid || '';   // a swipe saved before the id was kept: the research's own
 const swOnce = list => { const ours = new Set(list.filter(x => isOurs(x.id)).map(swGid).filter(Boolean).map(String)); return list.filter(x => isOurs(x.id) || !ours.has(String(x.id))); };
 // The deck's order, kept for the session (fault 3 of the acceptance test, 12 Nov 2026): the first time, the research's cards
 // first, then Google's. Cards that come later (the research, a wider Your area) never take the place of the card in hand
@@ -437,7 +442,7 @@ function swOrder(base){
   const S = swipes(), by = new Map(base.map(p => [p.id, p]));
   if (!SW.seq) { SW.seq = base.map(p => p.id); return base; }
   const fresh = base.filter(p => !SW.seq.includes(p.id));
-  const seq = SW.seq.map(id => { if (by.has(id)) return id; const was = SW.mem.get(id), twin = fresh.find(f => isOurs(f.id) && ((f.gid && String(f.gid) === String(id)) || (was && samePlace(f.name, was.name))));
+  const seq = SW.seq.map(id => { if (by.has(id)) return id; const was = SW.mem.get(id), twin = fresh.find(f => isOurs(f.id) && ((f.gid && String(f.gid) === String(id)) || (was && (samePlace(f.name, was.name) || samePlace(f.key, was.name)))));
     if (!twin) return null; fresh.splice(fresh.indexOf(twin), 1); return twin.id; }).filter(Boolean);
   const top = seq.findIndex(id => !S[id]), first = !SW.openAt || Date.now() - SW.openAt < 1000;
   seq.splice(top < 0 ? seq.length : first ? top : top + 1, 0, ...fresh.map(p => p.id));
@@ -465,7 +470,7 @@ function swLeftWords(){
 // 21 Nov 2026): the card in hand takes them in place, at its own height, and nothing else is drawn; held by the finger, when
 // it lets go.
 function moreRefresh(){
-  const cards = researchCards(), sig = JSON.stringify([cards.map(p => p.id), !!AREA.fullOpen, swWaiting()]), wsig = cards.map(p => p.type + '|' + p.summary).join('\n');
+  const cards = researchCards(), sig = JSON.stringify([cards.map(p => p.id), !!AREA.fullOpen, swWaiting()]), wsig = cards.map(p => p.name + '|' + p.type + '|' + p.summary).join('\n');
   { const t = document.querySelector('#swipe .sw-left'), w = t && tr(swLeftWords()); if (t && t.textContent !== w) t.textContent = w; }   // the waiting card's time left, in place (its sign keeps turning)
   if (sig !== SW.rsig) { SW.rsig = sig; SW.wsig = wsig; swArrive(); if (!CM.on) (MODULES.some(m => m.id === route()) ? softRefresh : refreshNav)(); }   // Attractions' status follows (still searching, then its own; runtime.js statusOf)
   else if (wsig !== SW.wsig) { SW.wsig = wsig; const c = document.querySelector('#swipe .sw-card'); if (c && !c.dataset.gone) { if (c.dataset.drag) SW.stale = true; else swCardRefresh(); } }
@@ -610,7 +615,7 @@ function swDecide(d, c, asked){
   c.dataset.gone = '1';
   // Google's card: its id and the host's decision, nothing of Google's. A researched card is ours: it keeps its name and
   // where it is (the build finds it among the research by that name), not the rating or photo Google gave it.
-  swipes()[id] = { id, d, cat: SW.cat, ...(isOurs(id) ? { name: p.name, type: p.type, maps: p.maps, lat: p.lat, lng: p.lng, km: p.km, ...(p.gid ? { gid: p.gid } : {}) } : {}) };   // gid: the id Google located it by (ours to keep), so the build and the deck know it from Google's own card
+  swipes()[id] = { id, d, cat: SW.cat, ...(isOurs(id) ? { name: p.key || p.name, type: p.type, maps: p.maps, lat: p.lat, lng: p.lng, km: p.km, ...(p.gid ? { gid: p.gid } : {}) } : {}) };   // gid: the id Google located it by (ours to keep), so the build and the deck know it from Google's own card
   SW.last = id; log('swipe', d); queueSave();
   const dir = d === 'yes' ? 1 : -1, keys = document.activeElement === c;
   c.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : ''; c.style.setProperty('--' + d, 1);

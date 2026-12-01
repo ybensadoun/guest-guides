@@ -905,18 +905,23 @@ async function gResearchDeck() {
     await p.locator('.sw-card').scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SHOTS, 'cards-ca-360.png') });
     // Its words in Catalan come from the research a little later (one translation, worker/card-words.mjs): the card in hand
     // takes them in place, its name and its buttons where they were.
-    { const at = () => p.evaluate(() => { const r = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : -1; }; return [r('.sw-card'), r('.sw-btns')].join(); }), before = await at(), DESC = 'Les ruïnes d’un castell del segle X.';
-      job = { status: 'running', result: { todo: { ...TODO_G, items: items.map((it, i) => i ? it : { ...it, type: { ...it.type, ca: 'Ruïnes de castell, Querol' }, description: { ...it.description, ca: DESC } }) } } };
+    { const at = () => p.evaluate(() => { const r = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : -1; }; return [r('.sw-card'), r('.sw-btns')].join(); }), before = await at(), DESC = 'Les ruïnes d’un castell del segle X.', NAME_CA = 'Castell de Querol, ruïnes medievals';
+      const pid = await p.getAttribute('.sw-card', 'data-pid');
+      job = { status: 'running', result: { todo: { ...TODO_G, items: items.map((it, i) => i ? it : { ...it, name: { ...it.name, ca: NAME_CA }, type: { ...it.type, ca: 'Ruïnes de castell, Querol' }, description: { ...it.description, ca: DESC } }) } } };
       await p.waitForFunction(d => ((document.querySelector('.sw-card .sw-sum') || {}).textContent || '') === d, DESC, { timeout: 12000 }).catch(() => {});
-      ok('deck in Catalan: the words the research translated come into the card in hand (its description, its kind in words), the same card, nothing moved',
-        (await p.textContent('.sw-card .sw-sum').catch(() => '')) === DESC && (await line()) === 'Ruïnes de castell, Querol · 7,4 km' && (await p.textContent('.sw-card h3')) === items[0].name.en && (await at()) === before, `${await line()} | ${await p.textContent('.sw-card .sw-sum').catch(() => '')} | ${before} -> ${await at()}`);
+      ok('deck in Catalan: the words the research translated come into the card in hand (its name, its description, its kind in words), the same card, nothing moved',
+        (await p.textContent('.sw-card .sw-sum').catch(() => '')) === DESC && (await line()) === 'Ruïnes de castell, Querol · 7,4 km' && (await p.textContent('.sw-card h3')) === NAME_CA && (await p.getAttribute('.sw-card', 'data-pid')) === pid && pid === 'r:' + plainKey(items[0].name.en) && (await at()) === before, `${await line()} | ${await p.textContent('.sw-card .sw-sum').catch(() => '')} | ${before} -> ${await at()}`);
       await p.locator('.sw-card').scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SHOTS, 'cards-ca-words-360.png') }); }
     for (let i = 0; i < items.length; i++) { await p.click('[data-sw="' + (i ? 'no' : 'yes') + '"]'); await settle(p, 450); }
+    // The name the host reads is Catalan; the place is still known by the research's own English name (the card's id, the
+    // swipe's saved name), so its decision holds and the build finds it.
+    { const A = await stored(p), x = (A.swipes || {})['r:' + plainKey(items[0].name.en)] || {}, picks = (await p.textContent('.sw-picks').catch(() => '')) || '';
+      ok('deck in Catalan: a kept place is shown by its Catalan name in "Els teus escollits", and saved by the research\'s own name', /Castell de Querol, ruïnes medievals/.test(picks) && !picks.includes(items[0].name.en) && x.d === 'yes' && x.name === items[0].name.en, `${picks.replace(/\s+/g, ' ').slice(0, 90)} | ${JSON.stringify(x).slice(0, 120)}`); }
     const g = (await p.textContent('.sw-card .sw-on').catch(() => '')).replace(/\s+/g, ' ');
     ok('deck in Catalan: Google\'s card, "★ 4,6 (1.204 ressenyes)" and "3,3 km"', (await p.textContent('.sw-card h3').catch(() => '')) === 'Lloc de Prova' && /★ 4,6 \(1\.204 ressenyes\)/.test(g) && /Parc · 3,3 km/.test(g), g.slice(0, 140));
     await inPhone(p, d => { const b = d.querySelector('[data-pv="todo"]'); b && b.click(); return 1; }); await settle(p, 500);
     const phone = ((await inPhone(p, d => d.body.textContent)) || '').replace(/\s+/g, ' ');
-    ok('deck in Catalan: the phone shows the pick with its kind in Catalan and "7,4 km"', /Ruïnes de castell, Querol · 7,4 km/.test(phone), phone.slice(-200));
+    ok('deck in Catalan: the phone shows the pick with its name and kind in Catalan and "7,4 km"', /Castell de Querol, ruïnes medievalsRuïnes de castell, Querol · 7,4 km/.test(phone.replace(/\s*(Ruïnes de castell)/, '$1')) && !phone.includes(items[0].name.en), phone.slice(-200));
     ok('deck in Catalan: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
   // One place is one card (Yohann's meeting with hosts, 27 Nov 2026: a museum "shown twice in the 'what to do'"). Google's
@@ -1189,7 +1194,7 @@ async function gDeckSteady() {
     { const [x, y] = await p.$eval('.sw-card', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + 60]; });
       await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(x + 160 * i / 8, y); await p.waitForTimeout(16); } await p.mouse.up(); await settle(p, 450); }
     const g6 = await steadyGeom(p), A6 = (await stored(p)).swipes || {};
-    ok(`deck holds still, ${tag}: a drag to the right still recommends the card, the next comes up with the buttons at the same place`, (A6['r:' + plainKey(en(0))] || {}).d === 'yes' && g6.name === en(1) && near1(g6.yes.top, g2.yes.top), `${g6.name} ${Object.keys(A6).join()}`);
+    ok(`deck holds still, ${tag}: a drag to the right still recommends the card, the next comes up with the buttons at the same place`, (A6['r:' + plainKey(items[0].name.en)] || {}).d === 'yes' && g6.name === en(1) && near1(g6.yes.top, g2.yes.top), `${g6.name} ${Object.keys(A6).join()}`);
     // The line goes back to the plain count after a few seconds; the arrival was said once.
     await p.waitForFunction(() => !document.querySelector('.sw-count .sw-new'), null, { timeout: 9000 }).catch(() => {}); await settle(p, 200);
     const says = await p.evaluate(() => window.__says), live = await p.getAttribute('#swSay', 'aria-live').catch(() => '');
