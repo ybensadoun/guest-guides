@@ -2,6 +2,11 @@
 // first among what the place offers, the short line of the slim bar, the reviews shown, how far the slim bar has come in,
 // and the Wi-Fi as a QR code reads it. Pure, no imports (tests: engine/scripts/house-plan.test.mjs).
 
+// The small copy of a room photo, for the rows of small pictures: guide/s/<name> beside guide/<name>, which the generator
+// makes for every room photo of a page that says so (house-page.json "small"). A photo with no small copy (one the host
+// added in the editor, any photo of an older guide) is shown as it is. README.md, rule 19.
+export const smallOf = (f, on) => on ? String(f).replace(/(^|\/)guide\/([^/]+\.jpe?g)$/i, '$1guide/s/$2') : f;
+
 // What the place offers, shown first: the host's most asked for that are still in the list (amenTop), then the rest, the
 // first amenFirst of them; with no amenFirst (Ca La Kimberly's page, written by hand), eight known by their English name.
 // tx: the guide's reader of a text in six languages. Returns { all, key }: every item in its groups' order, and those shown.

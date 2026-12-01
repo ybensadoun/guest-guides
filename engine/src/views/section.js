@@ -30,14 +30,14 @@ export function sectionFrame(V, sec, body, after) {
 }
 
 // Photos that open in the photo viewer (the house guide's rows, the house page): each [data-zoom] button opens its group
-// (the buttons beside it) at its own photo.
-export const zoomable = V => V.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => lightbox([...b.parentElement.querySelectorAll('[data-zoom] img')].map(i => i.getAttribute('src')), +b.dataset.zoom)));
+// (the buttons beside it) at its own photo. A row of small copies names the large one of each (data-full): that one opens.
+export const zoomable = V => V.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => lightbox([...b.parentElement.querySelectorAll('[data-zoom] img')].map(i => i.dataset.full || i.getAttribute('src')), +b.dataset.zoom)));
 
 // Full-screen photo viewer: swipe through the group, tap the cross or the backdrop to close.
 function lightbox(srcs, start) {
   const o = document.createElement('div');
   o.className = 'lbox';
-  o.innerHTML = `<div class="lb-track">${srcs.map(s => `<div class="lb-cell"><img src="${s}" alt=""></div>`).join('')}</div><span class="lb-n">${start + 1} / ${srcs.length}</span><button type="button" class="lb-x" aria-label="${esc(t('close'))}">×</button>`;
+  o.innerHTML = `<div class="lb-track">${srcs.map((s, i) => `<div class="lb-cell"><img src="${s}" alt="" loading="${i === start ? 'eager' : 'lazy'}"></div>`).join('')}</div><span class="lb-n">${start + 1} / ${srcs.length}</span><button type="button" class="lb-x" aria-label="${esc(t('close'))}">×</button>`;
   document.body.appendChild(o);
   document.body.style.overflow = 'hidden';
   const tr = o.querySelector('.lb-track');

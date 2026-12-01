@@ -4,7 +4,7 @@
 // text of the question is read here: nothing is sent anywhere.   node --test 'worker/test/*.test.mjs'
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prompt, pageWords, readerIsListing, readerAsks, hasTimes, timesOf, asksTimes } from '../../onboarding-site/netlify/functions/listing.mjs';
+import { prompt, pageWords, readerIsListing, readerAsks, hasTimes, timesOf, asksTimes, tourStops, tourPics, PHOTO_MAX } from '../../onboarding-site/netlify/functions/listing.mjs';
 
 const SRC = { url: 'https://www.airbnb.com/rooms/1', title: 'Casa Prova', description: 'A quiet house', counts: '3 bedrooms', pics: [{ caption: 'Pool' }], text: 'Made-up listing text.' };
 const line = (p, k) => (p.split('\n').find(l => l.startsWith(` "${k}":`)) || '');
@@ -100,4 +100,30 @@ test('reader: the times are copied as the page words them, never from a rating o
 test('reader: a question about the hour of check-in or check-out is told from one that only names the check-in', () => {
   for (const q of ['What time is check-in and what time is check-out?', 'What time is check-in and check-out?', 'When can guests check in?', '¿A qué hora es la llegada y la salida?', 'À quelle heure sont l\'arrivée et le départ ?', 'A quina hora és l\'entrada i la sortida?', 'What are the check-in hours?']) assert.equal(asksTimes(q), true, q);
   for (const q of ['Are there any specific instructions for the guest registration app mentioned in the check-in process?', 'Is the attic office a fifth bedroom?', 'What should guests do before checkout?', 'Is the outdoor shower heated?', '']) assert.equal(asksTimes(q), false, q);
+});
+
+// Every photo of the listing, each in its room (Yohann, 27 Nov 2026: a house with 37 photos in 20 rooms had come out
+// with 16, one a room). A made-up photo tour in the shape of Airbnb's page data.
+const STOP = (name, k, desc = '') => '{"__typename":"MediaTourStop","id":"s-' + name + '","name":"' + name + '","items":[' + Array.from({ length: k }, (_, i) => '{"__typename":"Image","uri":"https://a0.muscache.com/im/pictures/' + name.replace(/\W/g, '') + '-' + i + '.jpeg","sizes":[1,2]}').join(',') + ']' + (desc ? ',"descriptions":[{"__typename":"LocalizedText","text":"' + desc + '"}]' : '') + '}';
+const TOUR = [['Salón 1', 6], ['Cocina completa', 1], ['Dormitorio 1', 2, '1 cama de matrimonio'], ['Baño completo 1', 1], ['Patio trasero', 5], ['Fotos adicionales', 5]];
+const TOUR_BLK = TOUR.map(x => STOP(...x)).join(',') + '],"host":{"uri":"https://a0.muscache.com/im/pictures/user/someone.jpeg"}' + ' '.repeat(9000);
+
+test('the photo tour: every stop with all its photos, the last one too, and nothing from further down the page', () => {
+  const t = tourStops(TOUR_BLK);
+  assert.deepEqual(t.map(x => x.name + ' ' + x.imgs.length), TOUR.map(x => x[0] + ' ' + x[1]));
+  assert.equal(t[2].desc, '1 cama de matrimonio'); assert.ok(!t.flatMap(x => x.imgs).some(u => /user/.test(u)));
+});
+
+test('every photo, each in its room, in the tour\'s order', () => {
+  const p = tourPics(tourStops(TOUR_BLK));
+  assert.equal(p.length, 20); assert.equal(PHOTO_MAX, 60);
+  assert.deepEqual(p.slice(0, 7).map(x => x.caption), ['Salón 1', 'Salón 1', 'Salón 1', 'Salón 1', 'Salón 1', 'Salón 1', 'Cocina completa']);
+  assert.deepEqual([...new Set(p.map(x => x.room))], ['Living room', 'Kitchen', 'Bedroom', 'Bathroom', 'Terrace', 'Other']);
+});
+
+test('a listing with more photos than a read brings: something of every room first, still in the tour\'s order; a photo in two rooms once', () => {
+  const few = tourPics(tourStops(TOUR_BLK), 8);
+  assert.deepEqual(few.map(x => x.caption), ['Salón 1', 'Salón 1', 'Cocina completa', 'Dormitorio 1', 'Dormitorio 1', 'Baño completo 1', 'Patio trasero', 'Fotos adicionales']);
+  const twice = tourPics([{ name: 'Salón', imgs: ['a', 'b'] }, { name: 'Comedor', imgs: ['b', 'c'] }]);
+  assert.deepEqual(twice.map(x => x.caption + ' ' + x.url), ['Salón a', 'Comedor b', 'Comedor c']);   // kept once, where it comes first: as a room's first photo before another room's second
 });

@@ -188,11 +188,16 @@ if own_cover: save_jpg(im, SITE / 'public/house.jpg', 1800)
 ROOM_KEY = {'Living room': 'living', 'Kitchen': 'kitchen', 'Bedroom': 'bedrooms', 'Bathroom': 'bathrooms', 'Pool': 'pool', 'Garden': 'outside',
             'Terrace': 'outside', 'Outside': 'outside', 'Office': 'office', 'Laundry': 'laundry', 'View': 'outside', 'Other': 'other', '': 'other'}
 room_photos, tour = {}, {}   # by kind of room, for the house guide; by the room's own name ("Bedroom 2"), for the house page
+# A small copy of every room photo, guide/s/<name>, for the rows of small pictures (the house page's photo tour): a guest's
+# phone loads those first and a large one only when a photo is opened (engine/src/modules/house/README.md, rule 19).
+SMALL_W = 480
 def keep_room_photo(im, u):
     key = ROOM_KEY.get(u.get('room', ''), 'other')
     n = len(room_photos.setdefault(key, [])) + 1
     f = f'guide/{key}-{n}.jpg'
     save_jpg(im, SITE / 'public' / f)
+    (SITE / 'public/guide/s').mkdir(parents=True, exist_ok=True)
+    sm = ImageOps.exif_transpose(im).convert('RGB'); sm.thumbnail((SMALL_W, SMALL_W)); sm.save(SITE / 'public/guide/s' / f'{key}-{n}.jpg', 'JPEG', quality=72, optimize=True)
     room_photos[key].append(f)
     label = str(u.get('label') or u.get('room') or '').strip()
     if label and label != 'Other': tour.setdefault(label.lower(), {'n': label, 'c': u.get('room', ''), 'photos': []})['photos'].append(f)
@@ -212,14 +217,25 @@ def _listing_photos():
         except Exception: raw = []
     return [x for x in raw if isinstance(x, dict) and str(x.get('url', '')).startswith('https://a0.muscache.com/')]
 import urllib.request
-for idx, x in enumerate(_listing_photos()):
-    # A copy saved next to the submission (listing_photos/00.img, in the same order) wins over the download.
+from concurrent.futures import ThreadPoolExecutor
+# Fetched eight at a time (a listing brings up to 60 photos since 1 Dec 2026: one after the other, a slow one held the
+# whole build), kept in the listing's order. A copy saved next to the submission (listing_photos/00.img, in the same
+# order) wins over the download.
+def _fetch_listing_photo(job):
+    idx, x = job
     local = next(iter((S / 'listing_photos').glob(f'{idx:02d}.*')), None) if (S / 'listing_photos').exists() else None
     try:
-        if local: im = Image.open(local)
-        else:
-            req = urllib.request.Request(x['url'] + '?im_w=1200', headers={'User-Agent': 'Mozilla/5.0'})
-            im = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=20).read()))
+        if local: return local.read_bytes()
+        req = urllib.request.Request(x['url'] + '?im_w=1200', headers={'User-Agent': 'Mozilla/5.0'})
+        return urllib.request.urlopen(req, timeout=20).read()
+    except Exception as e:
+        return e
+_lp = _listing_photos()
+with ThreadPoolExecutor(max_workers=8) as _pool: _lp_bytes = list(_pool.map(_fetch_listing_photo, enumerate(_lp)))
+for idx, x in enumerate(_lp):
+    try:
+        if isinstance(_lp_bytes[idx], Exception): raise _lp_bytes[idx]
+        im = Image.open(io.BytesIO(_lp_bytes[idx])); im.load()
     except Exception as e:
         print('listing photo not downloaded:', x['url'], e); continue
     if not cover and str(A.get('coverUrl', '')).split('?')[0] == x['url']: save_jpg(im, SITE / 'public/house.jpg', 1800)   # the listing's own cover photo
@@ -511,11 +527,12 @@ if HOUSE_PAGE:
         if x and ((own and more.strip()) or not any(i in AM_BY for i in offers)):   # the listing's words say more ("Private pool: open all year"), if the host kept it
             highlights.append({'icon': icon, 't': L(t), **({'s': L(more.strip())} if more.strip() else {})})
         elif own: highlights.append({'icon': icon, 't': am_t(AM_BY[own])})
-    page = {'_doc': 'The house page (#s/house), from the listing and the host\'s rooms. photos: the gallery on top. tour: the rooms in the host\'s order. amenities: by group of engine/src/amenities.json. amenFirst: how many show before "Show all"; amenTop: the most asked for, shown first while still in the list.',
-            'summary': L(' · '.join(x for x in facts if x)), 'photos': (['house.jpg'] if HAS_PHOTO else []) + (leads + rest)[:16], 'highlights': highlights, 'beds': [L(x) for x in lines('sleeping')]}
+    page = {'_doc': 'The house page (#s/house), from the listing and the host\'s rooms. photos: the gallery on top, every photo, the first of each room first. tour: the rooms in the host\'s order, each with all its photos. small: the folder of the small copies (guide/s/<name> for guide/<name>), shown in the photo tour; the large one opens. amenities: by group of engine/src/amenities.json. amenFirst: how many show before "Show all"; amenTop: the most asked for, shown first while still in the list.',
+            'summary': L(' · '.join(x for x in facts if x)), 'photos': (['house.jpg'] if HAS_PHOTO else []) + leads + rest, 'highlights': highlights, 'beds': [L(x) for x in lines('sleeping')]}
     if A.get('welcome'): page['description'] = L(A['welcome'])
     if _num(A.get('ratingAvg')): page['rating'] = {'stars': _num(A.get('ratingAvg')), 'count': int(_num(A.get('ratingCount')) or 0) or None}
     if by_name: page['tour'] = [{'room': L(d['n']), 'photos': d['photos']} for d in by_name]
+    if by_name: page['small'] = 'guide/s/'
     if offers:   # by group, in the list's order; the host's own at the end of their group; the most asked for shown first (amenTop)
         # The host's own words go into the group they were added in (answers.amenIn, { words: group id }), else into "Also".
         own_in = A.get('amenIn') if isinstance(A.get('amenIn'), dict) else {}

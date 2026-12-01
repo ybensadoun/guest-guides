@@ -34,12 +34,30 @@ export function pageWords(html){
   const place = blk && (one('locationName') || one('subtitle')) ? { name: one('locationName'), area: one('subtitle') } : null;
   return { about, extra, place };
 }
+// Every photo of the listing, each in its room (Yohann, 27 Nov 2026, after a house with 37 photos in 20 rooms came out
+// with 16, one a room: "it seems that it only extrated one photo per room, not all"). PHOTO_MAX is the most a read brings:
+// 60, about what a listing with a photo tour holds at most in practice, and what the rest of the way carries without
+// harm: the answer grows by about 200 bytes a photo (12 KB), the builder keeps a photo as its address only, the build
+// fetches them eight at a time, and a guest's phone loads small pictures first and a large one only when opened
+// (engine/src/modules/house/README.md, rule 19). A listing with more keeps something of every room (tourPics).
+export const PHOTO_MAX = 60;
 // Airbnb's photo tour and sleeping arrangements are "MediaTour" blocks: stops with a name ("Bedroom 1"), photos and a description ("1 king bed").
-function tourStops(blk, cl){
+// Exported with tourPics for worker/test/listing-prompt.test.mjs.
+export function tourStops(blk, cl = x => x){
   const ms = [...blk.matchAll(/"__typename":"MediaTourStop","id":"[^"]*","name":"([^"]+)","items":\[/g)];
-  return ms.map((m, i) => { const seg = blk.slice(m.index, i + 1 < ms.length ? ms[i + 1].index : m.index + 6000);
+  // A stop ends where the next one starts; the last one where its own list of items closes (never further into the page).
+  const close = from => { let d = 0; for (let k = from; k < blk.length && k < from + 60000; k++) { if (blk[k] === '[') d++; else if (blk[k] === ']' && !--d) return k + 1; } return Math.min(blk.length, from + 6000); };
+  return ms.map((m, i) => { const last = i + 1 === ms.length, end = last ? close(m.index + m[0].length - 1) : ms[i + 1].index, seg = blk.slice(m.index, end), tail = blk.slice(m.index, last ? Math.min(blk.length, end + 600) : end);
     return { name: cl(m[1]), imgs: [...new Set([...seg.matchAll(/"uri":"(https:\/\/a0\.muscache\.com\/im\/pictures\/[^"?]+)"/g)].map(x => x[1]))],
-      desc: cl((seg.match(/"descriptions":\[\{"__typename":"LocalizedText","text":"([^"]+)"/) || [])[1] || '') }; });
+      desc: cl((tail.match(/"descriptions":\[\{"__typename":"LocalizedText","text":"([^"]+)"/) || [])[1] || '') }; });
+}
+
+// The photos of a photo tour, in the tour's order, each with its room: all of them up to max; beyond, the first of every
+// room, then the second of every room, and so on, so that no room is left out, and still in the tour's order.
+export function tourPics(tour, max = PHOTO_MAX){
+  const got = [], deep = Math.max(0, ...tour.map(st => st.imgs.length)), seen = new Set();
+  for (let r = 0; r < deep && got.length < max; r++) tour.forEach((st, i) => { const url = st.imgs[r]; if (got.length < max && url && !seen.has(url)) { seen.add(url); got.push({ i, r, url, caption: st.name, room: roomOf(st.name) }); } });
+  return got.sort((a, b) => a.i - b.i || a.r - b.r).map(({ url, caption, room }) => ({ url, caption, room }));
 }
 
 async function readPage(url){
@@ -52,7 +70,7 @@ async function readPage(url){
     const coords = html.match(/"lat(?:itude)?"\s*:\s*(-?\d+\.\d+)\s*,\s*"(?:lng|longitude)"\s*:\s*(-?\d+\.\d+)/);
     const cl = x => x.replace(/\\u0026/g, '&').replace(/\\"/g, '"').replace(/\\u2019/g, '’').replace(/\\n/g, ' ').trim();
     const iv = (k, n) => { const i = html.indexOf(k); return i < 0 ? '' : html.slice(i, i + n); };
-    const tourBlk = iv('"mediaTour":{"__typename":"MediaTour"', 150000);
+    const tourBlk = iv('"mediaTour":{"__typename":"MediaTour"', 400000);
     const tour = tourBlk ? tourStops(tourBlk, cl) : [];
     const sleepAll = iv('"sleepingArrangements":{"__typename":"MediaTour"', 14000);
     const sleepStops = sleepAll ? tourStops(sleepAll.split('"overview":{"__typename":"StaysPdpOverview"')[0], cl) : [];
@@ -61,12 +79,8 @@ async function readPage(url){
     const seen = new Map();
     for (const m of html.matchAll(/"accessibilityLabel":"([^"]{0,140})","baseUrl":"(https:\/\/a0\.muscache\.com\/im\/pictures\/[^"?]+\.(?:jpe?g|webp))/gi)) { if (!seen.has(m[2])) seen.set(m[2], m[1]); }
     for (const u of (html.match(/https:\/\/a0\.muscache\.com\/im\/pictures\/[^"'\s?\\]+\.(?:jpe?g|webp)/gi) || [])) if (!seen.has(u) && !/\/(user|profile|Hosting|airbnb-platform)/i.test(u)) seen.set(u, '');
-    let pics = [...seen.entries()].slice(0, 16).map(([url, caption]) => ({ url, caption }));
-    if (tour.length) {   // exact rooms from the host's own photo tour, up to 16 photos spread over the rooms
-      const take = tour.map(() => 0), got = []; let more = true;
-      for (let r = 0; r < 3 && got.length < 16 && more; r++) { more = false; tour.forEach((st, i) => { if (got.length < 16 && st.imgs[r]) { got.push({ i, r, url: st.imgs[r], caption: st.name, room: roomOf(st.name) }); more = true; } }); }
-      pics = got.sort((a, b) => a.i - b.i || a.r - b.r).map(({ url, caption, room }) => ({ url, caption, room }));
-    }
+    let pics = [...seen.entries()].slice(0, PHOTO_MAX).map(([url, caption]) => ({ url, caption }));
+    if (tour.length) pics = tourPics(tour);   // exact rooms from the host's own photo tour: every photo, in its room
     const photos = pics.map(x => x.url);
     // "4 habitaciones · 7 camas · 2 baños": the counts Claude needs for the rooms
     const counts = [...new Set((html.match(/\b\d{1,2}\s(?:bedrooms?|beds?|baths?|bathrooms?|habitaci[oó]n(?:es)?|camas?|ba[ñn]os?|chambres?|lits?|salles? de bains?)\b/gi) || []))].slice(0, 12).join(' · ');
@@ -145,7 +159,7 @@ async function readViaReader(url, fresh = false){
     const title = (md.match(/^Title:\s*(.+)$/m) || [])[1] || '';
     if (!title && text.length < 1500) return null;
     if (!readerIsListing(md, url)) return null;
-    return { via: 'reader', sleeping: [], tourRooms: 0, rating: null, title, description: '', image: pics[0] ? pics[0].url : '', photos: pics.slice(0, 16).map(x => x.url), pics: pics.slice(0, 16), counts, text: text.slice(0, 40000), lat: null, lng: null };
+    return { via: 'reader', sleeping: [], tourRooms: 0, rating: null, title, description: '', image: pics[0] ? pics[0].url : '', photos: pics.slice(0, PHOTO_MAX).map(x => x.url), pics: pics.slice(0, PHOTO_MAX), counts, text: text.slice(0, 40000), lat: null, lng: null };
   } catch (e) { return null; }
 }
 

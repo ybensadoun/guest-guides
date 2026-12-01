@@ -2536,6 +2536,34 @@ async function gRoomsOffers() {
     await ed.p.fill('#cmAmQ', 'dish'); await settle(ed.p, 150);
     ok('editor: an amenity already in the guide is not offered again', !(await ed.p.$('[data-amput="dishwasher"]')));
     await ed.ctx.close(); }
+  // ---- Every photo of the listing, each in its room (Yohann, 27 Nov 2026, after a house with 37 photos in 20 rooms had come
+  // out with 16, one a room: "it seems that it only extrated one photo per room, not all"). A house read in those days has 16:
+  // read again, it gets the others; a photo the host took out stays out; the host's own photos are counted apart. ----
+  { const tour = [['Salón 1', 'Living room', 6], ['Cocina completa', 'Kitchen', 1], ['Dormitorio 1', 'Bedroom', 2], ...Array.from({ length: 7 }, (_, i) => ['Dormitorio ' + (i + 2), 'Bedroom', 1]), ['Baño completo 1', 'Bathroom', 1], ['Patio trasero', 'Garden', 5], ['Patio', 'Terrace', 2], ['Exterior', 'Outside', 2], ['Fotos adicionales', 'Other', 11]];
+    const all = tour.flatMap(([cap, room, k]) => Array.from({ length: k }, (_, j) => ({ src: `https://a0.muscache.com/im/pictures/every-${cap.replace(/\W/g, '')}-${j}.jpg`, cap, room })));
+    const old = tour.map(([cap]) => all.find(x => x.cap === cap));   // the read of those days: one photo a room, 16 of them
+    const G = { ...B, answers: { ...B.answers, rooms: undefined, listingPhotos: old.map(x => x.src), _remote: old.map((x, i) => ({ id: 'ev' + i, kind: 'photo', remote: true, src: x.src, url: x.src + '?im_w=720', name: x.cap, room: x.room, roomLabel: x.cap })) } };
+    const read = { photos: all.map(x => x.src), photoCaps: all.map(x => x.cap), photoRooms: all.map(x => x.room) };
+    const again = (route, body) => setTimeout(() => json(route, body.stage === 'page' ? { ...PAGE, ...read, src: { text: 'listing text', title: 'x', photos: read.photos } } : { ...WRITE, ...read }), body.stage === 'page' ? 300 : 900);
+    const { ctx, p, errors } = await open(browser, G, 1280, 860, {}, again);
+    await p.goto('http://editor.test/'); await ready(p); await go(p, '#photos'); await p.waitForSelector('.rm .thumb', { timeout: 5000 }).catch(() => {});
+    const inRooms = () => p.$$eval('.rm[data-rmi]', els => Object.fromEntries(els.map(e => [e.querySelector('[data-rmname]').value, e.querySelectorAll('.thumb:not(.pending)').length])));
+    const r0 = await inRooms();
+    ok('every photo: a house read in those days has one photo a room', Object.keys(r0).length === tour.length && Object.values(r0).every(n => n === 1), JSON.stringify(r0));
+    await p.click('.rm[data-rmi="1"] .thumb [data-del]'); await settle(p, 500);   // the host takes the kitchen's photo out
+    await go(p, '#listing'); await p.click('#loadListing'); await p.waitForSelector('#loadListing', { timeout: 8000 }).catch(() => {}); await settle(p, 600);   // read again: the page, then the writing
+    await go(p, '#photos'); await p.waitForSelector('.rm .thumb', { timeout: 5000 }).catch(() => {}); await settle(p, 300);
+    const r1 = await inRooms(), total = Object.values(r1).reduce((a, b) => a + b, 0);
+    ok('every photo: read again, every room has all its photos (6 in the first living room, 11 additional ones), none twice', r1['Salón 1'] === 6 && r1['Dormitorio 1'] === 2 && r1['Patio trasero'] === 5 && r1['Fotos adicionales'] === 11 && total === all.length - 1, JSON.stringify(r1) + ' ' + total);
+    ok('every photo: the one the host took out stays out', !r1['Cocina completa'], JSON.stringify(r1['Cocina completa'] || 0));
+    await p.setInputFiles('.rm[data-rmi="0"] .rm-add input', { name: 'own.png', mimeType: 'image/png', buffer: PNG4 });
+    await p.waitForFunction(() => document.querySelectorAll('.rm[data-rmi="0"] .thumb:not(.pending)').length === 7, null, { timeout: 5000 }).catch(() => {});
+    ok('every photo: the host still adds photos of their own (theirs are counted apart from the listing\'s)', (await inRooms())['Salón 1'] === 7 && !/Up to 16 here/.test(await p.textContent('body')), JSON.stringify((await inRooms())['Salón 1']));
+    ok('every photo, 1280 px: the page is not wider than the screen', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+    await p.$eval('.rm[data-rmi="0"]', e => e.scrollIntoView({ block: 'start' })); await settle(p, 300);
+    await p.screenshot({ path: join(SHOTS, 'rooms-every-photo-1280.png') });
+    ok('every photo: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
   // ---- What the place offers: the most asked for, a search, every group, the host's own (Yohann, 2 Nov 2026: its own step, as Airbnb does) ----
   { const G = { ...B, answers: { ...B.answers, amenities: ['Pool', 'BBQ', 'Washing machine', 'Cot or high chair'] } };
     const { ctx, p, errors } = await open(browser, G, 360, 780);

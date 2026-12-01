@@ -8,7 +8,7 @@ import { esc, GI } from '../../ui.js';
 import { sectionFrame, zoomable } from '../../views/section.js';
 import { GUIDE_ICON } from '../info/index.js';
 import { starsTxt, reviewsBlock } from './reviews.js';
-import { keyAmenities, shortSummary, longWords, barK } from './plan.js';
+import { keyAmenities, shortSummary, longWords, barK, smallOf } from './plan.js';
 
 export function page(V, sec) {
   // The house, like on Airbnb: photos, the key facts, description and beds; one link back to the listing, to all its photos.
@@ -20,7 +20,7 @@ export function page(V, sec) {
       <p class="hsum" id="hsum"><b>${esc(tx(h.summary))}</b>${rate.stars ? (x => REVIEWS ? `<button type="button" class="hsum-r" data-rev>${x}</button>` : `<span>${x}</span>`)(`★ ${starsTxt(rate.stars)}${rate.count ? ' · ' + esc(t('airbnbReviews', { n: rate.count })) : ''}`) : ''}</p>
       ${h.highlights?.length ? `<div class="hhl">${h.highlights.map(x => `<div${longWords(tx(x.t)) ? ' class="hw"' : ''}><span class="dot" style="--cc:var(--tone-blue)">${HI[x.icon] || ''}</span><b>${esc(tx(x.t))}</b>${x.s ? `<small>${esc(tx(x.s))}</small>` : ''}</div>`).join('')}</div>` : ''}
       ${(() => { const ps = tx(h.description).split(/\n\s*\n/).filter(Boolean); return !ps.length ? '' : `<section class="hsec hdesc"><h3 class="section-h">${esc(t('aboutHouse'))}</h3><p>${esc(ps[0] || '')}</p>${ps.length > 1 ? `<div class="hd-more" hidden>${ps.slice(1).map(p => `<p>${esc(p)}</p>`).join('')}</div><button type="button" class="hd-tog" aria-expanded="false">${esc(t('readMore'))}</button>` : ''}</section>`; })()}
-      ${h.tour ? `<section class="hsec tour"><h3 class="section-h">${esc(t('photoTour'))}</h3>${h.tour.map(r => `<h4>${esc(tx(r.room))}</h4><div class="gphotos zg">${r.photos.map((f, i) => `<button type="button" data-zoom="${i}"><img src="${esc(f)}" alt="" loading="lazy"></button>`).join('')}</div>`).join('')}</section>` : ''}
+      ${h.tour ? `<section class="hsec tour"><h3 class="section-h">${esc(t('photoTour'))}</h3>${h.tour.map(r => `<h4>${esc(tx(r.room))}</h4><div class="gphotos zg">${r.photos.map((f, i) => `<button type="button" data-zoom="${i}"><img src="${esc(smallOf(f, h.small))}" data-full="${esc(f)}" alt="" loading="lazy" onerror="this.onerror=null;this.src=this.dataset.full"></button>`).join('')}</div>`).join('')}</section>` : ''}
       ${h.beds?.length ? `<section class="hsec"><h3 class="section-h">${esc(t('whereSleep'))}</h3><ul class="glist">${h.beds.map(b => `<li>${esc(tx(b))}</li>`).join('')}</ul></section>` : ''}
       ${h.amenities ? (() => { const { all, key } = keyAmenities(h, tx);   // the most asked for first (plan.js)
         return `<section class="hsec amen"><h3 class="section-h">${esc(t('amenH'))}</h3><ul class="amkey">${key.map(i => `<li>${esc(tx(i))}</li>`).join('')}</ul>${all.length > key.length ? `<details class="amall"><summary>${esc(t('amenAll', { n: all.length }))}</summary>${h.amenities.map(g => `<h4>${esc(tx(g.t))}</h4><ul>${g.items.map(i => `<li>${esc(tx(i))}</li>`).join('')}</ul>`).join('')}</details>` : ''}</section>`; })() : ''}
@@ -35,7 +35,7 @@ export function page(V, sec) {
     if (rb) rb.addEventListener('click', () => V.querySelector('#hrev')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     const hs = V.querySelector('#hsticky');
     if (hs) { hs.addEventListener('click', e => { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); }); houseBar(); }
-    zoomable(V);   // its photos open in the photo viewer
+    zoomable(V);   // its photos open in the photo viewer: the photo tour shows small copies, the viewer the large ones (rule 19)
     const gal = V.querySelector('#hgal');
     if (gal) gal.addEventListener('scroll', () => { const n = Math.round(gal.scrollLeft / gal.clientWidth) + 1; V.querySelector('#hcount').textContent = `${n} / ${gal.querySelectorAll('img').length}`; }, { passive: true });
   });

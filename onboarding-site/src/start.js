@@ -239,19 +239,27 @@ function applyEarly(d){
   if (d.lat && d.lng) { A.lat = d.lat; A.lng = d.lng; delete A.pos; }   // the listing's own point: ours, no date (loadPlaces)
   addListingPhotos(d);
 }
+// Every photo the read brought (Yohann, 27 Nov 2026: "it only extrated one photo per room, not all"; the reader's PHOTO_MAX,
+// onboarding-site/netlify/functions/listing.mjs): the builder keeps a listing photo as its address only, so their number
+// costs the host's browser nothing, and they are counted apart from the photos the host adds (UP.photo.max).
+const LISTING_PHOTOS = 60;
 function addListingPhotos(d){
   if (!Array.isArray(d.photos)) return;
+  const before = Array.isArray(A.listingPhotos) ? A.listingPhotos : [];
   A.listingPhotos = d.photos;
   // The listing's own photos become the first photos of the house guide, each with the room we could tell from its caption.
-  const have = uploads.filter(u => u.kind === 'photo');
-  if (have.some(u => u.remote)) return nameListingRooms(d);
+  const have = uploads.filter(u => u.kind === 'photo' && u.remote);
+  // Read again (the two stages of one read, "Load my listing again"): only the photos no earlier read had brought are
+  // added, so a photo the host took out stays out; a house read when a read brought 16 gets the rest.
+  const fresh = have.length ? d.photos.filter(src => !before.includes(src) && !have.some(u => u.src === src)) : d.photos;
   const room = (r, cap) => { const c = ROOMS.includes(r) ? r : ''; return (!c || c === 'Other') && cap ? catOf(cap) : c; }, names = (d.draft || {}).roomNames || {};
-  d.photos.slice(0, Math.max(0, 16 - have.length)).forEach((src, i) => {
-    const cap = (d.photoCaps || [])[i] || '';
+  fresh.slice(0, Math.max(0, LISTING_PHOTOS - have.length)).forEach(src => {
+    const i = d.photos.indexOf(src), cap = (d.photoCaps || [])[i] || '';
     const label = String(names[cap] || cap);   // the listing's own name for the room, in English when its page is not
     const rec = { id: newId(), kind: 'photo', remote: true, src, name: cap || 'Listing photo ' + (i + 1), room: room((d.photoRooms || [])[i], cap), roomLabel: label.length <= 30 ? label : '', url: src + '?im_w=720', createdAt: new Date(Date.now() + i).toISOString() };
     uploads.push(rec); saveUpload(rec);
   });
+  if (have.length) nameListingRooms(d);
 }
 // The photos come with the page, Claude's English names for their rooms ("Salón": "Living room") a little later: a room still
 // named by its caption takes its English name. A room the host renamed or a photo they moved stays as they made it.

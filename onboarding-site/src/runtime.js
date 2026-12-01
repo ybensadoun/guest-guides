@@ -166,7 +166,7 @@ async function shrink(file, max, limitBytes){
   throw new Error('too_big');
 }
 async function addFiles(kind, files, max, into){   // into: the room these photos go in
-  const have = uploads.filter(u => u.kind === kind).length + [...pending.values()].filter(p => p.kind === kind).length;
+  const have = uploads.filter(u => u.kind === kind && !u.remote).length + [...pending.values()].filter(p => p.kind === kind).length;   // the host's own: the listing's photos are counted apart (LISTING_PHOTOS)
   const list = [...files].slice(0, Math.max(0, max - have));
   if (files.length > list.length) toast(`Up to ${max} here`);
   for (const f of list) {

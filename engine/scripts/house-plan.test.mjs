@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { keyAmenities, shortSummary, longWords, latestQuotes, barK, wifiPayload, wifiShown, netLabel, qrCaption } from '../src/modules/house/plan.js';
+import { keyAmenities, shortSummary, longWords, latestQuotes, barK, wifiPayload, wifiShown, netLabel, qrCaption, smallOf } from '../src/modules/house/plan.js';
 
 const tx = v => (v && typeof v === 'object' ? v.en : v || '');
 const item = en => ({ en, es: en + ' (es)' });
@@ -72,4 +72,12 @@ test('qrCaption: the place a label names before a colon when there are several n
 test('netLabel: none for one network labelled only Wi-Fi', () => {
   assert.equal(netLabel(true, 'Wi-Fi'), ''); assert.equal(netLabel(true, ' wifi '), ''); assert.equal(netLabel(false, 'Wi-Fi'), 'Wi-Fi');
   assert.equal(netLabel(true, 'Upstairs'), 'Upstairs'); assert.equal(netLabel(true, undefined), undefined);
+});
+
+test('smallOf: a room photo of a page with small copies shows guide/s/<name>, in a folder or at a full address; any other photo as it is', () => {
+  assert.equal(smallOf('guide/living-1.jpg', 'guide/s/'), 'guide/s/living-1.jpg');
+  assert.equal(smallOf('https://x.example/storage/v1/object/public/guide-assets/abc/guide/bedrooms-12.jpg', 'guide/s/'), 'https://x.example/storage/v1/object/public/guide-assets/abc/guide/s/bedrooms-12.jpg');
+  assert.equal(smallOf('guide/living-1.jpg', undefined), 'guide/living-1.jpg');   // an older guide: no small copies were made
+  assert.equal(smallOf('https://x.example/guide-assets/abc/host/own-photo.jpg', 'guide/s/'), 'https://x.example/guide-assets/abc/host/own-photo.jpg');   // added in the editor
+  assert.equal(smallOf('house.jpg', 'guide/s/'), 'house.jpg'); assert.equal(smallOf('guide/s/living-1.jpg', 'guide/s/'), 'guide/s/living-1.jpg');
 });
