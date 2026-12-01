@@ -515,6 +515,12 @@ In a guide on a phone (or the maker's phone preview), no sign-in needed. Each st
 | 14.7 | Open the built guide's The look in the editor | "From your cover" is picked, and its small phone shows the guide's colours |
 | 14.8 | The same on a phone (360 px wide) | The row of small phones slides sideways, the next one peeking in; nothing overlaps |
 
+### In the editor, on a built guide
+| # | Do | Expect |
+|---|---|---|
+| 14.20 | Open The look and look under the row of small phones | One quiet line: "Tip: change the look whenever you like, for a season or a holiday such as Christmas. Guests see it as soon as you publish." (in Spanish, French or Catalan when the maker is) |
+| 14.21 | Pick another set of colours, then Publish changes | The guide's colours change for guests at once |
+
 ### Known, not to report
 - An existing guide keeps its colours: nothing changes for the pool house or Ca La Kimberly.
 - A listing whose photo the browser may not read gives Bauhaus.

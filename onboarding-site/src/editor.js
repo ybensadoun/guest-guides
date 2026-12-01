@@ -772,6 +772,9 @@ function edCoverMade(path) {
 // The look, in three steps: logo, cover picture (one of the guide's photos, an upload, drawn from the colours, or an
 // artistic version of a photo), colours (a row of small phones, one per colour world, as in the builder: theme.world).
 // Fine-tuning a colour and the fonts are optional, folded away.
+// Under the colours, one quiet line (Yohann, 27 Nov 2026, from his meeting with hosts: "tip to change the style every once
+// in a while - example xmas could be"): the look can change for a season, and guests see it at the next Publish. Only
+// here, where a guide exists: the builder's The look stays one screen and its host has no guide to restyle yet.
 const cmPhotos = c => { const f = c.files || {}, out = [], add = x => { if (typeof x === 'string' && x && !out.includes(x)) out.push(x); };
   add((f.house || {}).photo); ((f['house-page'] || {}).photos || []).forEach(add); (((f.message || {}).blocks) || []).forEach(b => (b.photos || []).forEach(add)); return out.slice(0, 18); };
 function cmLook(c) {
@@ -793,6 +796,7 @@ function cmLook(c) {
         ${CM.artErr ? `<p class="hint cm-err">${esc(CM.artErr)}</p>` : ''}</div>` : ''}</div>
     <div class="f full" id="cm_worlds"><span class="lab" id="l_world">${n(3)}Colours</span><p class="hint">Each has its own colours and title font. Tap one to see your guide in it.</p>
       ${edWorldsRow(c)}
+      <p class="hint cm-season">Tip: change the look whenever you like, for a season or a holiday such as Christmas. Guests see it as soon as you publish.</p>
       <details class="cm-more" data-open="look-colours"${CM.open.has('look-colours') ? ' open' : ''}><summary>Fine-tune each colour</summary><div class="cm-colors">${ED_ROLES.map(([r, v, l]) => `<label class="f"><span class="hint">${l}</span><input type="color" data-design="role" data-role="${r}" value="${tok[v].toLowerCase()}"></label>`).join('')}</div></details></div>
     <details class="cm-more" data-open="look-fonts"${CM.open.has('look-fonts') ? ' open' : ''}><summary>Fonts <small>Optional: each set of colours comes with its own</small></summary>
       <span class="lab">Titles</span>${fonts('cfd', 'display', dispSel)}<span class="lab">Text</span>${fonts('cfb', 'body', bodySel)}</details>`;

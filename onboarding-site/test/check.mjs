@@ -4649,6 +4649,11 @@ async function gLookWorlds() {
     if (w === 360) { const sx = await p.evaluate(() => { const r = document.querySelector('.wps'); return { row: r.scrollWidth > r.clientWidth + 20, page: document.documentElement.scrollWidth - innerWidth }; });
       ok(`${tag}: the row slides sideways, the page does not`, sx.row && sx.page <= 0, JSON.stringify(sx)); }
     await p.$eval('#cm_worlds', e => e.scrollIntoView({ block: 'center' })); await settle(p, 200);
+    // The tip under the colours (27 Nov 2026): one quiet line, in the host's language, between the row and "Fine-tune", on nothing.
+    const tip = await p.evaluate(() => { const t = document.querySelector('#cm_worlds .cm-season'), R = e => e.getBoundingClientRect(); if (!t) return null;
+      const a = R(t), row = R(document.querySelector('#cm_worlds .wps')), more = R(document.querySelector('#cm_worlds details.cm-more')), cs = getComputedStyle(t);
+      return { text: t.textContent, between: a.top >= row.bottom - 0.5 && a.bottom <= more.top + 0.5, inside: a.left >= 0 && a.right <= innerWidth + 0.5, quiet: cs.fontWeight < 600 && !t.querySelector('button, a, input'), lines: Math.round(a.height / parseFloat(cs.lineHeight)), n: document.querySelectorAll('.cm-season').length }; });
+    ok(`${tag}: under the colours, one quiet line says the look can change for a season and guests see it at the next publish`, !!tip && tip.n === 1 && tip.between && tip.inside && tip.quiet && tip.lines <= (w === 360 ? 5 : 2) && (lang === 'fr' ? /^Astuce\s: changez le style .*Noël\. .*publiez\.$/ : /^Tip: change the look .*Christmas\. .*publish\.$/).test(tip.text), JSON.stringify(tip));
     await p.screenshot({ path: join(SHOTS, `look-worlds-editor-${lang}-${w}.png`) });
     await p.click('#lk_world_sea', { force: true }); await settle(p, 1500);
     const d = draft(saved) || {}, th = d.theme || {}, st = ((d.content || {}).site || {}).theme || {};
