@@ -1,5 +1,5 @@
 {
-  "_doc": "Same shape as restaurants.json: id, name{6}, type{6}, icon, group (fun, beach, beachbars, sights: the quick filters), tone (colour, one per group: fun red, beach blue, sights purple) (colour: blue, red, orange, purple, green, pink), town, place, lat, lng, km_from_house (by road), description{6}, tags[], flags[], phone, url, schedule (same format as markets; close earlier than open = after midnight; optional from/to as MM-DD for seasons) and/or always:true, hours{6} (note under the hours: say when dates are expected). season: {from, to} as MM-DD (may wrap the new year), only for a place with no schedule: open part of the year, hours not held by us; out of season the guide says Closed and Opens <date>, and shows the season in the opened row (hours with their own season stay schedule rows with from/to). Use flags only for warnings that matter. Naming: generic places are translated with the place name in each language's natural order (Creixell Beach, Playa de Creixell); businesses keep their real name; type says what it is, then the town when the name does not include it.",
+  "_doc": "Same shape as restaurants.json: id, name{6}, type{6}, icon, group (fun, beach, beachbars, sights: the quick filters), tone (colour, one per group: fun red, beach blue, sights purple) (colour: blue, red, orange, purple, green, pink), town, place, lat, lng, km_from_house (by road), description{6}, tags[], flags[], phone, url, schedule (same format as markets; close earlier than open = after midnight; optional from/to as MM-DD for seasons) and/or always:true, hours{6} (note under the hours: say when dates are expected). Use flags only for warnings that matter. Naming: generic places are translated with the place name in each language's natural order (Creixell Beach, Playa de Creixell); businesses keep their real name; type says what it is, then the town when the name does not include it.",
   "items": [
     {
       "id": "aqualeon",
@@ -161,7 +161,13 @@
       "tone": "red",
       "group": "fun",
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Bitlles%20i%20recreatius%20El%20Vendrell&query_place_id=ChIJ40P2th6LoxIRq5fY_dOxIAk",
-      "gid": "ChIJ40P2th6LoxIRq5fY_dOxIAk"
+      "gid": "ChIJ40P2th6LoxIRq5fY_dOxIAk",
+      "look": {
+        "at": "2026-12-01",
+        "why": [
+          "directory"
+        ]
+      }
     },
     {
       "id": "salting",
@@ -498,7 +504,10 @@
       ],
       "url": "https://www.portaventuraworld.com/",
       "flags": [],
-      "gmaps": "https://www.google.com/maps/place/PortAventura/data=!4m2!3m1!1s0x12a159bb97a24019:0x9bb01aabaec2d626"
+      "gmaps": "https://www.google.com/maps/place/PortAventura/data=!4m2!3m1!1s0x12a159bb97a24019:0x9bb01aabaec2d626",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "spa",
@@ -871,7 +880,10 @@
       "flags": [],
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Vilafranca%20del%20Pened%C3%A8s&query_place_id=ChIJV_Xb34p5pBIROET-2i27bxM",
       "wiki": "Vilafranca del Penedès",
-      "gid": "ChIJV_Xb34p5pBIROET-2i27bxM"
+      "gid": "ChIJV_Xb34p5pBIROET-2i27bxM",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "codorniu",
@@ -919,7 +931,10 @@
       "tone": "wine",
       "flags": [],
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Codorn%C3%ADu&query_place_id=ChIJB_PGmdJ8pBIRtTLI6z_81rg",
-      "gid": "ChIJB_PGmdJ8pBIRtTLI6z_81rg"
+      "gid": "ChIJB_PGmdJ8pBIRtTLI6z_81rg",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "gramona",
@@ -968,7 +983,10 @@
         "nl": "Bezoek alleen op reservering, via de website van de wijnmakerij."
       },
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Gramona&query_place_id=ChIJZRTHxdN8pBIR52__ON8afIY",
-      "gid": "ChIJZRTHxdN8pBIR52__ON8afIY"
+      "gid": "ChIJZRTHxdN8pBIR52__ON8afIY",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "recaredo",
@@ -1017,7 +1035,10 @@
         "nl": "Bezoek alleen op reservering, via de website van de wijnmakerij."
       },
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Recaredo&query_place_id=ChIJw-9IcdN8pBIRhH-WEL_rHEs",
-      "gid": "ChIJw-9IcdN8pBIRhH-WEL_rHEs"
+      "gid": "ChIJw-9IcdN8pBIRhH-WEL_rHEs",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "barcelona",
@@ -1206,7 +1227,30 @@
       "tone": "purple",
       "flags": [],
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Montserrat&query_place_id=ChIJM91TOlH1pBIR8UpzodtBqPM",
-      "gid": "ChIJM91TOlH1pBIR8UpzodtBqPM"
+      "gid": "ChIJM91TOlH1pBIR8UpzodtBqPM",
+      "filled": {
+        "at": "2026-11-16",
+        "from": {
+          "schedule": "site"
+        },
+        "page": "https://www.montserratvisita.com/",
+        "readAt": "2026-11-16"
+      },
+      "schedule": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+            "sun"
+          ],
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ]
     },
     {
       "id": "santescreus",
@@ -1338,7 +1382,10 @@
       "tone": "purple",
       "flags": [],
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Monestir%20de%20Poblet&query_place_id=ChIJTU8Q-0OuphIR86_a1JN0JiE",
-      "gid": "ChIJTU8Q-0OuphIR86_a1JN0JiE"
+      "gid": "ChIJTU8Q-0OuphIR86_a1JN0JiE",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "montblanc",

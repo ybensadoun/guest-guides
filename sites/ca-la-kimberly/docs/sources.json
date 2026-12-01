@@ -390,8 +390,8 @@
      "https://www.google.com/maps/place/Bowling+El+Vendrell/data=!4m2!3m1!1s0x12a38b1eb6f643e3:0x920b1d3fdd897ab"
     ],
     "dead": [],
-    "checked": null,
-    "result": null
+    "checked": "2026-12-01",
+    "result": "ok: own website live with current offers; venue hosted the II Open Motiv Sant Jordi, Apr 2026 (bowl4u.com); open directory record no longer matched near the pin"
    },
    "salting": {
     "sources": [
@@ -1120,6 +1120,25 @@
     "dead": [],
     "checked": "2026-10-24",
     "result": "castells schedule of the Coordinadora de Colles Castelleres (castellscat.cat), read in a browser on 24 Oct 2026; within 40 km"
+   },
+   "els-pastorets-traditional-christmas-play": {
+    "sources": [
+     "https://www.pastoretsdelvendrell.cat/",
+     "https://www.pastoretsdelvendrell.cat/agenda/month.calendar/2026/12/01/-",
+     "https://www.festacatalunya.cat/festes/festes-esdeveniments-singulars/els-pastorets-del-vendrell"
+    ],
+    "dead": [],
+    "checked": "2026-12-01",
+    "result": "added by the automatic events search; dates confirmed on the official site (10, 16, 17, 23, 24 Jan 2027, Teatre Municipal Àngel Guimerà)"
+   },
+   "l-arboc-carnival-parade": {
+    "sources": [
+     "https://surtdecasa.cat/penedes/agenda/2025/carnaval-de-larboc/223390",
+     "https://pastoretsdelvendrell.cat/agenda/icalrepeat.detail/2027/02/07/155/-/carnaval-l-arboc-i-calafell"
+    ],
+    "dead": [],
+    "checked": "2026-12-01",
+    "result": "added by the automatic events search (expected date)"
    }
   },
   "emergency.json": {
