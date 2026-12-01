@@ -7,7 +7,8 @@ import './styles/map.css';
 import 'virtual:site-world.css';
 import '@site/theme.css';
 
-import { t, setLang, lang, LANGS, LANG_NAMES } from './i18n.js';
+import { t, setLang, lang } from './i18n.js';
+import { langMenu } from './langmenu.js';
 import { CATS } from './content.js';
 import { st, toggleIn, DEFAULT_CATS } from './state.js';
 import { theme, applyTheme, cycleTheme, DARK_ENABLED } from './theme.js';
@@ -36,6 +37,9 @@ function parse() {
   return { view: 'home' };
 }
 
+// The language button opens our own menu (langmenu.js); a choice does what the old select did.
+const LM = langMenu(document.getElementById('langs'), l => { setLang(l); chrome(); render(); refreshMapLang(); });
+
 function chrome() {
   document.documentElement.lang = lang;
   document.getElementById('brandSub').textContent = t('brandSub');
@@ -47,10 +51,7 @@ function chrome() {
   const back = document.getElementById('backBtn');
   back.hidden = home;
   back.setAttribute('aria-label', t('home'));
-  const sel = document.getElementById('langSel');
-  sel.setAttribute('aria-label', t('langLabel'));
-  if (!sel.options.length) sel.innerHTML = LANGS.map(l => `<option value="${l}" lang="${l}">${l.toUpperCase()} · ${LANG_NAMES[l]}</option>`).join('');
-  sel.value = lang;
+  LM.sync();   // the language button's label and its menu's rows (langmenu.js)
   document.getElementById('langCode').textContent = lang.toUpperCase();
   const tb = document.getElementById('themeBtn');
   tb.hidden = !DARK_ENABLED;
@@ -183,7 +184,6 @@ document.addEventListener('click', e => {
 
 applyTheme();
 watchRows();   // a row with Google's hours card asks for it when it opens
-document.getElementById('langSel').addEventListener('change', e => { setLang(e.target.value); chrome(); render(); refreshMapLang(); });
 window.addEventListener('hashchange', route);
 route();
 
