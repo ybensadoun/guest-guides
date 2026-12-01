@@ -667,7 +667,12 @@ rplan = A.get('rubbishPlan') or {}
 def coords_of(url):
     m = re.search(r'!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)', url or '') or re.search(r'@(-?\d+\.\d+),(-?\d+\.\d+)', url or '') or re.search(r'[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)', url or '')
     return (float(m.group(1)), float(m.group(2))) if m else None
-spots = [r for r in (A.get('rubbishSpots') or []) if isinstance(r, dict) and ((r.get('w') or '').strip() or r.get('t') or (r.get('m') or '').strip())]
+# The host's own pin for a place with containers (the maker's map, since 1 Dec 2026: "lat" and "lng" on the row), else None.
+def spot_pin(r):
+    try: la, ln = float(r.get('lat')), float(r.get('lng'))
+    except (TypeError, ValueError): return None
+    return (round(la, 6), round(ln, 6)) if (la or ln) and abs(la) <= 90 and abs(ln) <= 180 else None
+spots = [r for r in (A.get('rubbishSpots') or []) if isinstance(r, dict) and ((r.get('w') or '').strip() or r.get('t') or (r.get('m') or '').strip() or spot_pin(r))]
 if not spots and (A.get('rubbishWhere') or '').strip(): spots = [{'w': A['rubbishWhere'].strip(), 't': [], 'm': ''}]
 if spots and not rmode: rmode = 'Shared containers in the street'
 r_home = bool(re.search('house|mix', rmode, re.I)); r_cont = bool(re.search('container|mix', rmode, re.I))
@@ -688,8 +693,9 @@ if rmode:
         takes = [x for x in (r.get('t') or []) if x in ('organic', 'packaging', 'paper', 'glass', 'rest')]
         c = {'where': L((r.get('w') or '').strip()) if (r.get('w') or '').strip() else {}, 'takes': takes}
         link = (r.get('m') or '').strip()
-        if link.startswith('http'): c['map'] = link
-        pt = coords_of(link)
+        pin = spot_pin(r)   # the pin wins over a link pasted before there was a map: the link is then left out
+        if link.startswith('http') and not pin: c['map'] = link
+        pt = pin or coords_of(link)
         if pt: c['lat'], c['lng'] = pt
         containers.append(c)
         if pt:   # on the guide map too; a glass-only point is the "glass" spot the rubbish page links to

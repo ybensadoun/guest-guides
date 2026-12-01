@@ -126,3 +126,28 @@ test('generator: with street containers only, organic says what to do without a 
     assert.match(g.steps[1].ca, /^Porta les bosses tancades/); assert.match(g.missed.nl, /^Er is geen ophaaldag/);
   } finally { rmSync(site, { recursive: true, force: true }); rmSync(src, { recursive: true, force: true }); }
 });
+
+// A place with containers the host pointed on the maker's map (1 Dec 2026): its pin is the container's position in the
+// guide and a point on the guide's map; no Google link is asked or written. A long link pasted before still gives its
+// position; a short one stays a link with no position; a pin beside an old link wins.
+test('generator: a container\'s pin from the maker\'s map is its position; older Google links still work', () => {
+  const src = mkdtempSync(join(tmpdir(), 'gen-pin-')), slug = 'zz-test-pin-' + process.pid, site = resolve(ROOT, 'sites', slug);
+  writeFileSync(join(src, 'host.json'), JSON.stringify({ answers: { placeName: 'Test house', town: 'Calafell', languages: ['en', 'es'], rubbishMode: 'A mix of both',
+    rubbishSpots: [{ w: 'By the roundabout', m: '', t: ['glass'], lat: 41.2051234567, lng: 1.5083 }, { w: '', m: '', t: [], lat: 41.21, lng: 1.51 },
+      { w: 'Old long link', m: 'https://www.google.com/maps/@41.3,1.6,17z', t: ['paper'] }, { w: 'Old short link', m: 'https://maps.app.goo.gl/abc', t: [] },
+      { w: 'Pin beside an old link', m: 'https://maps.app.goo.gl/old', t: [], lat: 41.22, lng: 1.52 }, { w: 'No pin', m: '', t: ['rest'], lat: 0, lng: 0 }, { w: '', m: '', t: [], lat: 'x' }] } }));
+  writeFileSync(join(src, 'geocode.json'), '{}');
+  try {
+    const r = spawnSync('python3', ['engine/scripts/generate-site.py', src, '--slug', slug, '--lat', '41.2', '--lng', '1.5'], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
+    assert.equal(r.status, 0, (r.stderr || '').slice(-400));
+    const g = JSON.parse(readFileSync(join(site, 'content/garbage.json'), 'utf8')), c = g.containers;
+    assert.equal(c.length, 6, 'the row with nothing at all is left out');
+    assert.deepEqual([c[0].lat, c[0].lng, c[0].map], [41.205123, 1.5083, undefined]);
+    assert.deepEqual([c[1].lat, c[1].lng, Object.keys(c[1].where).length], [41.21, 1.51, 0], 'a pin alone is a place');
+    assert.deepEqual([c[2].lat, c[2].lng, c[2].map], [41.3, 1.6, 'https://www.google.com/maps/@41.3,1.6,17z']);
+    assert.deepEqual([c[3].lat, c[3].map], [undefined, 'https://maps.app.goo.gl/abc']);
+    assert.deepEqual([c[4].lat, c[4].lng, c[4].map], [41.22, 1.52, undefined]);
+    assert.deepEqual([c[5].lat, c[5].map], [undefined, undefined]);
+    assert.deepEqual(g.items.map(x => [x.id, x.lat, x.lng]), [['glass', 41.205123, 1.5083], ['containers-2', 41.21, 1.51], ['containers-3', 41.3, 1.6], ['containers-5', 41.22, 1.52]]);
+  } finally { rmSync(site, { recursive: true, force: true }); rmSync(src, { recursive: true, force: true }); }
+});

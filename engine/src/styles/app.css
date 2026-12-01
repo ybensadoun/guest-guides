@@ -347,6 +347,10 @@ gmp-place-details-compact{display:block;width:100%;max-width:100%;border:0;borde
 /* Garbage week: day on the left, bins on the right */
 .grow{grid-template-columns:1fr auto}
 .gpills{flex-direction:column;align-items:flex-end}
+/* Where the containers are (1 Dec 2026): the host's words, the kinds in a row under them (never a column at the far right
+   with a hole beside it), then the pin on a small map. */
+.gcont .gpills{flex-direction:row;align-items:center}
+.gcmap > [data-gcmap]{position:absolute;inset:0}
 .grow .sub2{font-size:15px}
 
 /* Home headline: today's date, poster style (from the "Kimberly poster" proposal) */

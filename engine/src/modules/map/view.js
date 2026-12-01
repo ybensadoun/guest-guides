@@ -509,16 +509,18 @@ function meDot(m, b) {
   if (b && hav(st.me.lat, st.me.lng, HOUSE.lat, HOUSE.lng) < 60) b.extend([st.me.lng, st.me.lat]);
 }
 
-export async function miniMap(box, lng, lat) {
+// near (rubbish's containers, 1 Dec 2026): the place alone and close up, its pin in the middle, for somewhere a guest walks
+// to from the house; the house's area is then not in the bounds.
+export async function miniMap(box, lng, lat, near = false) {
   if (!box) return;
   try { await loadLib(); } catch (e) { box.classList.add('off'); return; }
   const m = new ml.Map({ container: box, style: STYLE[scheme()], center: [lng, lat], zoom: 13, interactive: false, attributionControl: CREDIT });
   const pin = document.createElement('div');
   pin.className = 'mk'; pin.innerHTML = `<div class="pin" style="--cc:var(--red)">${ICON.pin}</div>`;
   new ml.Marker({ element: pin, anchor: 'center' }).setLngLat([lng, lat]).addTo(m);
-  const b = new ml.LngLatBounds([lng, lat], [lng, lat]); b.extend([HOUSE.lng, HOUSE.lat]);
-  meDot(m, b);
-  m.fitBounds(b, { padding: 50, maxZoom: 15, duration: 0 });
+  const b = new ml.LngLatBounds([lng, lat], [lng, lat]); if (!near) b.extend([HOUSE.lng, HOUSE.lat]);
+  meDot(m, near ? null : b);
+  m.fitBounds(b, { padding: 50, maxZoom: near ? 15.5 : 15, duration: 0 });
 }
 
 // Overview of one section's places (Bars & restaurants...) with the house's area in its bounds (no pin for it),

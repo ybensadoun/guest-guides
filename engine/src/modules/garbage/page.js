@@ -6,6 +6,7 @@ import { FRACTIONS, plan, collectedOn, binName, isRed, mainOf, CONTAINERS_ONLY, 
 import { anyTime } from './plan.js';
 import { dayName, cap } from '../../schedule.js';
 import { esc, ICON, row } from '../../ui.js';
+import { miniMap } from '../map/index.js';
 
 // The red bin (sanitary) goes out every evening, so it is stated once instead of repeated everywhere.
 const RED = FRACTIONS.find(isRed);
@@ -47,11 +48,16 @@ export function page(V) {
   // Containers guests can use (from the host): where they are, what each takes, a map link when there is one.
   const maps = c => c.map || (c.lat != null ? `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}` : '');
   const cont = (GARBAGE.containers || []).filter(c => tx(c.where) || maps(c));   // what they take with no place to find them says nothing
+  // A place with a pin (the host's, placed on the maker's map, or read from a long Google Maps link at the build) shows it
+  // on a small map, the look of the lists' maps; a tap opens the pin in the guest's maps app. A link with no position
+  // known keeps its button; neither, and the card is the host's words and the kinds, with no map and no hole.
+  const pinned = c => Number.isFinite(c.lat) && Number.isFinite(c.lng) && !!(c.lat || c.lng);
   const containers = cont.length ? `<section class="gsec"><h3 class="section-h">${esc(t('gWhere'))}</h3>
-    <div class="list">${cont.map(c => `<article class="card">
-      ${(c.takes || []).length ? `<div class="gpills">${(c.takes || []).map(id => FRACTIONS.find(f => f.id === id)).filter(Boolean).map(pill).join('')}</div>` : ''}
+    <div class="list">${cont.map((c, i) => `<article class="card gcont">
       ${tx(c.where) ? `<div class="note">${esc(tx(c.where))}</div>` : ''}
-      ${maps(c) ? `<div class="actions"><a class="btn" href="${esc(maps(c))}" target="_blank" rel="noopener">${ICON.pin}${esc(t('openMap'))}</a></div>` : ''}
+      ${(c.takes || []).length ? `<div class="gpills">${(c.takes || []).map(id => FRACTIONS.find(f => f.id === id)).filter(Boolean).map(pill).join('')}</div>` : ''}
+      ${pinned(c) ? `<a class="pl-map gcmap" href="${esc(maps(c))}" target="_blank" rel="noopener" aria-label="${esc(t('openInMaps'))}"><div data-gcmap="${i}"></div><span class="pl-map-cta">${ICON.pin}${esc(t('openMap'))}</span></a>`
+        : maps(c) ? `<div class="actions"><a class="btn" href="${esc(maps(c))}" target="_blank" rel="noopener">${ICON.pin}${esc(t('openMap'))}</a></div>` : ''}
     </article>`).join('')}</div></section>` : '';
 
   // Rows: the evening you put out, then the morning it is collected.
@@ -84,4 +90,5 @@ export function page(V) {
   V.innerHTML = `<div class="wrap gpage" style="gap:22px">
     <div><h2 class="title">${esc(t('garbage'))}</h2><p class="lead">${esc(t(CONTAINERS_ONLY ? 'gLeadContainers' : 'gLead'))}</p></div>
     ${CONTAINERS_ONLY ? '' : hero}${steps}${containers}${CONTAINERS_ONLY ? '' : week}${what}${missed}</div>`;
+  cont.forEach((c, i) => { if (pinned(c)) miniMap(V.querySelector(`[data-gcmap="${i}"]`), c.lng, c.lat, true); });   // close up: guests walk there
 }
