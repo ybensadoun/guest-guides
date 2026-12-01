@@ -118,7 +118,7 @@ test('a German guide: straight quotes in a house rule become „…“', () => {
 });
 
 test('what cannot be repaired is a note with --host, never an error', () => {
-  const { slug } = generate({ languages: ['es', 'en'], sourceLang: 'es', houseRules: 'Preguntas? (ver https://example.org/faq?x=1)' }, 'es');
+  const { slug } = generate({ languages: ['es', 'en'], sourceLang: 'es', tagline: 'Bienvenidos!', houseRules: 'Preguntas? (ver https://example.org/faq?x=1)' }, 'es');   // the tagline has no ¡: a finding of its own (until 1 Dec 2026 the note came from the page's "Book on Airbnb" sentence, now gone)
   const host = check(slug, true);   // not repaired on purpose: the check alone
   assert.equal(host.status, 0, host.stderr);
   assert.match(host.stderr, /Content notes for .*not stopping the build/);
