@@ -2565,6 +2565,20 @@ async function gRoomsOffers() {
     await p.click('.am-g:has([data-amc="outdoor"]) summary'); await settle(p, 150);
     await p.uncheck('.am-g [data-amen="bbq"]'); await settle(p, 600);
     ok('amenities: unticking in a group unticks it everywhere', !(await saved()).includes('bbq') && !(await p.$eval('.chips [data-amen="bbq"]', e => e.checked)));
+    // The host's own words inside a group (Yohann, 27 Nov 2026: "in the 'bathroom' it showed 'beach towels' and I just want 'towel'").
+    const inG = (g, w) => p.evaluate(([g, w]) => { const A = JSON.parse(localStorage.getItem('porta-onboarding-v1')).A, d = document.querySelector(`.am-g[data-amg="${g}"]`); return { has: (A.amenities || []).includes(w), g: (A.amenIn || {})[w] || '', chip: [...d.querySelectorAll('.am-x')].some(e => e.textContent.includes(w)), open: d.open, count: d.querySelector('[data-amc]').textContent, yours: !!document.querySelector('.am-own') && document.querySelector('.am-own').textContent.includes(w), focus: document.activeElement === d.querySelector('[data-amnew]') }; }, [g, w]);
+    await p.click('.am-g[data-amg="bathroom"] summary'); await settle(p, 150);
+    ok('amenities: plain towels are in the list, under Bathroom', !!(await p.$('.am-g[data-amg="bathroom"] [data-amen="towels"]')));
+    await p.fill('[data-amnew="bathroom"]', 'Bathrobes'); await p.press('[data-amnew="bathroom"]', 'Enter'); await settle(p, 700);
+    const g1 = await inG('bathroom', 'Bathrobes');
+    ok('amenities: words typed inside a group are kept there, ticked, the group still open and counting them', g1.has && g1.g === 'bathroom' && g1.chip && g1.open && /^1 /.test(g1.count) && !g1.yours, JSON.stringify(g1));
+    ok('amenities: the field is ready for the next one', g1.focus && (await p.inputValue('[data-amnew="bathroom"]')) === '');
+    await p.fill('[data-amnew="bathroom"]', 'Hammock'); await p.click('[data-amnewadd="bathroom"]'); await settle(p, 700);
+    ok('amenities: words the list knows are ticked where the list has them, and the host is told', (await saved()).includes('hammock') && !(await inG('bathroom', 'Hammock')).chip && /Hammock is in the list: ticked/.test(await p.textContent('body')), JSON.stringify(await saved()));
+    await p.uncheck('.am-g [data-amen="hammock"]'); await settle(p, 600);
+    await p.click('.am-g[data-amg="bathroom"] [data-amdel="Bathrobes"]'); await settle(p, 700);
+    const g2 = await inG('bathroom', 'Bathrobes');
+    ok('amenities: taken out again, its group is forgotten and the group stays open', !g2.has && !g2.g && !g2.chip && g2.open, JSON.stringify(g2));
     ok('amenities: nothing wider than the screen at 360 px', !(await wide()));
     await p.screenshot({ path: join(SHOTS, 'amenities-360.png'), fullPage: true });
     await settle(p, 400);
@@ -2622,6 +2636,22 @@ async function gRoomsOffers() {
       await go(p, '#stay'); await settle(p, 200);
       ok('Check-in and rules, filled from the listing, still says so', /Filled in from your listing/.test(await p.textContent('.card .foot .todo').catch(() => ''))); }
     ok('amenities: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // What the place offers on a desktop, in Spanish: a kind the listing named is ticked under its own name (Yohann, 27 Nov
+  // 2026: Airbnb's "Cocina de gas" had come out as "Placa de cocina"), and the host adds words of their own inside a group.
+  for (const [w, h] of [[1280, 860], [360, 780]]) { const G = { ...B, answers: { ...B.answers, amenities: ['hob_gas', 'pool', 'essentials'], howTos: '' } };
+    const { ctx, p, errors } = await open(browser, G, w, h, { 'porta-lang-v1': 'es' });
+    await p.goto('http://editor.test/#offers'); await ready(p); await p.waitForSelector('#amQ', { timeout: 5000 }).catch(() => {}); await settle(p, 400);
+    await p.click('.am-g[data-amg="kitchen"] summary'); await p.click('.am-g[data-amg="bathroom"] summary'); await settle(p, 200);
+    ok(`amenities, ${w} px, Spanish: the gas hob is ticked as "Cocina de gas", the plain hob is not`, (await p.$eval('[data-amen="hob_gas"]', e => e.checked && e.nextElementSibling.textContent)) === 'Cocina de gas' && !(await p.$eval('[data-amen="hob"]', e => e.checked)));
+    ok(`amenities, ${w} px, Spanish: the field inside a group speaks the host's language`, (await p.getAttribute('[data-amnew="bathroom"]', 'placeholder')) === '¿Algo más?' && (await p.getAttribute('[data-amnew="bathroom"]', 'aria-label')) === 'Añade algo más a Baño', await p.getAttribute('[data-amnew="bathroom"]', 'aria-label'));
+    await p.fill('[data-amnew="bathroom"]', 'Albornoces'); await p.press('[data-amnew="bathroom"]', 'Enter'); await settle(p, 700);
+    await p.fill('[data-amnew="bathroom"]', 'Un neceser de bienvenida con jabones artesanos de la zona'); await p.press('[data-amnew="bathroom"]', 'Enter'); await settle(p, 700);
+    const box = await p.evaluate(() => { const d = document.querySelector('.am-g[data-amg="bathroom"]'), r = d.getBoundingClientRect(), bad = [...d.querySelectorAll('.am-x, .am-new, .am-new input, .am-new button, .chip')].filter(e => { const b = e.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).length; return { own: [...d.querySelectorAll('.am-x')].length, count: d.querySelector('[data-amc]').textContent, bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+    ok(`amenities, ${w} px, Spanish: two of the host's own in Baño, counted with the ticked ones, nothing outside its group or wider than the screen`, box.own === 2 && /^3 /.test(box.count) && !box.bad && !box.wide, JSON.stringify(box));
+    await p.$eval('.am-g[data-amg="bathroom"]', e => e.scrollIntoView({ block: 'center' })); await settle(p, 200);
+    await p.screenshot({ path: join(SHOTS, `amenities-own-${w}-es.png`) });
+    ok(`amenities, ${w} px, Spanish: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close(); }
   // The same step on a desktop, in French: the offers are named in the host's language, beside the phone, nothing overlaps.
   { const G = { ...B, answers: { ...B.answers, amenities: ['Pool', 'BBQ', 'Washing machine', 'Heating', 'Air conditioning'], howTos: '' } };

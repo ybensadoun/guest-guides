@@ -1,7 +1,9 @@
 /* ---------- What the place offers (amenities): one list for the builder, the listing read and the House page ----------
    AMENS is engine/src/amenities.json (build.py puts it in): groups and items, each named in six languages, with Airbnb's
    own codes. A.amenities holds item ids, plus the host's own words for anything the list does not have. Old answers held
-   the builder's former English chips ("BBQ", "Washing machine"): amenIds turns those into ids too. */
+   the builder's former English chips ("BBQ", "Washing machine"): amenIds turns those into ids too.
+   The host's own words can be added inside a group (Yohann, 27 Nov 2026: "in the 'bathroom' it showed 'beach towels' and
+   I just want 'towel'"): A.amenIn keeps the group of each, { words: group id }, and the House page lists them there. */
 const AM_BY = Object.fromEntries(AMENS.items.map(x => [x.id, x]));
 const AM_CODE = Object.fromEntries(AMENS.items.flatMap(x => (x.ab || []).map(c => [c, x.id])));
 // The kinds of an item ("of" in the list: a gas, an electric and an induction hob are kinds of hob), by the item's id.
@@ -42,10 +44,16 @@ function amenFromListing(d){
   return amenIds([...((d.draft || {}).amenities || []), ...(Array.isArray(d.amenities) ? d.amenities : [])]);
 }
 
-const amCount = (items, on) => { const n = items.filter(x => on.has(x.id)).length; return n ? `${n} ticked` : ''; };
+// The host's own words, by the group they were added in ('' for those of "Your own": added there, or before groups took any).
+const amOwn = x => !AM_BY[x] || amOld(AM_BY[x]);
+const amGroupOf = x => { const g = !AM_BY[x] && A.amenIn && typeof A.amenIn === 'object' ? A.amenIn[x] : ''; return g && AMENS.groups.some(o => o.id === g) ? g : ''; };
+const amOwnIn = (now, g) => now.filter(x => amOwn(x) && amGroupOf(x) === g);
+const amOwnChip = x => `<span class="am-x"><span translate="no">${esc(amenName(x))}</span><button type="button" data-amdel="${esc(x)}" aria-label="Remove ${esc(amenName(x))}">×</button></span>`;
+const AM_OPEN = new Set();   // the groups the host has open: a list drawn again keeps them open
+const amCount = (items, on, own = 0) => { const n = items.filter(x => on.has(x.id)).length + own; return n ? `${n} ticked` : ''; };
 const amChip = on => x => `<label class="chip"><input type="checkbox" data-amen="${esc(x.id)}"${on.has(x.id) ? ' checked' : ''}><span translate="no">${esc(amT(x.t))}</span></label>`;
 function amenHTML(){
-  const now = amenNow(), on = new Set(now), own = now.filter(x => !AM_BY[x] || amOld(AM_BY[x]));
+  const now = amenNow(), on = new Set(now), own = amOwnIn(now, '');
   const pop = AMENS.items.filter(x => x.top).sort((a, b) => a.top - b.top);
   const groups = AMENS.groups.map(g => ({ g, items: AMENS.items.filter(x => x.g === g.id && !amOld(x)) })).filter(x => x.items.length);
   return `<div class="f full am">
@@ -55,19 +63,22 @@ function amenHTML(){
     <div class="am-res" id="amRes" aria-live="polite"></div>
     <h3 class="am-h">Most asked for</h3><div class="chips">${pop.map(amChip(on)).join('')}</div>
     <h3 class="am-h">Everything, by group</h3>
-    <div class="am-gs">${groups.map(({ g, items }) => `<details class="am-g"><summary><span translate="no">${esc(amT(g.t))}</span><small data-amc="${esc(g.id)}">${amCount(items, on)}</small></summary><div class="chips">${items.map(amChip(on)).join('')}</div></details>`).join('')}</div>
+    <div class="am-gs">${groups.map(({ g, items }) => { const mine = amOwnIn(now, g.id); return `<details class="am-g" data-amg="${esc(g.id)}"${AM_OPEN.has(g.id) ? ' open' : ''}><summary><span translate="no">${esc(amT(g.t))}</span><small data-amc="${esc(g.id)}">${amCount(items, on, mine.length)}</small></summary><div class="chips">${items.map(amChip(on)).join('')}${mine.map(amOwnChip).join('')}</div>
+      <div class="rm-new am-new"><input type="text" data-amnew="${esc(g.id)}" maxlength="80" placeholder="Something else?" aria-label="Add something else to ${esc(amT(g.t))}"><button class="btn small" type="button" data-amnewadd="${esc(g.id)}">Add</button></div></details>`; }).join('')}</div>
     <h3 class="am-h">Your own</h3>
-    ${own.length ? `<div class="chips am-own">${own.map(x => `<span class="am-x"><span translate="no">${esc(amenName(x))}</span><button type="button" data-amdel="${esc(x)}" aria-label="Remove ${esc(amenName(x))}">×</button></span>`).join('')}</div>` : ''}
+    ${own.length ? `<div class="chips am-own">${own.map(amOwnChip).join('')}</div>` : ''}
     <div class="rm-new"><input type="text" id="amOwn" maxlength="80" placeholder="Something not in the list" aria-label="Add something not in the list"><button class="btn small" type="button" id="amOwnAdd">Add</button></div>
   </div>`;
 }
 const amHint = now => `${now.length ? `${now.length} in your guide.` : 'Nothing ticked yet.'} Search, or open a group below.`;
 function amenSet(ids){
   if (A._pre && A._pre.amenities) { const p = { ...A._pre }; delete p.amenities; A._pre = p; }   // the host's own choice now, not the listing's
-  A.amenities = ids; queueSave(); phoneSoon(); softRefresh();
+  A.amenities = ids;
+  if (A.amenIn && typeof A.amenIn === 'object') { const keep = Object.fromEntries(Object.entries(A.amenIn).filter(([x]) => ids.includes(x))); if (Object.keys(keep).length) A.amenIn = keep; else delete A.amenIn; }   // a group is kept only for words still in the guide
+  queueSave(); phoneSoon(); softRefresh();
   const on = new Set(ids);
   document.querySelectorAll('[data-amen]').forEach(c => { c.checked = on.has(c.dataset.amen); });
-  document.querySelectorAll('[data-amc]').forEach(s => { s.textContent = amCount(AMENS.items.filter(x => x.g === s.dataset.amc && !amOld(x)), on); });
+  document.querySelectorAll('[data-amc]').forEach(s => { s.textContent = amCount(AMENS.items.filter(x => x.g === s.dataset.amc && !amOld(x)), on, amOwnIn(ids, s.dataset.amc).length); });
   const h = document.getElementById('amHint'); if (h) h.textContent = amHint(ids);
 }
 function amenSearch(){
@@ -79,12 +90,17 @@ function amenSearch(){
   box.innerHTML = `${hits.length ? `<div class="chips">${hits.map(amChip(on)).join('')}</div>` : '<p class="hint">Not in the list.</p>'}
     ${exact ? '' : `<button class="btn small" type="button" data-amadd="${esc(inp.value.trim())}">+ Add “${esc(inp.value.trim())}” as you wrote it</button>`}`;
 }
-function amenAdd(text){
+// Words typed in "Your own", or inside a group (g): an item the list knows is ticked where the list has it, and the host
+// is told when that is another group; anything else is kept as written, in the group it was typed in.
+function amenAdd(text, g){
   const t = String(text || '').trim().slice(0, 80); if (!t) return;
-  const now = amenNow(), id = amenMatch(t) || t;
+  const now = amenNow(), id = amenMatch(t) || t, own = !AM_BY[id];
   if (!now.includes(id)) now.push(id);
+  if (own && g) A.amenIn = { ...(A.amenIn && typeof A.amenIn === 'object' ? A.amenIn : {}), [id]: g };
   amenSet(now);
-  if (!AM_BY[id] || amOld(AM_BY[id])) { const y = scrollY; render(); scrollTo(0, y); }   // the host's own words: the list below changes
+  if (!own && g && AM_BY[id].g !== g && !amOld(AM_BY[id])) toast(`${amenName(id)} is in the list: ticked`);
+  if (own || amOld(AM_BY[id])) { const y = scrollY; render(); scrollTo(0, y); }   // the host's own words: the list changes
+  if (g) { const again = document.querySelector(`[data-amnew="${g}"]`); if (again) { again.value = ''; again.focus({ preventScroll: true }); } }   // ready for the next one
 }
 document.addEventListener('input', e => { if (e.target.id === 'amQ') amenSearch(); });
 document.addEventListener('change', e => {
@@ -97,9 +113,13 @@ document.addEventListener('click', e => {
   if (add) { amenAdd(add.dataset.amadd); const q = document.getElementById('amQ'); if (q) { q.value = ''; amenSearch(); } return; }
   const del = e.target.closest && e.target.closest('[data-amdel]');
   if (del) { amenSet(amenNow().filter(x => x !== del.dataset.amdel)); const y = scrollY; render(); scrollTo(0, y); return; }
-  if (e.target.closest && e.target.closest('#amOwnAdd')) { const i = document.getElementById('amOwn'); if (i) amenAdd(i.value); }
+  if (e.target.closest && e.target.closest('#amOwnAdd')) { const i = document.getElementById('amOwn'); if (i) amenAdd(i.value); return; }
+  const inG = e.target.closest && e.target.closest('[data-amnewadd]');
+  if (inG) { const i = document.querySelector(`[data-amnew="${inG.dataset.amnewadd}"]`); if (i) amenAdd(i.value, inG.dataset.amnewadd); }
 });
+document.addEventListener('toggle', e => { const g = e.target.dataset && e.target.dataset.amg; if (g) AM_OPEN[e.target.open ? 'add' : 'delete'](g); }, true);
 document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.amnew) { e.preventDefault(); return amenAdd(e.target.value, e.target.dataset.amnew); }
   if (e.key !== 'Enter' || !['amOwn', 'amQ'].includes(e.target.id)) return;
   e.preventDefault();
   if (e.target.id === 'amOwn') return amenAdd(e.target.value);

@@ -2067,6 +2067,21 @@
 "es": "Añadir un servicio",
 "fr": "Ajouter un équipement"
 },
+"Something else?": {
+"ca": "Alguna cosa més?",
+"es": "¿Algo más?",
+"fr": "Autre chose ?"
+},
+"Add something else to {x}": {
+"ca": "Afegeix alguna cosa més a {x}",
+"es": "Añade algo más a {x}",
+"fr": "Ajoutez autre chose à {x}"
+},
+"{x} is in the list: ticked": {
+"ca": "{x} és a la llista: marcat",
+"es": "{x} está en la lista: marcado",
+"fr": "{x} est dans la liste : coché"
+},
 "Add something not in the list": {
 "ca": "Afegeix una cosa que no és a la llista",
 "es": "Añade algo que no está en la lista",

@@ -399,6 +399,7 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .how-ask span{display:inline-flex;align-items:center;padding:8px 14px;border-radius:999px;border:2px solid var(--line);background:var(--sunk);font-weight:600;font-size:14.5px}
 .how-ask:hover span{border-color:var(--ink)}.how-ask:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .am-g .chips{padding:2px 0 14px}
+.am-g .am-new{padding:0 0 14px}.am-g .am-new input{background:var(--surface)}
 .am-g .chip span{background:var(--surface)}
 .am-x{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:3px 3px 3px 14px;border-radius:999px;background:var(--ink);color:var(--paper);font-weight:600;font-size:14.5px}
 .am-x>span{min-width:0;overflow-wrap:break-word}

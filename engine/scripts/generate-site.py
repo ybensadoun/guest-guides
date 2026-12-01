@@ -516,8 +516,11 @@ if HOUSE_PAGE:
     if A.get('welcome'): page['description'] = L(A['welcome'])
     if _num(A.get('ratingAvg')): page['rating'] = {'stars': _num(A.get('ratingAvg')), 'count': int(_num(A.get('ratingCount')) or 0) or None}
     if by_name: page['tour'] = [{'room': L(d['n']), 'photos': d['photos']} for d in by_name]
-    if offers:   # by group, in the list's order; the host's own at the end; the most asked for shown first (amenTop)
-        groups = [{'t': am_t(g), 'items': [am_t(x) for x in AM['items'] if x['g'] == g['id'] and x['id'] in offers] + ([L(x) for x in offers if x not in AM_BY] if g['id'] == 'other' else [])} for g in AM['groups']]
+    if offers:   # by group, in the list's order; the host's own at the end of their group; the most asked for shown first (amenTop)
+        # The host's own words go into the group they were added in (answers.amenIn, { words: group id }), else into "Also".
+        own_in = A.get('amenIn') if isinstance(A.get('amenIn'), dict) else {}
+        own_g = lambda x: own_in.get(x) if any(g['id'] == own_in.get(x) for g in AM['groups']) else 'other'
+        groups = [{'t': am_t(g), 'items': [am_t(x) for x in AM['items'] if x['g'] == g['id'] and x['id'] in offers] + [L(x) for x in offers if x not in AM_BY and own_g(x) == g['id']]} for g in AM['groups']]
         top = sorted((AM_BY[x] for x in offers if AM_BY.get(x, {}).get('top')), key=lambda x: x['top'])
         page.update({'amenities': [g for g in groups if g['items']], 'amenFirst': 8, 'amenTop': [am_t(x) for x in top[:8]]})
     if LISTING_URL: page['url'] = LISTING_URL

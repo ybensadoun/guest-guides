@@ -42,3 +42,9 @@ test('the same by its words alone, with a brand or a material around them', () =
   assert.equal(M.amenMatch('Cocina'), 'kitchen'); assert.equal(M.amenMatch('Gas'), ''); assert.equal(M.amenMatch('Free washer – In unit'), 'washer');
   assert.equal(M.amenBase('hob_gas'), 'hob'); assert.equal(M.amenBase('pool'), 'pool');
 });
+
+// Yohann, 27 Nov 2026: "in the 'bathroom' it showed 'beach towels' and I just want 'towel'".
+test('plain towels are an item of their own', () => {
+  for (const t of ['Towels', 'towel', 'Toallas', 'Tovalloles']) assert.equal(M.amenMatch(t), 'towels', t);
+  assert.equal(by.towels.g, 'bathroom'); assert.equal(read('40', 'Servicios básicos'), 'essentials'); assert.equal(M.amenMatch('Beach towels'), 'beach_towels');
+});
