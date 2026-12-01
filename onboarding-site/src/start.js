@@ -335,7 +335,16 @@ const swipes = () => A.swipes || (A.swipes = {});
 // the host has not seen). First in the deck, without the places the host already decided on or added. A card from Google
 // that the research also found shows once, as the research's.
 const plainName = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-const samePlace = (a, b) => { const x = plainName(a), y = plainName(b); return x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x))); };
+// One place is one card (Yohann's meeting with hosts, 27 Nov 2026: "the pau casal museum was shown twice in the 'what to
+// do'"). Google's list and the research bring the same place under two names once the cards are asked in the host's
+// language ("Museo Pau Casals", "Pau Casals Museum"), and names alone did not see it. So: the same Google id first (a
+// researched card keeps the id Google located it by); else two names of one place, by the guide's own rule (PSORT, engine/
+// src/place-sort.js: the same own words and the same sort), or one name inside the other when they are the same sort (the
+// beach named after a village is not the village). A place the host kept, skipped or added never comes back as a card.
+const samePlace = (a, b) => { const x = plainName(a), y = plainName(b); if (!x || !y || !PSORT.sameSort(a, b, 'todo')) return false;
+  return x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x))) || PSORT.sameNames(a, b, 'todo'); };
+// The Google ids the host already decided on in the deck (kept or skipped) or added themselves.
+const swTaken = () => new Set([...Object.keys(swipes()).filter(id => !String(id).startsWith('r:')), ...(Array.isArray(A.favDo) ? placeRows('favDo').map(r => r.gid).filter(Boolean) : [])]);
 const addedPlaces = () => (Array.isArray(A.favDo) ? placeRows('favDo').map(plName) : String(A.favDo || '').split(/[,\n]+/)).map(x => x.trim()).filter(Boolean);
 // Markets have their own section: never a card among the attractions (the same words as /api/places).
 const MARKET = /(?<!\p{L})(markets?|mercados?|mercats?|mercadillos?|mercadets?|march[ée]s?|m[äa]rkte?|mercato|mercati|markthal)(?!\p{L})/iu;
@@ -343,9 +352,9 @@ const shownText = x => (typeof x === 'string' ? x : (x && (x[UIL] || x.en || Obj
 // Only the cards within the host's distance (Your area): widened, the farther ones come in at once, with no search. A card
 // with no distance stays, and so does one the host already decided on.
 function researchCards(){
-  const S = swipes(), chosen = [...Object.values(S).filter(x => !String(x.id).startsWith('r:')).map(x => (SW.mem.get(x.id) || {}).name).filter(Boolean), ...addedPlaces()], max = reachNow();
+  const S = swipes(), chosen = [...Object.values(S).filter(x => !String(x.id).startsWith('r:')).map(x => (SW.mem.get(x.id) || {}).name).filter(Boolean), ...addedPlaces()], max = reachNow(), taken = swTaken();
   const near = it => { const k = kmNum(it.km_from_house); return k == null || k <= max || !!S['r:' + plainName(shownText(it.name))]; };
-  return (((AREA.full || {}).todo || {}).items || []).filter(it => shownText(it.name) && !MARKET.test(shownText(it.name) + ' ' + shownText(it.type)) && !chosen.some(n => samePlace(n, shownText(it.name))) && near(it)).map(it => { const name = shownText(it.name);
+  return (((AREA.full || {}).todo || {}).items || []).filter(it => shownText(it.name) && !MARKET.test(shownText(it.name) + ' ' + shownText(it.type)) && !(it.gid && taken.has(String(it.gid))) && !chosen.some(n => samePlace(n, shownText(it.name))) && near(it)).map(it => { const name = shownText(it.name);
     return { id: 'r:' + plainName(name), name, type: swType(it), km: it.km_from_house, lat: it.lat, lng: it.lng, summary: shownText(it.description),
       maps: it.gmaps || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([name, it.town].filter(Boolean).join(' ')),
       ...(it.gid ? { gid: it.gid } : {}), ...(it.icon ? { icon: it.icon } : {}) }; });
@@ -399,7 +408,16 @@ function swShown(x){
 }
 const gmLink = (words, id) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(words || 'place')}&query_place_id=${encodeURIComponent(id)}`;
 const swMaps = p => p.maps || (isOurs(p.id) ? '' : gmLink(p.name, p.id));
-const swList = () => { const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list; const cards = researchCards(); return swOrder([...cards, ...list.filter(p => !cards.some(c => samePlace(c.name, p.name)))]); };
+// Google's cards without the places the research also found (its card is ours and says more) and, while not decided on,
+// without the places the host added themselves.
+const swList = () => { const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list;
+  const cards = researchCards(), S = swipes(), added = Array.isArray(A.favDo) ? placeRows('favDo') : [];
+  const twin = p => cards.some(c => (c.gid && String(c.gid) === String(p.id)) || samePlace(c.name, p.name)) || (!S[p.id] && added.some(r => (r.gid && String(r.gid) === String(p.id)) || samePlace(r.p, p.name)));
+  return swOrder([...cards, ...list.filter(p => !twin(p))]); };
+// The picks as shown, each place once: answers saved before 1 Dec 2026 may hold the same place kept twice, as Google's
+// card and as the research's (the research's is shown; the build lists it once too, by its Google id).
+const swGid = x => x.gid || ((((AREA.full || {}).todo || {}).items || []).find(it => it.gid && 'r:' + plainName(shownText(it.name)) === x.id) || {}).gid || '';   // a swipe saved before the id was kept: the research's own
+const swOnce = list => { const ours = new Set(list.filter(x => isOurs(x.id)).map(swGid).filter(Boolean).map(String)); return list.filter(x => isOurs(x.id) || !ours.has(String(x.id))); };
 // The deck's order, kept for the session (fault 3 of the acceptance test, 12 Nov 2026): the first time, the research's cards
 // first, then Google's. Cards that come later (the research, a wider Your area) never take the place of the card in hand
 // (the first card not decided yet): they go right after it (so the researched ones still come early), or at the end when
@@ -411,7 +429,7 @@ function swOrder(base){
   const S = swipes(), by = new Map(base.map(p => [p.id, p]));
   if (!SW.seq) { SW.seq = base.map(p => p.id); return base; }
   const fresh = base.filter(p => !SW.seq.includes(p.id));
-  const seq = SW.seq.map(id => { if (by.has(id)) return id; const was = SW.mem.get(id), twin = was && fresh.find(f => isOurs(f.id) && samePlace(f.name, was.name));
+  const seq = SW.seq.map(id => { if (by.has(id)) return id; const was = SW.mem.get(id), twin = fresh.find(f => isOurs(f.id) && ((f.gid && String(f.gid) === String(id)) || (was && samePlace(f.name, was.name))));
     if (!twin) return null; fresh.splice(fresh.indexOf(twin), 1); return twin.id; }).filter(Boolean);
   const top = seq.findIndex(id => !S[id]), first = !SW.openAt || Date.now() - SW.openAt < 1000;
   seq.splice(top < 0 ? seq.length : first ? top : top + 1, 0, ...fresh.map(p => p.id));
@@ -534,7 +552,7 @@ function swipeInner(){
     : swWaiting() ? `<div class="sw-empty sw-slot sw-end sw-more" role="status"><span class="sw-endic" aria-hidden="true"><span class="spin dark"></span></span><b>More places are on their way.</b><span class="sw-left" translate="no">${esc(tr(swLeftWords()))}</span><span>You can go on to the next step: they will wait for you here.</span></div>`
     : `<div class="sw-empty sw-slot sw-end"><span class="sw-endic" aria-hidden="true">${CHECK}</span><b>That’s all for ${esc(SW_CATS.find(c => c[0] === SW.cat)[1].toLowerCase())}.</b><span>Missing one? Add it below.</span></div>`;
   swFitSoon();
-  const picks = Object.values(S).filter(x => x.d === 'yes' && x.cat === SW.cat).map(swShown);
+  const picks = swOnce(Object.values(S).filter(x => x.d === 'yes' && x.cat === SW.cat).map(swShown));
   return `${tabs}${count}${card}
     ${picks.length ? `<div class="sw-picks"><b>Your picks</b>${picks.map(x => { const nm = x.gone ? 'A place you kept' : x.name, link = swMaps(x);
       return `<div class="sw-pick"><span>${esc(nm)}${link ? ` <small><a href="${esc(link)}" target="_blank" rel="noopener" translate="no">Google Maps</a></small>` : ''}</span>
@@ -584,7 +602,7 @@ function swDecide(d, c, asked){
   c.dataset.gone = '1';
   // Google's card: its id and the host's decision, nothing of Google's. A researched card is ours: it keeps its name and
   // where it is (the build finds it among the research by that name), not the rating or photo Google gave it.
-  swipes()[id] = { id, d, cat: SW.cat, ...(isOurs(id) ? { name: p.name, type: p.type, maps: p.maps, lat: p.lat, lng: p.lng, km: p.km } : {}) };
+  swipes()[id] = { id, d, cat: SW.cat, ...(isOurs(id) ? { name: p.name, type: p.type, maps: p.maps, lat: p.lat, lng: p.lng, km: p.km, ...(p.gid ? { gid: p.gid } : {}) } : {}) };   // gid: the id Google located it by (ours to keep), so the build and the deck know it from Google's own card
   SW.last = id; log('swipe', d); queueSave();
   const dir = d === 'yes' ? 1 : -1, keys = document.activeElement === c;
   c.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : ''; c.style.setProperty('--' + d, 1);

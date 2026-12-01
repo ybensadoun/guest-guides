@@ -764,16 +764,32 @@ for s in swipes:
     if sid and not sid.startswith('r:'): kept.append({'p': 'gid:' + sid, 'c': s.get('c') or ''})
     elif (s.get('name') or '').strip(): kept.append({'p': s['name'].strip(), 'c': s.get('c') or ''})
 turned_down = {plain(s['name']) for s in swipes if s.get('d') == 'no' and (s.get('name') or '').strip()}
+# One place is listed once (1 Dec 2026: Google's card and the research's card of the same museum, under two names): the
+# Google id says it before any name. A kept card and the research's place of the same id are one item (the research's,
+# with the host's comment); a card turned down takes the research's place of that id with it, whatever its swipe held.
+gid_of = lambda x: str(x.get('gid') or '') if isinstance(x, dict) else ''
+down_gids = {str(s.get('gid') or (s.get('id') if not str(s.get('id') or '').startswith('r:') else '') or '') for s in swipes if s.get('d') == 'no'} - {''}
 todo_file = SITE / 'content/todo.json'
 if todo_file.exists() or kept or added:
     todo_doc = json.loads(todo_file.read_text()) if todo_file.exists() else {'_doc': "The host's places, written by generate-site.py."}
-    found, picks, waiting = [x for x in todo_doc.get('items') or [] if plain(en_name(x)) not in turned_down], [], []
+    found, picks, waiting = [x for x in todo_doc.get('items') or [] if plain(en_name(x)) not in turned_down and gid_of(x) not in down_gids], [], []
+    listed = lambda it: any(plain(en_name(x)) == plain(en_name(it)) or (gid_of(it) and gid_of(x) == gid_of(it)) for x in picks)
     for it in host_items(kept + added, True, waiting):
         key = plain(en_name(it))
-        twin = next((x for x in found if len(key) >= 5 and (key in plain(en_name(x)) or plain(en_name(x)) in key)), None)
+        twin = next((x for x in found if gid_of(it) and gid_of(x) == gid_of(it)), None) or next((x for x in found if len(key) >= 5 and (key in plain(en_name(x)) or plain(en_name(x)) in key)), None)
         if twin:
             found.remove(twin); it = {**twin, 'hostPick': True, **({'description': it['description']} if it.get('description') else {})}
-        if not any(plain(en_name(x)) == plain(en_name(it)) for x in picks): picks.append(it)
+        if not listed(it): picks.append(it)
+    # A kept card nobody could name that the research also found: the research's own name and words are its own, so it
+    # does not wait for the host to name it. One already listed (kept twice, as Google's card and the research's) is dropped.
+    for it in list(waiting):
+        twin = next((x for x in found if gid_of(it) and gid_of(x) == gid_of(it)), None)
+        if twin:
+            found.remove(twin); it2 = {**twin, 'hostPick': True, **({'description': it['description']} if it.get('description') else {})}
+            if not listed(it2): picks.append(it2)
+        if twin or (gid_of(it) and any(gid_of(x) == gid_of(it) for x in picks)):
+            waiting.remove(it)
+            if ('gid:' + gid_of(it)) in no_name: no_name.remove('gid:' + gid_of(it))
     # Nothing of Google's check goes into the guide: its note, the date it was asked, and the "check" an older research set
     # because Google called the place temporarily closed (its status is only ever shown live now, never kept).
     def ours(x):

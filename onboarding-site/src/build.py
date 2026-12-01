@@ -172,6 +172,13 @@ _hsrc=open(__import__('os').path.join(_MD,'highlights','fit.js'),encoding='utf-8
 assert not _re.search(r'(?m)^import ',_hsrc),'engine/src/modules/highlights/fit.js: an import the maker does not paste'
 assert 'export const longForHalf' in _hsrc,'engine/src/modules/highlights/fit.js: longForHalf not found'
 ENG_DATA+='const HLFIT = (() => {\n'+_re.sub(r'(?m)^export ','',_hsrc)+'\nreturn { longForHalf };\n})();\n'
+# Two names of one place, and the sort of place a name says (engine/src/place-sort.js): the worker's rule for a kept
+# card (worker/places.mjs re-exports it) and the deck's for "one place, one card". One rule, never a second copy: PSORT.
+_ssrc=open(__import__('os').path.join(_ES,'place-sort.js'),encoding='utf-8').read()
+assert not _re.search(r'(?m)^import ',_ssrc),'engine/src/place-sort.js: an import the maker does not paste'
+for _need in ('export const sortsOf','export const sameSort','export const sameNames'):
+    assert _need in _ssrc,'engine/src/place-sort.js: '+_need+' not found'
+ENG_DATA+='const PSORT = (() => {\n'+_re.sub(r'(?m)^export ','',_ssrc)+'\nreturn { sortsOf, sameSort, sameNames };\n})();\n'
 # Which train stations a house gets and a station as a guide holds it (engine/src/modules/transport/pick.js): Getting
 # around's one rule, which the generator also uses (engine/scripts/stations-of.mjs). Pasted whole, its names all tp...,
 # pickStations, stationEntry, stationsFor and cmMin (the minutes by car the editor guesses). Never a second copy.

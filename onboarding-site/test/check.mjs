@@ -846,8 +846,8 @@ async function gResearchDeck() {
       return !!ic && !!on && ic.bottom <= on.top && ic.top >= ph.top && on.bottom <= ph.bottom && document.documentElement.scrollWidth <= innerWidth; }));
     await p.screenshot({ path: join(SHOTS, 'cards-deck-icon-360.png') });
     { const A = await stored(p), x = (A.swipes || {})['r:' + plainKey(en(0))] || {}, all = JSON.stringify(A) + saved.join('');
-      ok('cards after sign-up: a swipe on a researched card saves its own name, kind, link, position and distance, nothing of Google\'s (no photo, rating, reviews or author), on the device or in the account',
-        x.d === 'yes' && x.name === en(0) && Object.keys(x).every(k => ['id', 'd', 'cat', 'name', 'type', 'maps', 'lat', 'lng', 'km', 'c'].includes(k)) && !/Bea Test|contrib\/456|photoBy/.test(all) && !/"rating":4\.7|"reviews":321/.test(all) && saved.length > 0, JSON.stringify(x)); }
+      ok('cards after sign-up: a swipe on a researched card saves its own name, kind, link, position, distance and the id Google located it by, nothing else of Google\'s (no photo, rating, reviews or author), on the device or in the account',
+        x.d === 'yes' && x.name === en(0) && Object.keys(x).every(k => ['id', 'd', 'cat', 'name', 'type', 'maps', 'lat', 'lng', 'km', 'c', 'gid'].includes(k)) && !/Bea Test|contrib\/456|photoBy/.test(all) && !/"rating":4\.7|"reviews":321/.test(all) && saved.length > 0, JSON.stringify(x)); }
     await p.click('[data-sw="no"]'); await settle(p, 450);
     const names = [], left = items.length - 3;
     while (names.length < left) { names.push(await p.textContent('.sw-card h3')); await p.click('[data-sw="no"]'); await settle(p, 450); }
@@ -918,6 +918,37 @@ async function gResearchDeck() {
     const phone = ((await inPhone(p, d => d.body.textContent)) || '').replace(/\s+/g, ' ');
     ok('deck in Catalan: the phone shows the pick with its kind in Catalan and "7,4 km"', /Ruïnes de castell, Querol · 7,4 km/.test(phone), phone.slice(-200));
     ok('deck in Catalan: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // One place is one card (Yohann's meeting with hosts, 27 Nov 2026: a museum "shown twice in the 'what to do'"). Google's
+  // list names it in the host's language, the research in English: two names, one Google id. Invented data, in Spanish.
+  // A: the research comes while Google's card of it is in hand. B: the host kept Google's card first. C: they skipped it.
+  for (const how of ['A', 'B', 'C']) {
+    const items = TODO_G.items.map(it => ({ ...it, name: { en: it.name.en }, type: { en: it.type.en }, description: { en: (it.description || {}).en || '' } }));   // items[0] has the id g-res0
+    const G = { ...B, answers: { ...B.answers, radius: '1 hour', _researchJob: JOB_ID, swipes: {}, favDo: [] } }, tag = `one place, one card (${how})`;
+    const { ctx, p, errors } = await open(browser, G, how === 'A' ? 1280 : 360, how === 'A' ? 860 : 780); let job = { status: 'running', result: null, created_at: new Date().toISOString() };
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => json(r, [job]));
+    await ctx.route('**/api/places**', r => { const q = new URL(r.request().url()).searchParams; return q.get('card') ? cardAnswer(r, [], 0) : json(r, q.get('probe') ? { ok: true, enabled: true } : { ok: true, lat: A0.lat, lng: A0.lng,
+      places: [{ id: 'g-res0', name: 'Museo del Violonchelista Inventado', rating: 4.6, reviews: 90, type: 'Museo', maps: 'https://maps.google.com/?q=8', lat: A0.lat, lng: A0.lng, km: 7, photo: null },
+        { id: 'g-otro', name: 'Otro Lugar de Prueba', rating: 4.2, reviews: 30, type: 'Parque', maps: 'https://maps.google.com/?q=9', lat: A0.lat, lng: A0.lng, km: 4, photo: null }] }); });
+    await p.goto('http://editor.test/?lang=es#nearby'); await ready(p); await p.waitForSelector('.sw-card', { timeout: 8000 }).catch(() => {});
+    const first = await p.textContent('.sw-card h3').catch(() => '');
+    if (how !== 'A') { await p.click(`[data-sw="${how === 'B' ? 'yes' : 'no'}"]`); await settle(p, 450); }
+    job = { status: 'done', result: { todo: { ...TODO_G, items } }, created_at: job.created_at };
+    await p.waitForFunction(n => new RegExp(' de ' + n + '(\\D|$)').test((document.querySelector('.sw-count') || {}).textContent || ''), items.length + 1, { timeout: 12000 }).catch(() => {});
+    await settle(p, 300);
+    const count = ((await p.textContent('.sw-count').catch(() => '')) || '').replace(/\s+/g, ' ');
+    // Through the whole deck: every name shown from here on.
+    const seen = [];
+    for (let i = 0; i < items.length + 3; i++) { const h = await p.textContent('.sw-card h3', { timeout: 1500 }).catch(() => null); if (!h) break; seen.push(h); await p.click('[data-sw="no"]'); await settle(p, 420); }
+    const all = how === 'A' ? seen : [first, ...seen], museum = all.filter(n => n === 'Museo del Violonchelista Inventado' || n === items[0].name.en);
+    ok(`${tag}: Google's card came first, in the host's language`, first === 'Museo del Violonchelista Inventado', first);
+    ok(`${tag}: the deck holds ${items.length + 1} places, the museum once (${how === 'A' ? 'the research\'s card took the place of Google\'s' : 'the research\'s card of it never comes'})`,
+      new RegExp(' de ' + (items.length + 1) + '(\\D|$)').test(count) && museum.length === 1 && museum[0] === (how === 'A' ? items[0].name.en : 'Museo del Violonchelista Inventado') && new Set(all).size === all.length && all.length === items.length + 1, `${count} | ${all.join(', ')}`);
+    if (how === 'B') { const picks = await p.$$eval('.sw-picks .sw-pick', xs => xs.map(x => x.querySelector('span').textContent.trim()));
+      await inPhone(p, d => { const b = d.querySelector('[data-pv="todo"]'); b && b.click(); return 1; }); await settle(p, 500);
+      const phone = ((await inPhone(p, d => d.body.textContent)) || ''), inPh = (phone.match(/Violonchelista|Querol Castle/g) || []).length;
+      ok(`${tag}: kept once: one row in "Tus elegidos" and one in the phone`, picks.length === 1 && /Museo del Violonchelista Inventado/.test(picks[0]) && inPh === 1, `${picks.join(' | ')} / phone ${inPh}`); }
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close(); }
   // The deck's end while the research is still running (Yohann, 25 Nov 2026): a waiting card, not an end card. No tick, the
   // maker's sign turning, more places on their way, the time left, and that the host can go on; the cards take its place by
@@ -1062,7 +1093,7 @@ async function gResearchDeck() {
     if (lang === 'en') {
       await p.click('[data-sw="yes"]'); await settle(p, 500);
       const A = await stored(p), x = (A.swipes || {})['r:' + plainKey(en(1))] || {};
-      ok(`deck, ${tag}: a temporarily closed card is kept, with nothing of Google's (no status, no rating, no photo)`, x.d === 'yes' && Object.keys(x).every(k => ['id', 'd', 'cat', 'name', 'type', 'maps', 'lat', 'lng', 'km', 'c'].includes(k)) && !/closed|temporar|permanent|Bea Test|"rating"/i.test(JSON.stringify(A.swipes)), JSON.stringify(x));
+      ok(`deck, ${tag}: a temporarily closed card is kept, with nothing of Google's but its id (no status, no rating, no photo)`, x.d === 'yes' && Object.keys(x).every(k => ['id', 'd', 'cat', 'name', 'type', 'maps', 'lat', 'lng', 'km', 'c', 'gid'].includes(k)) && !/closed|temporar|permanent|Bea Test|"rating"/i.test(JSON.stringify(A.swipes)), JSON.stringify(x));
       ok(`deck, ${tag}: an open card (no id) has no line`, (await p.textContent('.sw-card h3')) === en(2) && !(await p.$('.sw-card .sw-closed')) && !(await p.$('.sw-btns.gone')));
       ok(`deck, ${tag}: the status came with the card's own ask, once per id, and ?open= was never asked`, asked.join() === 'g-dk-perm,g-dk-temp' && !opened.length, `${asked.join()} / ${opened.join()}`);
     }

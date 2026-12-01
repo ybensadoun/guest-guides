@@ -1604,7 +1604,8 @@ const CM_STOP = new Set(('the and of de del dels la les el els los las le du des
   + 'day dia dag tag jour night nit noche nuit nacht sant santa san saint sankt sint major mayor summer winter christmas nadal navidad').split(' '));
 const cmWords = it => { const town = String(it.town || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return new Set([it.name_local, ...Object.values(it.name || {})].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u00ad]/g, '').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !CM_STOP.has(w) && !town.split(/[^a-z0-9]+/).includes(w))); };
 const cmNear = (a, b) => typeof a.lat !== 'number' || typeof b.lat !== 'number' || edKm(a.lat, a.lng, b.lat, b.lng) <= 2;
-const cmSamePlace = (a, b) => { const w = cmWords(a); return cmNear(a, b) && [...cmWords(b)].some(x => w.has(x)); };
+const cmSamePlace = (a, b) => { if (a.gid && b.gid && String(a.gid) === String(b.gid)) return true;   // the same Google id: the same place, whatever its two names (1 Dec 2026)
+  const w = cmWords(a); return cmNear(a, b) && [...cmWords(b)].some(x => w.has(x)); };
 // The suggestions worth showing (not in the guide), and those still to look at.
 function cmFindPool(kind, path) {
   const f = CM.find[kind]; if (!f || f.status !== 'done') return [];

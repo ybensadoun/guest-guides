@@ -214,6 +214,7 @@ is Things to do's own is said here.
 | 6.5 | Click "Recommend", then "Not for us", several times, quickly | The two buttons never move; the count says "3 of 25" |
 | 6.5b | Sign in from the first step, go straight to Attractions and decide every card before the research has answered (within about 3 minutes) | A waiting card in the card's place: no tick, a small sign turning, "More places are on their way.", "About 3 min left." counting down, "You can go on to the next step: they will wait for you here." Then the found places take its place by themselves |
 | 6.5c | Decide those too | Only now the tick and "That's all for attractions.", with "Missing one? Add it below." |
+| 6.5d | With the maker in Spanish or Catalan, go through the whole deck after the research has come, and look at "Your picks" | No place twice, whatever its two names ("Museo Pau Casals" from Google, "Pau Casals Museum" from the research): one card, and once kept one row in your picks, one in the phone, one in the built guide. A place you skipped does not come back |
 | 6.6 | While the deck is open, wait for the research (about 4 minutes after the account) | The count grows in place ("3 of 33 · 8 more places found"); the card in hand stays |
 | 6.7 | Under "Your picks", write a line on one | It stays while cards come; the phone beside shows the pick, its kind and "9,4 km" |
 | 6.8 | In "Add your own", type "sitg" | "Sitges · Poble o vila · Barcelona · 31 km" first, "GeoNames" beside the towns; Google's rows below |
