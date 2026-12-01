@@ -1127,6 +1127,16 @@
 "es": "Wifi, llegada, consejos locales",
 "fr": "Wifi, arrivée, conseils locaux"
 },
+"Taxis, trains and stops": {
+"ca": "Taxis, trens i parades",
+"es": "Taxis, trenes y paradas",
+"fr": "Taxis, trains et arrêts"
+},
+"The taxis, train stations and stops we found near your house: untick what you would not use, and add your own tips.": {
+"ca": "Els taxis, les estacions de tren i les parades que hem trobat a prop de casa teva: desmarca el que no faries servir i afegeix-hi els teus consells.",
+"es": "Los taxis, las estaciones de tren y las paradas que encontramos cerca de tu casa: desmarca lo que no usarías y añade tus consejos.",
+"fr": "Les taxis, gares et arrêts trouvés près de chez vous : décochez ce que vous n’utiliseriez pas et ajoutez vos conseils."
+},
 "Taxis and ride apps": {
 "ca": "Taxis i apps de transport",
 "es": "Taxis y apps de transporte",
