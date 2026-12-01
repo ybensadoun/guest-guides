@@ -792,8 +792,9 @@ document.addEventListener('click', e => {
 });
 // What is written now: the text on the screen when the step is open (it is ahead of the saved answer while typing).
 const howText = () => { const ta = document.getElementById('f_howTos'); return String(ta && route() === 'howto' ? ta.value : A.howTos || ''); };
-const howStarted = text => text.split('\n').map(l => l.includes(':') ? amenMatch(l.split(':')[0]) : '').filter(Boolean);
-const howOffers = text => INFO.howAsks(amenNow(), howStarted(text));
+// A kind of a thing (a gas hob, amenities.json "of") is asked as the thing it is a kind of, and named as the house has it.
+const howStarted = text => text.split('\n').map(l => l.includes(':') ? amenBase(amenMatch(l.split(':')[0])) : '').filter(Boolean);
+const howOffers = text => { const now = amenNow(); return INFO.howAsks(now.map(amenBase), howStarted(text)).map(id => now.find(x => amenBase(x) === id) || id); };
 const howAsksInner = ids => ids.map(id => `<button type="button" class="how-ask" data-howask="${esc(id)}"><span translate="no">+ ${esc(amenName(id))}</span></button>`).join('');
 function howAsksHTML(){
   const ids = howOffers(String(A.howTos || ''));

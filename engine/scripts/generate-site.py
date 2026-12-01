@@ -66,10 +66,18 @@ am_fold = lambda s: re.sub(r'\s+', ' ', ''.join(c for c in unicodedata.normalize
 AM_WORDS = {}
 for x in AM['items']:
     for w in [*x['t'].values()] + ([] if x.get('k', '-') == '-' else x['k'].split(',')): AM_WORDS.setdefault(am_fold(w), x['id'])
+AM_KINDS = {}
+for x in AM['items']:
+    if x.get('of'): AM_KINDS.setdefault(x['of'], []).append(x)
+def am_kind(i, s):   # the one kind of an item the listing's words name ("Gas stove" is a gas hob), else the item itself
+    ks = [x for x in AM_KINDS.get(i, []) if re.search(x['rx'], am_fold(s))]
+    return ks[0]['id'] if len(ks) == 1 else i
+am_kin = lambda i: [i] + [x['id'] for x in AM_KINDS.get(i, [])]   # an item and its kinds
 def am_match(s):   # "Free washer – In unit", "Lavadora en el alojamiento (Gratis)", "50-inch HDTV": the words before the details
     full = am_fold(s); head = re.split(r':|\s[–-]\s|\(|,', full)[0].strip()
-    loose = re.sub(r' (de \d+ pulgadas|en el (alojamiento|edificio))$', '', re.sub(r'^\d+[- ]?inch ', '', re.sub(r'^((free|private|shared|indoor|outdoor|in-unit|heated) )+', '', head)))
-    return next((AM_WORDS[w] for w in (full, head, loose) if w in AM_WORDS), '')
+    loose = re.sub(r' (de \d+ pulgadas|en el (alojamiento|edificio)|de acero inoxidable( de .+)?)$', '', re.sub(r'^(.* )?stainless steel ', '', re.sub(r'^\d+[- ]?inch ', '', re.sub(r'^((free|private|shared|indoor|outdoor|in-unit|heated) )+', '', head))))
+    i = next((AM_WORDS[w] for w in (full, head, loose) if w in AM_WORDS), '')
+    return am_kind(i, full) if i else ''
 am_ids = lambda xs: list(dict.fromkeys(x if x in AM_BY else (am_match(x) or x) for x in xs if x))
 am_t = lambda x: {l: x['t'][l] for l in LANGS if l in x['t']}
 
@@ -497,7 +505,7 @@ if HOUSE_PAGE:
     ticked = [str(x).strip() for x in (A.get('amenities') or []) if str(x).strip()]
     offers = am_ids(ticked if any(x in AM_BY for x in ticked) else ticked + [x for x in said if am_match(x)])
     highlights = []
-    for icon, rx, ids in (('pool', r'pool|piscin', ['pool']), ('flame', r'bbq|barbecue|barbacoa|grill', ['bbq']), ('view', r'\bviews?\b|vistas?\b|\bvues?\b', [i for i in offers if AM_BY.get(i, {}).get('g') == 'views']), ('desk', r'workspace|work area|zona para trabajar', ['workspace'])):
+    for icon, rx, ids in (('pool', r'pool|piscin', ['pool']), ('flame', r'bbq|barbecue|barbacoa|grill', am_kin('bbq')), ('view', r'\bviews?\b|vistas?\b|\bvues?\b', [i for i in offers if AM_BY.get(i, {}).get('g') == 'views']), ('desk', r'workspace|work area|zona para trabajar', ['workspace'])):
         x, own = next((v for v in said if re.search(rx, v, re.I)), None), next((i for i in ids if i in offers), None)
         parts = re.split(r':|\s[–-]\s', x or '', maxsplit=1); t, more = parts[0].strip(), (parts[1:] or [''])[0]
         if x and ((own and more.strip()) or not any(i in AM_BY for i in offers)):   # the listing's words say more ("Private pool: open all year"), if the host kept it

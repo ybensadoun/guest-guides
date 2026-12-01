@@ -32,6 +32,7 @@ the move was checked pixel for pixel and byte for byte (the Wi-Fi sheet with its
 | 14 | Its photos open in the photo viewer; the gallery on top counts them ("3 / 16") as it is swiped. | As built, before the modules |
 | 15 | The house page has no tile: the welcome card opens it. | `../README.md` frame rule 11 (before the frame) |
 | 16 | The credits name the listing site the photos come from when the house page has a listing link, and the AI cover when the cover was made by AI. | `docs/CREDITS.md`; `engine/src/views/credits.js` |
+| 17 | An amenity read from the listing is named as the listing names it. Where a listing says which kind of a thing the house has (a gas, an electric or an induction hob; a charcoal or a gas barbecue), the list has that kind as an item of its own (`engine/src/amenities.json`: `of`, the item it is a kind of, and `rx`, the words that tell it) and the builder and the generator take it, by Airbnb's code or by the words, when the words name one kind only; a kind is never flattened to its item ("Cocina de gas de acero inoxidable" is "Cocina de gas", not "Placa de cocina"). A new kind goes into the list, named in the six languages, never into the code. Details a name does not need (a brand, "in unit", "free") are still left out. | Yohann, 27 Nov 2026, after his meeting with real hosts: "for kitchen airbnb has 'gas kitcehn' but in the maker it came out as 'plaquas de cocina'" (built 1 Dec 2026; tests: `engine/scripts/amenities.test.mjs`) |
 
 ## Its data
 

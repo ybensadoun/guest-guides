@@ -4,18 +4,27 @@
    the builder's former English chips ("BBQ", "Washing machine"): amenIds turns those into ids too. */
 const AM_BY = Object.fromEntries(AMENS.items.map(x => [x.id, x]));
 const AM_CODE = Object.fromEntries(AMENS.items.flatMap(x => (x.ab || []).map(c => [c, x.id])));
+// The kinds of an item ("of" in the list: a gas, an electric and an induction hob are kinds of hob), by the item's id.
+const AM_KINDS = {}; for (const x of AMENS.items) if (x.of) (AM_KINDS[x.of] = AM_KINDS[x.of] || []).push(x);
 const amFold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 const AM_WORDS = new Map();
 for (const x of AMENS.items) for (const w of [...Object.values(x.t), ...(x.k && x.k !== '-' ? x.k.split(',') : [])]) if (!AM_WORDS.has(amFold(w))) AM_WORDS.set(amFold(w), x.id);
 const amOld = x => x.k === '-';   // an old builder choice: kept when chosen, never offered
+// An amenity is named as the listing names it (Yohann, 27 Nov 2026: Airbnb said "Cocina de gas", the maker "Placa de
+// cocina"): when the listing's words say which kind of the item it is, that kind is taken, if they name one kind only.
+function amenKind(id, s){
+  const f = amFold(s), ks = (AM_KINDS[id] || []).filter(x => new RegExp(x.rx).test(f));
+  return ks.length === 1 ? ks[0].id : id;
+}
 // A listing's words in any of the six languages ("Free washer – In unit", "Lavadora en el alojamiento (Gratis)", "50-inch
-// HDTV") or an old choice ("BBQ") to an item, else ''.
+// HDTV", "Cocina de gas de acero inoxidable de Bosch") or an old choice ("BBQ") to an item, else ''.
 function amenMatch(s){
   const full = amFold(s), head = full.split(/:|\s[–-]\s|\(|,/)[0].trim();
-  const loose = head.replace(/^((free|private|shared|indoor|outdoor|in-unit|heated) )+/, '').replace(/^\d+[- ]?inch /, '').replace(/ (de \d+ pulgadas|en el (alojamiento|edificio))$/, '');
-  for (const w of [full, head, loose]) if (AM_WORDS.has(w)) return AM_WORDS.get(w);
+  const loose = head.replace(/^((free|private|shared|indoor|outdoor|in-unit|heated) )+/, '').replace(/^\d+[- ]?inch /, '').replace(/^(.* )?stainless steel /, '').replace(/ (de \d+ pulgadas|en el (alojamiento|edificio)|de acero inoxidable( de .+)?)$/, '');
+  for (const w of [full, head, loose]) if (AM_WORDS.has(w)) return amenKind(AM_WORDS.get(w), full);
   return '';
 }
+const amenBase = id => (AM_BY[id] || {}).of || id;   // the item a kind is a kind of, else the item
 const amenIds = list => [...new Set((Array.isArray(list) ? list : []).map(x => AM_BY[x] ? x : amenMatch(x) || String(x || '').trim()).filter(Boolean))];
 const amenNow = () => amenIds(A.amenities);
 // Names in the maker's language (i18n.js), straight from the list: the page's translator leaves them alone.
@@ -29,7 +38,7 @@ const amenKey = ids => [...ids.filter(x => (AM_BY[x] || {}).top).sort((a, b) => 
 // the listing's own words (the page's language), matched where the list knows them and kept as written where it does not.
 function amenFromListing(d){
   const items = Array.isArray(d.amenityItems) ? d.amenityItems : [];
-  if (items.length) return amenIds(items.map(i => AM_CODE[i.c] || amenMatch(i.t) || i.t));
+  if (items.length) return amenIds(items.map(i => AM_CODE[i.c] ? amenKind(AM_CODE[i.c], i.t) : amenMatch(i.t) || i.t));
   return amenIds([...((d.draft || {}).amenities || []), ...(Array.isArray(d.amenities) ? d.amenities : [])]);
 }
 
