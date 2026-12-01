@@ -6852,6 +6852,11 @@
 "es": "Cuando envíes tu guía, listamos todos los mercados semanales cercanos, con los que hay hoy.",
 "fr": "Quand vous envoyez votre guide, nous listons chaque marché hebdomadaire à proximité, avec ceux du jour."
 },
+"When you send your guide, we put every place of your guide on one map.": {
+"ca": "Quan enviïs la guia, posem tots els llocs de la teva guia en un sol mapa.",
+"es": "Cuando envíes tu guía, ponemos todos los sitios de tu guía en un solo mapa.",
+"fr": "Quand vous envoyez votre guide, nous plaçons tous ses lieux sur une seule carte."
+},
 "When you send your guide, we list festivals and fairs, with dates.": {
 "ca": "Quan enviïs la guia, hi posem festes i fires, amb dates.",
 "es": "Cuando envíes tu guía, listamos fiestas y ferias, con fechas.",
