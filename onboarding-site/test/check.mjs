@@ -2384,6 +2384,41 @@ async function gStops() {
     await p.click('#c_spq'); await p.locator('#c_spq').pressSequentially('prova', { delay: 15 }); await settle(p, 300);
     ok('stops: nothing loaded, no "Near your house", the field says so, no error', !(await p.$('#c_spnear .cm-spnear')) && /could not be loaded/.test(await textNow(p, '#c_spmsg')) && !errors.length && ctx.cells >= 1, await textNow(p, '#c_spmsg') + ' ' + errors.join(' | '));
     await ctx.close(); }
+  // ---- The builder's step Getting around: the train stations and the stops found, before the build (1 Dec 2026) ----
+  // The same rules as the build's (pick.js stationsFor on the real stations file, stops.js spPick on fake stops around the
+  // builder's house), each a row with its tick and the host's own tip; a host who touches nothing writes no answer.
+  { const near = (km, id, n, k, lines) => ({ id: 'fake:' + id, n, k, lat: +(+A0.lat + km / 1.3 * 0.008993).toFixed(5), lng: +(+A0.lng).toFixed(5), s: 0, lines });
+    const BS = [near(0.2, 'bb1', 'Carrer de Prova (bus)', 'bus', [{ t: 'e1', n: 'Prova - Girona', f: 2 }, { t: 'L3', n: 'Urbà', c: '#E2001A', ink: false, f: 1 }]), near(0.6, 'bm1', 'Prova Metro', 'metro', [{ t: 'L1', n: 'Hospital - Fondo', c: '#E2001A', ink: false, f: 4 }])];
+    const bcells = {}; for (const st of BS) (bcells[cellOf(st.lat, st.lng)] = bcells[cellOf(st.lat, st.lng)] || []).push(st);
+    const BINDEX = { ...INDEX, cells: Object.fromEntries(Object.entries(bcells).map(([c, l]) => [c, l.length])) };
+    const serveB = ctx => ctx.route(u => u.origin === SB && u.pathname.startsWith('/storage/v1/object/public/transit/stops-es/'), r => { const name = new URL(r.request().url()).pathname.split('/').pop(); return name === 'index.json' ? json(r, BINDEX) : json(r, { stops: bcells[name.replace('.json', '')] || [] }); });
+    const tfRows = p => p.evaluate(() => [...document.querySelectorAll('#tf_box .tf-row')].map(r => ({ id: r.querySelector('input[data-tfb]').dataset.tfb, n: r.querySelector('b').textContent, line: r.querySelector('small').textContent, badges: r.querySelectorAll('.tf-badges i').length, on: r.querySelector('input[data-tfb]').checked, tip: !!r.querySelector('.tf-tip') })));
+    for (const [w, h, tag, lang] of [[1280, 860, '1280 px, Spanish', 'es'], [360, 780, '360 px, Spanish', 'es'], [1280, 860, '1280 px, French', 'fr'], [360, 780, '360 px, French', 'fr']]) {
+      const ans = { ...B.answers }; delete ans.transit;
+      const { ctx, p, errors } = await open(browser, { ...B, answers: ans }, w, h, { 'porta-lang-v1': lang }); await serveB(ctx);
+      await p.goto('http://editor.test/#transport'); await ready(p); await p.waitForSelector('#tf_box .tf-row', { timeout: 15000 }).catch(() => {}); await settle(p, 900);
+      const r1 = await tfRows(p), trains = r1.filter(x => /^st/.test(x.id)), stops = r1.filter(x => /^sp/.test(x.id));
+      ok(`stops, builder, ${tag}: the train stations found are shown before the build, each with its lines, ticked, with a field for the host's tip`, trains.length >= 1 && trains.every(x => x.on && x.tip && x.badges >= 1 && /min/.test(x.line)), JSON.stringify(r1));
+      ok(`stops, builder, ${tag}: the nearest stops too, as the build picks them (the metro and the bus)`, cmpSame(stops.map(x => x.n).sort(), ['Carrer de Prova (bus)', 'Prova Metro']) && stops.every(x => x.on && x.tip), JSON.stringify(stops));
+      ok(`stops, builder, ${tag}: marked as filled in for the host, the line "added when we build" gone, and nothing written into the answers yet`, (await p.$$('#tf_box .frm.sug')).length === 2 && !(await p.$('#tf_box .kn-foot')) && !('transit' in (await stored(p))), JSON.stringify((await stored(p)).transit));
+      ok(`stops, builder, ${tag}: nothing in the lists overlaps, sticks out, is cut, or breaks a word`, !(await boxClear(p, '#tf_box .tf-row', 'input, b, small, .tf-tip')).length, (await boxClear(p, '#tf_box .tf-row', 'input, b, small, .tf-tip')).join('; '));
+      await p.locator('#tf_box').scrollIntoViewIfNeeded(); await settle(p, 200); await p.screenshot({ path: join(SP_DIR, `builder-found-${lang}-${w}.png`), fullPage: w === 360 });
+      // The host's tip on the first station, and the last stop left out.
+      await p.fill(`#tf_box .tf-tip[data-tftip="${trains[0].id}"]`, 'Fiable, lento'); await settle(p, 1300);
+      const last = r1[r1.length - 1]; await p.click(`#tf_box input[data-tfb="${last.id}"]`); await settle(p, 1300);
+      const A2 = await stored(p), r2 = await tfRows(p);
+      ok(`stops, builder, ${tag}: the tip and the unticked stop are kept in the answers, as the build reads them`, cmpSame(A2.transit, { off: [last.id], tips: { [trains[0].id]: 'Fiable, lento' } }), JSON.stringify(A2.transit));
+      ok(`stops, builder, ${tag}: the unticked row loses its tip field, the others keep theirs and the typed tip, and the mark goes`, r2.find(x => x.id === last.id).on === false && !r2.find(x => x.id === last.id).tip && r2.filter(x => x.id !== last.id).every(x => x.on && x.tip) && (await p.inputValue(`#tf_box .tf-tip[data-tftip="${trains[0].id}"]`)) === 'Fiable, lento' && !(await p.$('#tf_box .frm.sug')), JSON.stringify(r2));
+      if (w === 1280) { await settle(p, 900); const ph = await inPhone(p, d => d.body.innerText);
+        ok(`stops, builder, ${tag}: the phone's Getting around page shows the kept ones with the host's tip, not the one left out, and no line about "when you send"`, !!ph && ph.includes(trains[0].n) && ph.includes('Fiable, lento') && !ph.includes(last.n) && !/When you send your guide, we add the train|Cuando envíes|Quand vous envoyez/.test(ph), String(ph).slice(0, 400)); }
+      await p.locator('#tf_box').scrollIntoViewIfNeeded(); await settle(p, 200); await p.screenshot({ path: join(SP_DIR, `builder-tip-${lang}-${w}.png`), fullPage: w === 360 });
+      ok(`stops, builder, ${tag}: no page errors`, !errors.length, errors.join(' | '));
+      await ctx.close();
+    }
+    // The files not answering: the line stays, no list, no error.
+    { const { ctx, p, errors } = await open(browser, B, 1280, 860); ctx.stationsDown = true; await p.goto('http://editor.test/#transport'); await ready(p); await settle(p, 1500);
+      ok('stops, builder: nothing loaded, the line "added for you when we build" stays, no list, no error', !(await p.$('#tf_box .tf-row')) && /added for you when we build/.test(await textNow(p, '#tf_box .kn-foot', '')) && !errors.length, (await textNow(p, '#tf_box', '')) + errors.join(' | '));
+      await ctx.close(); } }
 }
 
 async function gTowns() {

@@ -1175,8 +1175,63 @@ const rubbishPartHTML = () => `<div class="grid">${MODULES.find(m => m.id === 'r
 const rubbishStepHTML = m => slimStep(m, m.lead, `<section class="card kn-card kn-one" data-screen="rubbish">${rubbishPartHTML()}</section>`, 'known-page rubbish-page');
 // Getting around: the taxis found near the house (txListHTML), the taxi the host types, the ride apps (axListHTML), all
 // drawn by field('taxi').
-const transportPartHTML = () => `<div class="grid">${field('taxi')}</div>`;
-const transportStepHTML = m => slimStep(m, m.lead, `<section class="card kn-card kn-one" data-screen="transport">${transportPartHTML()}${partOn('transport/trains') || partOn('transport/stops') ? '<p class="hint kn-foot">The train stations and bus stops near the house are added for you when we build your guide.</p>' : ''}</section>`, 'known-page transport-page');
+// Then the train stations and the stops found for the house, already filled in (tfBoxHTML, below).
+const transportPartHTML = () => { tfLoad(); return `<div class="grid">${field('taxi')}</div><div id="tf_box" class="tf-box">${tfBoxHTML()}</div>`; };
+const transportStepHTML = m => slimStep(m, m.lead, `<section class="card kn-card kn-one" data-screen="transport">${transportPartHTML()}</section>`, 'known-page transport-page');
+/* Getting around, the train stations and the stops found, before the build (Yohann, 25 Nov 2026: "The only thing I was
+   asked to is the taxi. How do I put in train stations?"; 1 Dec 2026: "I'm giving my own tips about when to use which
+   stations [...] since you generate the stations afterwards, we don't actually have that possibility").
+   The step shows what the build will write, by the build's own rules pasted into this page (build.py): the train
+   stations of pick.js stationsFor on our stations file, the stops of stops.js spPick and spEntry on our file of stops
+   (one fetch each with the editor: trsLoad, spsFetch), where those parts are on for the house's country. Each is a row as
+   the guide shows it (name, lines in their colours, the walk or the drive), ticked, with one short field for the host's
+   own tip on when to use it. Nothing is asked that we can fill, and a host who touches nothing gets the guide as before:
+   answers.transit is written only once the host unticks one or types a tip, { off: [ids left out], tips: { id: words } },
+   which the generator reads (a tip is shown in place of "Closest", "Faster", "High speed"; translated as any host text).
+   Nothing waits: no list before the files answer, the line "added for you when we build" stands until then, and when
+   they find nothing or fail it simply stays. */
+const TF = { pos: '', raw: null, memo: '', trains: [], stops: [] };
+function tfLoad(){
+  if (!A.lat || !A.lng) return; const pos = A.lat + ',' + A.lng; if (TF.pos === pos) return;
+  TF.pos = pos; TF.raw = null; TF.memo = ''; const h = { lat: +A.lat, lng: +A.lng }, same = () => TF.pos === pos;
+  if (partOn('transport/trains')) { trsLoad(); Promise.resolve(TRS.asked).then(() => { if (same()) tfShow(); }).catch(() => {}); }
+  if (partOn('transport/stops')) spsFetch(h).then(r => { if (!same()) return; TF.raw = r; tfShow(); }).catch(() => {});
+}
+// What the build will write for this house, in the language the host reads: [stations], [stops], as the guide holds them.
+function tfFound(){
+  const memo = [TF.pos, UIL, !!TRS.data, !!TF.raw].join('|'); if (TF.memo === memo) return TF;
+  const h = { lat: +A.lat, lng: +A.lng }, ok = !!TF.pos && TF.pos === A.lat + ',' + A.lng;
+  TF.trains = ok && TRS.data && partOn('transport/trains') ? stationsFor(h, TRS.data, [UIL]) : [];
+  TF.stops = ok && TF.raw && partOn('transport/stops') ? spPick(h, TF.raw.stops).map(x => spEntry(x.st, h, (TF.raw.index.sources || [])[x.st.s], [UIL])) : [];
+  TF.memo = memo; return TF;
+}
+const tfOff = () => new Set(Array.isArray((A.transit || {}).off) ? A.transit.off : []);
+const tfTips = () => (A.transit && A.transit.tips && typeof A.transit.tips === 'object' ? A.transit.tips : {});
+const tfWord = o => (o && typeof o === 'object' ? o[UIL] || o.en || Object.values(o)[0] || '' : String(o || ''));
+// The kept ones, for the phone (preview.js): each with the words the guide will show under its name.
+function tfKept(){ const F = tfFound(), off = tfOff(), tips = tfTips(); return [...F.trains, ...F.stops].filter(s => !off.has(s.id)).map(s => ({ ...s, said: String(tips[s.id] || '').trim() || tfWord(s.tag) })); }
+const tfMins = s => (s.walk ? tr(`${s.walk} min on foot`) : s.min ? tr(`${s.min} min by car`) : '');
+function tfBoxHTML(){
+  const F = tfFound(), off = tfOff(), tips = tfTips();
+  if (!F.trains.length && !F.stops.length) return partOn('transport/trains') || partOn('transport/stops') ? '<p class="hint kn-foot">The train stations and bus stops near the house are added for you when we build your guide.</p>' : '';
+  const row = s => { const on = !off.has(s.id), line = [tfWord(s.tag), tfMins(s)].filter(Boolean).join(' · ');
+    return `<div class="tf-row${on ? '' : ' off'}"><label class="tx-row"><input type="checkbox" data-tfb="${esc(s.id)}"${on ? ' checked' : ''}>${kTile(ENG_ICON[s.mode || 'train'] || ENG_ICON.bus, 'var(--pine)', true)}<span><b translate="no">${esc(tfWord(s.name))}</b><small><span class="tf-badges" translate="no">${(s.badges || []).filter(b => String(b.t || '').trim()).slice(0, 10).map(b => trsBadge({ t: b.t, c: b.c || 'var(--pine)', ink: b.ink })).join('')}</span>${line ? `<span translate="no">${esc(line)}</span>` : ''}</small></span></label>
+      ${on ? `<div class="tf-tipw"><input type="text" class="tf-tip" data-tftip="${esc(s.id)}" value="${esc(tips[s.id] || '')}" maxlength="60" placeholder="Your tip: when to use it" aria-label="${esc(`Your tip for ${tfWord(s.name)}`)}"></div>` : ''}</div>`; };
+  const part = (id, title, hint, L, mark) => L.length ? `<div class="f full tf-found"><span class="lab" id="l_${id}">${title}${A.transit ? '' : ' <span class="frm sug">Suggested for you: please check</span>'}</span>
+    <p class="hint">${hint}</p><div class="tx-list tf-list" role="group" aria-labelledby="l_${id}">${L.map(row).join('')}</div>${mark}</div>` : '';
+  return part('tft', 'Train stations near your house', 'With their lines, as guests will see them. Untick one to leave it out, and say in a few words when to use it.', F.trains, '<span class="tf-src" translate="no">Renfe</span>')
+    + part('tfs', 'Public transport near your house', 'The nearest stops, from open timetables. Untick one to leave it out; your tip is shown beside its name.', F.stops, '');
+}
+// The files answered while the step is open: the lists take the place of the line, nothing else moves; a field being typed in keeps its text.
+function tfShow(){ const box = document.getElementById('tf_box'); if (box && !box.contains(document.activeElement)) box.innerHTML = tfBoxHTML(); phoneSoon(); }
+function tfSave(){ const T = A.transit || {}, off = (T.off || []).filter(Boolean), tips = Object.fromEntries(Object.entries(T.tips || {}).filter(([, v]) => String(v || '').trim()));
+  A.transit = { off, tips }; queueSave(); phoneSoon(); }   // kept even when empty again: the host has looked ("Suggested" goes), and the build reads an empty one as no change
+document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.tfb; if (id === undefined) return;
+  const off = tfOff(); if (e.target.checked) off.delete(id); else off.add(id);
+  A.transit = { ...(A.transit || {}), off: [...off], tips: tfTips() }; tfSave();
+  const box = document.getElementById('tf_box'); if (box) box.innerHTML = tfBoxHTML(); });
+document.addEventListener('input', e => { const id = e.target.dataset && e.target.dataset.tftip; if (id === undefined) return;
+  A.transit = { off: [...tfOff()], tips: { ...tfTips(), [id]: e.target.value } }; tfSave(); });
 // Only you know: Wi-Fi, the way in and the local tips, as parts of one card. Each part is ticked once answered and can
 // wait; the phone shows the part being filled in.
 const KN = { screen: '' };

@@ -1324,16 +1324,18 @@ function axsToggle(id) {
    "Type a stop or station" (spFind: metro, then tram, then bus; one the guide has is listed and said so); a pick is added
    at once, opened, as the generator writes one (spEntry). Nothing loaded: no "Near your house", and the field says so. */
 const SPS = { asked: false, index: null, stops: [], failed: false, near: [], list: [], on: -1 };
+// Our file of stops around a house: its index and the stops of the 4 cells around it (stops.js spCells). One fetch for the
+// editor (spsLoad) and for the builder's Getting around step (start.js tfLoad, 1 Dec 2026); it throws when the index is not there.
+async function spsFetch(h) {
+  const ix = await fetch(STOPS_BASE() + 'index.json').then(r => r.ok ? r.json() : null);   // STOPS_BASE: build.py, one setting
+  if (!ix || !ix.cells) throw new Error('no index');
+  const cells = spCells(h).filter(c => ix.cells[c]);
+  const got = await Promise.all(cells.map(c => fetch(STOPS_BASE() + c + '.json').then(r => r.ok ? r.json() : { stops: [] }).catch(() => ({ stops: [] }))));
+  return { index: ix, stops: got.flatMap(g => g.stops || []) };
+}
 async function spsLoad() {
   const h = edF().house || {}; if (SPS.asked || !tpPlaced(h) || !partOn('transport/stops')) return; SPS.asked = true;   // our stops are for the countries this part is on in (launch.js)
-  try {
-    const ix = await fetch(STOPS_BASE() + 'index.json').then(r => r.ok ? r.json() : null);   // STOPS_BASE: build.py, one setting
-    if (!ix || !ix.cells) throw new Error('no index');
-    SPS.index = ix;
-    const cells = spCells(h).filter(c => ix.cells[c]);
-    const got = await Promise.all(cells.map(c => fetch(STOPS_BASE() + c + '.json').then(r => r.ok ? r.json() : { stops: [] }).catch(() => ({ stops: [] }))));
-    SPS.stops = got.flatMap(g => g.stops || []);
-  } catch (e) { SPS.failed = true; const m = document.getElementById('c_spmsg'); if (m) m.textContent = 'The list of stations could not be loaded. Use “Not in the list?” below.'; return; }
+  try { const r = await spsFetch(h); SPS.index = r.index; SPS.stops = r.stops; } catch (e) { SPS.failed = true; const m = document.getElementById('c_spmsg'); if (m) m.textContent = 'The list of stations could not be loaded. Use “Not in the list?” below.'; return; }
   const b = document.getElementById('c_spnear'); if (b) b.innerHTML = spsNearHTML();
   const el = document.getElementById('c_spq'); if (el && el.value.trim()) spsType(el);
 }

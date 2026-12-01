@@ -36,6 +36,8 @@ Nothing reaches guests until "Publish changes". A paid search is marked (paid).
 | 1.22 | In a served city only: "Ride apps that work near you" | The apps ticked for you |
 | 1.23 | Build the guide | Getting around has the taxis you approved, its stations and its nearest stops by themselves, and iryo and Ouigo on a high-speed station |
 | 1.24 | Build one without opening the step | The guide has the nearest taxi by itself |
+| 1.50 | In the builder, open Getting around and wait a second | Under the taxis: "Train stations near your house" and "Public transport near your house", each station and stop with its lines in colour, "Closest · 8 min by car" or "n min on foot", ticked, with a field "Your tip: when to use it"; the phone shows them under Train, Metro, Bus |
+| 1.51 | Type a tip on a station ("Reliable, slow"), untick another, then build | The guide's station shows your words in place of "Closest", in the guest's language once translated; the unticked one is not in the guide; a host who touches nothing gets the stations as before |
 | 1.28 | On the built guide's Home, look at the white card with the taxi icon | It is named "Getting around" and its line says what the page has, for example "Bus 3 min on foot · Train · Taxi", never only "Taxi"; nothing cut on a phone |
 | 1.25 | In "Taxi you trust" (or "Another taxi"), type "Radio Taxi (93) 225 0000", then build | The guide's taxi is "Radio Taxi" with "932 25 00 00"; "+34 600-123-456" and "938.94.13.29" are read too |
 | 1.26 | Type only a name, "Taxi Pepe", and leave the field | One quiet line: "No phone number we can read yet. Add it after the name, so guests can call."; it goes as soon as a number is typed |

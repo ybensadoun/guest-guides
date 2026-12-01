@@ -56,3 +56,25 @@ test('far from any station of the file: no Getting around without a taxi', () =>
   assert.ok(!g.sections.some(s => s.id === 'transport'));
   assert.equal(g.site.modules.transport, false);
 });
+
+// The host's choices in the builder's step (answers.transit, 1 Dec 2026): a station unticked is not written, a tip is its
+// line in place of the automatic word, and nothing changes for a host who touched nothing.
+test('answers.transit: an unticked station is left out, a tip takes the place of "Closest"; none or unknown ids: the same guide', () => {
+  const base = generate({}, VENDRELL).transport.stations, ids = base.map(s => s.id), trains = base.filter(s => s.src.from === 'renfe');
+  assert.ok(trains.length >= 2, 'El Vendrell has at least two stations'); assert.ok(trains[0].tag.en);
+  assert.deepEqual(generate({ transit: { off: [], tips: {} } }, VENDRELL).transport.stations, base);
+  assert.deepEqual(generate({ transit: { off: ['st-not-there'], tips: { 'st-not-there': 'x', [ids[0]]: '   ' } } }, VENDRELL).transport.stations, base);
+  assert.deepEqual(generate({ transit: 'nonsense' }, VENDRELL).transport.stations, base);
+  const g = generate({ transit: { off: [ids[1]], tips: { [ids[0]]: ' Reliable, slow ' } } }, VENDRELL).transport.stations;
+  assert.deepEqual(g.map(s => s.id), ids.filter(i => i !== ids[1]));
+  assert.deepEqual(g[0].tag, { en: 'Reliable, slow', de: 'Reliable, slow', fr: 'Reliable, slow' });   // the host's words in every language until the worker translates them
+  assert.deepEqual({ ...g[0], tag: base[0].tag }, base[0]);   // nothing else of the station moves
+  assert.deepEqual(g.slice(1), base.filter(s => s.id !== ids[0] && s.id !== ids[1]));
+  // Everything unticked and no taxi: nothing to show, no section.
+  const none = generate({ transit: { off: ids } }, VENDRELL);
+  assert.equal(none.transport, null); assert.ok(!none.sections.find(x => x.id === 'transport'));
+  // With a taxi, the card on Home says what is left.
+  const card = generate({ taxi: 'Taxi Mine 977 66 61 11', transit: { off: ids } }, VENDRELL).transport;
+  assert.deepEqual(card.stations, []); assert.equal(card.tile.sub.en, 'Taxi Mine');
+});
+

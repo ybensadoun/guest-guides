@@ -9092,6 +9092,46 @@
 "es": "Taxis cerca de tu casa",
 "fr": "Taxis près de chez vous"
 },
+"Train stations near your house": {
+"ca": "Estacions de tren a prop de casa teva",
+"es": "Estaciones de tren cerca de tu casa",
+"fr": "Gares près de chez vous"
+},
+"With their lines, as guests will see them. Untick one to leave it out, and say in a few words when to use it.": {
+"ca": "Amb les seves línies, tal com les veuran els hostes. Desmarca’n una per treure-la i digues en poques paraules quan convé fer-la servir.",
+"es": "Con sus líneas, tal como las verán los huéspedes. Desmarca una para quitarla y di en pocas palabras cuándo conviene usarla.",
+"fr": "Avec leurs lignes, comme les voyageurs les verront. Décochez-en une pour l’enlever et dites en quelques mots quand l’utiliser."
+},
+"Public transport near your house": {
+"ca": "Transport públic a prop de casa teva",
+"es": "Transporte público cerca de tu casa",
+"fr": "Transports publics près de chez vous"
+},
+"The nearest stops, from open timetables. Untick one to leave it out; your tip is shown beside its name.": {
+"ca": "Les parades més properes, d’horaris oberts. Desmarca’n una per treure-la; el teu consell es mostra al costat del nom.",
+"es": "Las paradas más cercanas, de horarios abiertos. Desmarca una para quitarla; tu consejo se muestra junto al nombre.",
+"fr": "Les arrêts les plus proches, d’après des horaires ouverts. Décochez-en un pour l’enlever ; votre conseil s’affiche à côté de son nom."
+},
+"Your tip: when to use it": {
+"ca": "El teu consell: quan fer-la servir",
+"es": "Tu consejo: cuándo usarla",
+"fr": "Votre conseil : quand l’utiliser"
+},
+"Your tip for {x}": {
+"ca": "El teu consell per a {x}",
+"es": "Tu consejo para {x}",
+"fr": "Votre conseil pour {x}"
+},
+"{n} min by car": {
+"ca": "{n} min amb cotxe",
+"es": "{n} min en coche",
+"fr": "{n} min en voiture"
+},
+"Bus": {
+"ca": "Autobús",
+"es": "Autobús",
+"fr": "Bus"
+},
 "The train stations and bus stops near the house are added for you when we build your guide.": {
 "ca": "Les estacions de tren i les parades d’autobús a prop de la casa s’afegeixen soles quan creem la teva guia.",
 "es": "Las estaciones de tren y las paradas de autobús cerca de la casa se añaden solas cuando creamos tu guía.",

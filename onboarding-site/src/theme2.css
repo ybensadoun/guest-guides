@@ -492,6 +492,14 @@ body:has(#main > :is(.start,.yours,.bwrap)) #ver{padding-bottom:18px}
 .tx-row > span{display:flex;flex-direction:column;min-width:0}
 .tx-row b{overflow-wrap:break-word}
 .tx-row small{color:var(--muted);font-size:13px}
+/* Getting around: the train stations and the stops found (start.js tfBoxHTML): a row as the taxis', with its lines and, under it, the host's tip */
+.tf-box{display:flex;flex-direction:column;gap:18px}.tf-box:empty{display:none}
+.tf-row{border-top:1px solid var(--line)}.tf-row:first-child{border-top:0}.tf-row .tx-row{border-top:0}
+.tf-row.off b,.tf-row.off small{opacity:.55}
+.tf-row small{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:2px}
+.tf-badges{display:inline-flex;flex-wrap:wrap;gap:4px}.tf-badges:empty{display:none}.tf-badges i{font-style:normal}
+.tf-tipw{padding:0 12px 12px 44px}.tf-tip{display:block;box-sizing:border-box;width:100%;min-height:40px;padding:8px 12px;font-size:15px}
+.tf-src{display:block;margin-top:6px;font-size:12px;color:var(--muted);text-align:right}
 /* The short message (toast in src.html, 22 Nov 2026): in the bar, in the step count's place (.in-bar, placed by the script),
    or a band just above the bar as wide as the page (.band); never a pill floating over the step's text. */
 .toast.in-bar{right:auto;bottom:auto;width:max-content;margin:0;padding:8px 14px;border-radius:999px;z-index:31}

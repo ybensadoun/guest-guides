@@ -612,6 +612,18 @@ def stops_of(lat, lng):
     if r.returncode != 0: print(f'generate-site: {script.relative_to(ROOT)} failed: {(r.stderr or r.stdout).strip()}: no stops', file=sys.stderr); return []
     return json.loads(r.stdout).get('stops') or []
 if part_on('transport/stops'): stations += stops_of(args.lat, args.lng)
+# The host's own choices among those, made in the builder's step Getting around, which shows the same stations and stops
+# by the same rules before the build (onboarding-site/src/start.js tfBoxHTML; 1 Dec 2026): answers.transit =
+# { off: [ids left out], tips: { id: the host's words on when to use it } }. A station or stop the host unticked is not
+# written; a tip is its line ("tag") in place of the automatic "Closest", "Faster", "High speed", in the host's words and
+# translated as any host text. No answers.transit, or an id the build does not have: nothing changes.
+TRANSIT = A.get('transit') if isinstance(A.get('transit'), dict) else {}
+_off = {str(x) for x in (TRANSIT.get('off') if isinstance(TRANSIT.get('off'), list) else [])}
+_tips = TRANSIT.get('tips') if isinstance(TRANSIT.get('tips'), dict) else {}
+stations = [s for s in stations if str(s.get('id')) not in _off]
+for s in stations:
+    tip = _tips.get(str(s.get('id')))
+    if isinstance(tip, str) and tip.strip(): s['tag'] = L(tip.strip()[:80])
 taxis += found_taxis   # the directory's, after the typed one (taxis_of, above)
 # The ride apps (engine/src/modules/transport/apps.js through engine/scripts/apps-of.mjs): answers.apps (the ids the host
 # approved) when present, even empty, else the ones found near the house (answers._appsFound), by themselves.
