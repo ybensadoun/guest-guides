@@ -4,7 +4,7 @@ The house itself. On Home, the welcome card on top: the host's photo or a drawn 
 name, then the two facts guests look for first, the Wi-Fi (it opens the Wi-Fi sheet, with the password to copy and a QR
 code for a second phone) and the check-out time (it opens the house guide's check-out row). The photo and the name open
 the house page, as on Airbnb: the photos, the key facts, about the house, the rooms with their photos, the beds, what
-the place offers, the ratings and reviews, always linking back to the listing.
+the place offers, the ratings and reviews, crediting the listing and never selling it (rule 8).
 
 It is the frame's fixed top (`../README.md`, frame rule 1): it has no placement and offers no tile, so its `offers.js`
 offers nothing (an empty offer), and the frame never makes it a tile. Moved into this folder on 14 Nov 2026 with the text
@@ -23,7 +23,7 @@ the move was checked pixel for pixel and byte for byte (the Wi-Fi sheet with its
 | 5 | The cover: by default a scene drawn in code from the guide's own colours, with no text (guests have already booked and seen the listing's photos, so it sets a welcome tone instead of selling); the host's photo replaces it when `house.json` has `photo` and `cover` is not `themed`. | Code comment, before the modules (`views/home.js`); a cover that is not the same small house for everyone: plan, proposal 7, to decide |
 | 6 | The photo and the name open the house page; without a house page (module off), the house guide. | Code comment, before the modules |
 | 7 | The Wi-Fi sheet: the network's name, the password with a Copy button, and a QR code for a second device; one network: singular words, no label that only says "Wi-Fi", one larger QR code in the middle with the network's name under it. The QR code is always made on the spot by the guide, from the name and the password, with one rule (`plan.js` `wifiPayload`, which escapes `; , : " \`): the generator and the build no longer make their own, and a code a guide's data still carries is not read (21 Nov 2026; a password holding one of those signs gave a maker-built guide a code that did not join). It is a real picture, not a drawing, so that a phone can read it on its own screen where it knows how. Under each code, the network's own name; with several networks whose note names a place before a colon ("House: best inside"), that place. "Same for both" is said for two networks only. The password is in letters that tell l, I and 1, O and 0 apart. The sheet closes with its cross, a tap outside it, or when the page changes (the back gesture). A network's name and the password are shown as they are, never hyphenated: a long one is cut anywhere, with no added sign (a hyphen that is not in a password is a wrong password; seen in German and French at 360 px). | Code comments, before the modules (`views/home.js`); never hyphenated: the order of fixes, round 1, Yohann's "Go" of 17 Nov 2026; one rule for the code, complete or not shown, the caption, the letters: round 2, for the test with real users of 25 Nov 2026 (proved on 21 Nov with invented networks: builder and editor to the sheet, each code read back) |
-| 8 | The house page is like the listing's: photos, the key facts, the description, the beds, always linking back to the listing ("Book on Airbnb", "All photos"). A listing that is not Airbnb gets its own words. | The `_doc` of `content/house-page.json` ("Always link back to Airbnb"); this repo's `CLAUDE.md` ("Rooms and the house page", 1 Nov 2026: `LISTING_WORDS`) |
+| 8 | The house page is like the listing's: photos, the key facts, the description, the beds. It credits the listing and never sells it: the guest has already booked, so no line "Not staying with us yet?" and no "Book on Airbnb" button, for any guide and any listing site. What names the listing site stays: the count of "reviews on Airbnb", the reviews' own note and link, and one quiet link at the end to all the photos on the listing (`photosUrl`, else the listing itself). A listing that is not Airbnb gets its own words. | Yohann, 27 Nov 2026, after his meeting with real hosts: "the 'book on airbnb' is not needed in the final guide." (built 1 Dec 2026). Before: "always linking back to the listing ('Book on Airbnb', 'All photos')", the `_doc` of `content/house-page.json`; `LISTING_WORDS`: this repo's `CLAUDE.md` ("Rooms and the house page", 1 Nov 2026) |
 | 9 | The rooms are in the host's order, one order for the builder's Rooms and photos, the house page and the house guide. | This repo's `CLAUDE.md` ("Rooms and the house page", 1 Nov 2026) |
 | 10 | What the place offers: first the most asked for that the host kept (`amenTop`), then the rest, `amenFirst` of them, and "Show all" for the whole list by group; a page with no `amenFirst` (Ca La Kimberly's, written by hand) shows eight known by their English name. | The generator's `_doc` of `house-page.json` (`engine/scripts/generate-site.py`: "amenFirst: how many show before Show all; amenTop: the most asked for"); the eight: as built |
 | 11 | Ratings and reviews: the listing's own rating and its latest reviews as they are, never a selection by the host, at most three, newest first, with a link to read them all; a rating left empty falls back to the house page's. The rating under the facts jumps to them. | The `_doc` of `content/reviews.json` ("Live from the listing, never curated by hand"); code comments, before the modules |
@@ -53,8 +53,8 @@ its listing. What the maker cannot change yet: the plan's gaps D4, D5, D7 to D10
 On Home, `.sthero .hcard`: `.hc-ph` (the photo, or `.hc-art` with the drawn cover), `.hc-id` (the logo, "Welcome to",
 the name, "See the house", the round arrow), `.keyfacts` (`.kf-wifi` and the check-out link). The Wi-Fi sheet `.wsheet`
 over the page (`.ws-card`, `.ws-f`, `.ws-pwrow`, `.ws-copy`, `.ws-qrs`). The house page: `.hgal` with `.hcount`, the slim
-bar `.hsticky`, `.hsum`, `.hbook`, `.hhl`, `.hdesc` with `.hd-more` and `.hd-tog`, `.tour`, the beds, `.amen` with
-`.amkey` and `details.amall`, the reviews `.rev`, the actions.
+bar `.hsticky`, `.hsum`, `.hhl`, `.hdesc` with `.hd-more` and `.hd-tog`, `.tour`, the beds, `.amen` with
+`.amkey` and `details.amall`, the reviews `.rev`, then one link to all the photos on the listing (`.actions`).
 
 ## Where its code is
 
@@ -74,8 +74,8 @@ bar `.hsticky`, `.hsum`, `.hbook`, `.hhl`, `.hdesc` with `.hd-more` and `.hd-tog
 | Three icons of the facts | `../info/icons.js` (`GUIDE_ICON`) | No: the house guide's |
 | The round arrow, the line icons | `engine/src/ui.js` (`ARROW`, `GI`) | No: shared |
 | The credits of the photos and the cover | `engine/src/views/credits.js` | No: the guide's page of credits |
-| Its styles | `engine/src/styles/app.css` (`.sthero`, `.hcard`, `.hc-*`, `.keyfacts`, `.kf-wifi`, `.wsheet`, `.ws-*`, `.hgal`, `.hcount`, `.hsticky`, `.hsum`, `.hbook`, `.hhl`, `.hsec`, `.hdesc`, `.hd-*`, `.tour`, `.amen`, `.amkey`, `.amall`, `.rev`, `.rv-*`, `.a-*` for the cover) | Not yet: they move with the one tile system (plan, proposal 4) |
-| Its words | `engine/src/i18n/<lang>.json`: `welcomeTo`, `seeHouse`, `qWifi`, `qWifiV`, `qCheckout`, `qCheckoutV`, `wifiNet`, `wifiNets`, `wifiPw`, `wifiPwBoth`, `wifiScan`, `copyShort`, `copied`, `close`, `theHouse`, `aboutHouse`, `readMore`, `showLess`, `photoTour`, `whereSleep`, `amenH`, `amenAll`, `bookAirbnb`, `bookAirbnbLead`, `allPhotosAirbnb`, `airbnbReviews`, `reviewsH`, `reviewsCount`, `reviewsNote`, `reviewsChecked`, `reviewsAll` | Not yet |
+| Its styles | `engine/src/styles/app.css` (`.sthero`, `.hcard`, `.hc-*`, `.keyfacts`, `.kf-wifi`, `.wsheet`, `.ws-*`, `.hgal`, `.hcount`, `.hsticky`, `.hsum`, `.hhl`, `.hsec`, `.hdesc`, `.hd-*`, `.tour`, `.amen`, `.amkey`, `.amall`, `.rev`, `.rv-*`, `.a-*` for the cover) | Not yet: they move with the one tile system (plan, proposal 4) |
+| Its words | `engine/src/i18n/<lang>.json`: `welcomeTo`, `seeHouse`, `qWifi`, `qWifiV`, `qCheckout`, `qCheckoutV`, `wifiNet`, `wifiNets`, `wifiPw`, `wifiPwBoth`, `wifiScan`, `copyShort`, `copied`, `close`, `theHouse`, `aboutHouse`, `readMore`, `showLess`, `photoTour`, `whereSleep`, `amenH`, `amenAll`, `allPhotosAirbnb`, `airbnbReviews`, `reviewsH`, `reviewsCount`, `reviewsNote`, `reviewsChecked`, `reviewsAll` | Not yet |
 | From the listing and the host's answers to the files | `engine/scripts/generate-site.py`, `onboarding-site/` (`/api/listing`) | No: the generator's; the maker's |
 | The drawn cover in the maker's preview (the same scene, copied) | `onboarding-site/src/preview.js` | No: the maker's |
 
@@ -89,7 +89,7 @@ decision to take, one at a time:
 - The slim bar links to `#s/house`, and the house guide's link to the house page too: Ca La Kimberly's id for it.
 - The eight amenities shown first on a page with no `amenFirst` are known by their English names (Private pool, Air
   conditioning, Wifi, Dedicated workspace, Smart TVs, Fully equipped kitchen, Charcoal, Washing machine).
-- The house page's words say Airbnb ("Book on Airbnb", "All photos on Airbnb"); a guide from another listing site gets
+- The house page's words say Airbnb ("reviews on Airbnb", "All photos on Airbnb"); a guide from another listing site gets
   its own through the generator.
 - The facts' icons: pool, flame, desk and view only; any other fact has none.
 - The cover's crop (`photoPos`) is Ca La Kimberly's own; the maker always uses one (plan, D5).

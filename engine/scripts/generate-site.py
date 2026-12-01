@@ -856,8 +856,6 @@ if 'markets' not in modules or not modules['markets'] or not (SITE / 'content/ma
 # Site-specific strings: the place name and area.
 area = ', '.join(x for x in [town, A.get('region', '')] if x)
 LISTING_WORDS = {'housePhotosSub': 'Photos, rooms and description', 'airbnbReviews': '{n} reviews',
-                 'bookAirbnb': f'Book on {LISTING_SRC}' if LISTING_SRC else 'See the listing',
-                 'bookAirbnbLead': f'Not staying with us yet? Check dates and book on {LISTING_SRC}.' if LISTING_SRC else 'Not staying with us yet? See the listing.',
                  'allPhotosAirbnb': f'All photos on {LISTING_SRC}' if LISTING_SRC else 'All photos'}
 for l in LANGS:
     o = {'appName': name, 'houseName': place, 'brandSub': area}
