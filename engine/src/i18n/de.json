@@ -370,5 +370,7 @@
   "freq4": "Alle 15 Min. oder öfter",
   "moreLines": "und {n} weitere Linien",
   "crTransitH": "Öffentlicher Verkehr",
-  "crTransit": "Haltestellen und Linien, erstellt aus den offenen Fahrplänen von {by}. Stand {date}."
+  "crTransit": "Haltestellen und Linien, erstellt aus den offenen Fahrplänen von {by}. Stand {date}.",
+  "crCountH": "Besuche",
+  "crCount": "Wir zählen mit {umami}, welche Teile dieses Führers geöffnet werden, aus welchem Land und in welcher Sprache. Es setzt keine Cookies, speichert nichts auf deinem Handy und nichts, was sagt, wer du bist."
 }

@@ -7,6 +7,7 @@ import { SECTIONS, HOUSE, REVIEWS, SITE, TRANSPORT } from '../content.js';
 import { COVER_PHOTO } from '../modules/house/index.js';
 import { SITE_FONTS, FONT_NAMES } from 'virtual:site-credits';
 import { hasKey } from '../gcard.js';
+import { COUNTS } from '../track.js';
 
 const G = typeof window !== 'undefined' ? window.__GUIDE__ : null;   // the shared viewer (/g/<slug>): its fonts come from the CDN, no Workbox
 // Names that stay whole: never hyphenated at a line's end, and the short ones with a space or a hyphen inside on one line.
@@ -55,6 +56,7 @@ export function renderCredits(V) {
     ${transit.length ? sec('crTransitH', transit.map(([by, { at, via }]) => p(say('crTransit', {}, { by, date: /^\d{4}-\d\d-\d\d$/.test(at) ? day(at) : '' }) + (via === 'mitrams' ? ' ' + ext('https://www.transportes.gob.es', 'Powered by MITRAMS') : ''))).join('')) : ''}
     ${sec('crGoogleH', p(say('crGoogle')) + (hasKey() ? p(say('crGoogleCard')) : ''))}
     ${sec('crWordsH', (photos ? p(listing ? say('crPhotosFrom', {}, { src: listing }) : say('crPhotos')) : '') + p(say('crAi')) + (aiCover ? p(say('crAiCover')) : ''))}
+    ${COUNTS ? sec('crCountH', p(say('crCount', { umami: ext('https://umami.is', 'Umami') }))) : ''}
     ${sec('crSoftH', `<ul class="glist cr-l">
         <li>${say('crMaplibre')}</li>
         ${fonts.length ? `<li>${say('crFonts', {}, { fonts: fonts.join(', ') })}</li>` : ''}
