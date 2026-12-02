@@ -80,6 +80,12 @@ if (STEPS.includes('transit')) {
   } catch (e) { lines = ['Public transport stops: did not run (' + e.message + '); what is served stays.']; }
   parts.push(`4. Public transport stops (metro, tram, bus) for the guides: Spain's open timetables, remade and published to our storage${DRY ? ' (dry run: nothing published)' : ''}\n${lines.join('\n')}`);
 }
+// 5. What the emails to hosts did in the last 30 days (worker/nudge.mjs): read only, every run.
+{
+  let lines;
+  try { lines = await (await import('./nudge.mjs')).monthlyLines(env); } catch (e) { lines = ['Could not read them (' + e.message + ').']; }
+  parts.push(`5. Emails to hosts, last 30 days (welcome, three reminders, live, share; test emails not counted)\n${lines.join('\n')}`);
+}
 const head = `Monthly check, ${today}${DRY ? ' (dry run)' : ''}\n${sum.humans} line(s) for a human, ${sum.added} automatic event(s) added, ${sum.sites} website(s) opened, no Google request in this run (Find more, queued, locates its suggestions on Google in the worker), Claude about ${sum.claudeUsd.toFixed(2)} USD for the events search.`;
 const text = `${head}\n\n${parts.join('\n\n')}\n`;
 console.log('\n' + text);

@@ -1,8 +1,8 @@
 [Unit]
-Description=Reminder emails to hosts, every day at 10:30 (Madrid)
+Description=Emails to hosts, every hour (each host gets them at an hour of their own time: worker/nudge.mjs)
 
 [Timer]
-OnCalendar=*-*-* 10:30:00 Europe/Madrid
+OnCalendar=*-*-* *:05:00
 Persistent=true
 
 [Install]

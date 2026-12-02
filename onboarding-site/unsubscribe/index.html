@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Jost:wght@400;500;600;700&display=swap">
 <!-- The page behind "No more emails like this" in the reminder emails (worker/nudge.mjs). Served at /unsubscribe/ (a real
-     file, so the catch-all rewrite to index.html does not touch it). /unsubscribe/?t=<token>&lang=<ca|es|fr|en>: one
-     button, so a mail scanner opening the link stops nothing; it calls the database function email_unsubscribe(token)
+     file, so the catch-all rewrite to index.html does not touch it). /unsubscribe/?t=<token>&k=<reminders|all>&lang=<ca|es|fr|en>:
+     reminders only (welcome and "your guide is live" still come) or every email; one button, so a mail scanner opening the link stops nothing; it calls the database function email_unsubscribe(token, kind)
      (worker/nudge.sql) with the maker's public key. The guides' own look, like the privacy page. -->
 <style>
 :root{--paper:#F3EEE3;--ink:#121212;--blue:#1D4FA0;--red:#D52B1E;--yellow:#F5C400;--muted:#4A4A4A}
@@ -52,21 +52,29 @@ button[disabled]{opacity:.6;cursor:default}
 (function(){
   var SB = { url: 'https://dmoxszfwulolqkgxtxcp.supabase.co', key: 'sb_publishable_4esKE09oxNusDwlEPNdeWg_sUroV5Kr' };   // public values, as in src/account.js
   var W = {
-    en: { h: 'No more reminder emails?', p: 'We email you a few times about the guide you started, and once when it goes live. Your account and your guide stay as they are.', b: 'Stop these emails', done: 'Done. You will not get these emails any more.', bad: 'This link is not valid any more. Write to us if the emails keep coming.', err: 'That did not work. Please try again in a moment.', back: 'Back to Hello House Guide' },
-    es: { h: '¿No quieres más recordatorios?', p: 'Te escribimos unas pocas veces sobre la guía que empezaste, y una vez cuando se publica. Tu cuenta y tu guía no cambian.', b: 'No enviar más correos', done: 'Hecho. No recibirás más estos correos.', bad: 'Este enlace ya no es válido. Escríbenos si siguen llegando correos.', err: 'No ha funcionado. Vuelve a intentarlo en un momento.', back: 'Volver a Hello House Guide' },
-    ca: { h: 'No vols més recordatoris?', p: 'T’escrivim unes poques vegades sobre la guia que vas començar, i un cop quan es publica. El teu compte i la teva guia no canvien.', b: 'No enviar més correus', done: 'Fet. Ja no rebràs aquests correus.', bad: 'Aquest enllaç ja no és vàlid. Escriu-nos si continuen arribant correus.', err: 'No ha funcionat. Torna-ho a provar d’aquí a un moment.', back: 'Tornar a Hello House Guide' },
-    fr: { h: 'Plus de rappels par e-mail ?', p: 'Nous vous écrivons quelques fois au sujet du guide commencé, et une fois quand il est en ligne. Votre compte et votre guide ne changent pas.', b: 'Ne plus recevoir ces e-mails', done: 'C’est fait. Vous ne recevrez plus ces e-mails.', bad: 'Ce lien n’est plus valable. Écrivez-nous si les e-mails continuent.', err: 'Cela n’a pas marché. Réessayez dans un instant.', back: 'Retour à Hello House Guide' }
+    en: { h: 'No more reminder emails?', p: 'We will stop reminding you about the guide you started. You still get an email when your guide goes live. Your account and your guide stay as they are.', b: 'Stop the reminders',
+          ha: 'No more emails from us?', pa: 'We will not email you any more. Your account and your guide stay as they are.', ba: 'Stop every email',
+          done: 'Done. You will not get these emails any more.', bad: 'This link is not valid any more. Write to us if the emails keep coming.', err: 'That did not work. Please try again in a moment.', back: 'Back to Hello House Guide' },
+    es: { h: '¿No quieres más recordatorios?', p: 'Dejaremos de recordarte la guía que empezaste. Seguirás recibiendo un correo cuando tu guía se publique. Tu cuenta y tu guía no cambian.', b: 'No más recordatorios',
+          ha: '¿No quieres más correos nuestros?', pa: 'No te escribiremos más. Tu cuenta y tu guía no cambian.', ba: 'Ningún correo más',
+          done: 'Hecho. No recibirás más estos correos.', bad: 'Este enlace ya no es válido. Escríbenos si siguen llegando correos.', err: 'No ha funcionado. Vuelve a intentarlo en un momento.', back: 'Volver a Hello House Guide' },
+    ca: { h: 'No vols més recordatoris?', p: 'Deixarem de recordar-te la guia que vas començar. Continuaràs rebent un correu quan la guia es publiqui. El teu compte i la teva guia no canvien.', b: 'Cap recordatori més',
+          ha: 'No vols més correus nostres?', pa: 'No t’escriurem més. El teu compte i la teva guia no canvien.', ba: 'Cap correu més',
+          done: 'Fet. Ja no rebràs aquests correus.', bad: 'Aquest enllaç ja no és vàlid. Escriu-nos si continuen arribant correus.', err: 'No ha funcionat. Torna-ho a provar d’aquí a un moment.', back: 'Tornar a Hello House Guide' },
+    fr: { h: 'Plus de rappels par e-mail\u202f?', p: 'Nous ne vous rappellerons plus le guide commencé. Vous recevrez toujours un e-mail quand votre guide sera en ligne. Votre compte et votre guide ne changent pas.', b: 'Plus de rappels',
+          ha: 'Plus aucun e-mail de notre part\u202f?', pa: 'Nous ne vous écrirons plus. Votre compte et votre guide ne changent pas.', ba: 'Plus aucun e-mail',
+          done: 'C’est fait. Vous ne recevrez plus ces e-mails.', bad: 'Ce lien n’est plus valable. Écrivez-nous si les e-mails continuent.', err: 'Cela n’a pas marché. Réessayez dans un instant.', back: 'Retour à Hello House Guide' }
   };
-  var q = new URLSearchParams(location.search), l = W[q.get('lang')] ? q.get('lang') : 'en', w = W[l], t = q.get('t') || '';
+  var q = new URLSearchParams(location.search), l = W[q.get('lang')] ? q.get('lang') : 'en', w = W[l], t = q.get('t') || '', k = q.get('k') === 'reminders' ? 'reminders' : 'all';
   document.documentElement.lang = l;
   var $ = function(id){ return document.getElementById(id); }, b = $('b'), m = $('m');
-  $('h').textContent = w.h; $('p').textContent = w.p; b.textContent = w.b;
+  $('h').textContent = k === 'all' ? w.ha : w.h; $('p').textContent = k === 'all' ? w.pa : w.p; b.textContent = k === 'all' ? w.ba : w.b;
   var ok = /^[0-9a-f-]{36}$/i.test(t);
   function end(text){ b.remove(); m.textContent = text; var a = document.createElement('a'); a.href = '/?lang=' + l; a.textContent = w.back; var p = document.createElement('p'); p.appendChild(a); m.after(p); }
   if (!ok) { end(w.bad); return; }
   b.onclick = function(){
     b.disabled = true; m.textContent = '';
-    fetch(SB.url + '/rest/v1/rpc/email_unsubscribe', { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t }) })
+    fetch(SB.url + '/rest/v1/rpc/email_unsubscribe', { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, k: k }) })
       .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function(yes){ end(yes === true ? w.done : w.bad); })
       .catch(function(){ b.disabled = false; m.textContent = w.err; });

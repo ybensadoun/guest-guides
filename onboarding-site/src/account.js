@@ -566,8 +566,21 @@ async function acctHash(){
 // The visitor started a guide on this device: a listing link, a listing read, or "step by step". Pages seen do not count
 // (a step can be drawn before the account is known).
 const startedHere = () => !!(A._draftAt || A.listingUrl || A._skipStart);
+// The emails to hosts (worker/nudge.mjs) open the maker with ?e=<type>: kept for this visit until the house is saved next.
+let mailClick = null;
+try {
+  const e = new URLSearchParams(location.search).get('e');
+  if (e && /^[a-z0-9]{1,12}$/.test(e)) { mailClick = { e, t: Date.now() }; sessionStorage.setItem('porta-mail-e', JSON.stringify(mailClick)); }
+  else mailClick = JSON.parse(sessionStorage.getItem('porta-mail-e') || 'null');
+} catch (e) { mailClick = null; }
 const cleanForAccount = () => {
   const p = { ...A }; delete p._log; delete p._sessions;
+  // The host's own time zone, from this browser (worker/nudge.mjs sends its emails at an hour of the host's own time), kept once.
+  if (!p._tz) { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; if (z) A._tz = p._tz = z; } catch (e) { /* none: the house's place is used */ } }
+  // The kind of device the guide was saved on (phone, tablet, desktop), once: the first email says to finish on a computer.
+  if (!p._dev) { try { A._dev = p._dev = device().type; } catch (e) {} }
+  // A button pressed in one of our emails (?e=<type>, kept by mailClick above): counted with the house, no tracker.
+  if (mailClick) { A._mail = p._mail = [...(A._mail || []), mailClick].slice(-30); mailClick = null; try { sessionStorage.removeItem('porta-mail-e'); } catch (e) {} }
   p._remote = uploads.filter(u => u.remote).map(u => { const r = { ...u }; delete r.blob; return r; });
   p._uploads = uploads.filter(u => !u.remote && u.path).map(u => ({ kind: u.kind, path: u.path, room: u.room || '', label: u.roomLabel || '', name: u.name || '' }));
   return p;
