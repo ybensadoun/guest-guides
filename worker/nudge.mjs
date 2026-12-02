@@ -18,7 +18,7 @@
 // Settings (the worker's env file): RESEND_API_KEY, REPORT_EMAIL, NUDGE_LIVE, BRAND_NAME (default Hello House Guide: the name
 // in the emails and as sender), MAIL_DOMAIN (the sender is then BRAND_NAME <info@MAIL_DOMAIN>, and replies go there too;
 // without it Resend's own sender), NUDGE_FROM and NUDGE_REPLY_TO (to override either), MAKER_URL (default
-// https://porta-guides.netlify.app).
+// https://hellohouse.guide).
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -227,7 +227,7 @@ async function main() {
   const odd = argv.filter((x, i) => x.startsWith('-') ? !known.has(x) : argv[i - 1] !== '--preview');
   if (odd.length) { console.error(`Unknown option: ${odd.join(' ')}\nnode worker/nudge.mjs [--send] [--preview [lang]]`); process.exit(2); }
   const SEND = argv.includes('--send'), PREVIEW = argv.includes('--preview');
-  const LIVE = env.NUDGE_LIVE === '1', maker = (env.MAKER_URL || 'https://porta-guides.netlify.app').replace(/\/$/, '');
+  const LIVE = env.NUDGE_LIVE === '1', maker = (env.MAKER_URL || 'https://hellohouse.guide').replace(/\/$/, '');
   const URL_ = (env.SUPABASE_URL || 'https://dmoxszfwulolqkgxtxcp.supabase.co').replace(/\/$/, ''), KEY = env.SUPABASE_SERVICE_KEY;
   const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
   const brand = env.BRAND_NAME || 'Hello House Guide', domain = (env.MAIL_DOMAIN || '').trim();

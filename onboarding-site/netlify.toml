@@ -16,6 +16,16 @@
   [headers.values]
     X-Robots-Tag = "noindex"
 
+# The old address forwards to the product's own, hellohouse.guide (2 Dec 2026), paths and questions kept: one address, so
+# what a device keeps for a host (answers not yet saved to an account, the sign-in) is in one place, and a sign-in, which
+# always returns to hellohouse.guide (Supabase's Site URL), finds it. First rule, forced: it wins over the pages below.
+# 302 until the first real test of a house on the new address, then 301 (a browser keeps a 301 for good).
+[[redirects]]
+  from = "https://porta-guides.netlify.app/*"
+  to = "https://hellohouse.guide/:splat"
+  status = 302
+  force = true
+
 # Guides loaded from the database: /g/<name> opens the shared viewer (built into g-app/).
 [[redirects]]
   from = "/g/*"
