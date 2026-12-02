@@ -24,7 +24,7 @@ try {
   { const { ctx, page } = await at(1280, 860); await page.goto(ORIGIN + '/modules/'); await page.waitForSelector('.grid', { timeout: T });
     mods = await page.evaluate(() => MODS.map((m, i) => ({ n: i + 1, id: m.id, name: availOf(m.id).name, what: m.what, step: m.steps[0][0], stepName: m.steps[0][1], route: m.steps[0][2] }))); await ctx.close(); }
   for (const m of mods.filter(x => !ONLY.length || ONLY.includes(x.id))) {
-    const nn = String(m.n).padStart(2, '0'), name = v => `${nn}-${m.id}-${v}.jpg`, guest = `${ORIGIN}/g/${HOUSE}?preview&lang=en#${m.route}`;
+    const nn = String(m.n).padStart(2, '0'), name = v => `${nn}-${m.id}-${v}.jpg`, guest = `${ORIGIN}/${HOUSE}?preview&lang=en#${m.route}`;
     for (const [v, w, h, full] of [['guest-phone', 390, 844, true], ['guest-desktop', 1280, 800, false]]) {
       const { ctx, page } = await at(w, h);
       try { await page.goto(guest); await page.waitForSelector('#view', { timeout: T }); await settle(page, 2500);

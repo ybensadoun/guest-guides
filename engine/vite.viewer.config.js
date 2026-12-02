@@ -1,4 +1,4 @@
-// The shared viewer: one build that opens any guide from the database (/g/<name>).
+// The shared viewer: one build that opens any guide from the database (hellohouse.guide/<name>, since 2 Dec 2026; /g/<name> before).
 // Output goes into onboarding-site/g-app/ (committed, served by the onboarding Netlify project).
 // GUIDE_SLUG=<slug> builds the same viewer for one guide's own address (e.g. ca-la-kimberly.netlify.app): served from /,
 // into sites/<slug>/dist, with that guide's brand files (public/: icons, link-preview picture) and page header; the guide's

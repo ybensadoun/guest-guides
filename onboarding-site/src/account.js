@@ -348,7 +348,7 @@ function acRefsHTML(){
 }
 // The phone on the first page: the drawn example at once; once the page has painted (on a phone, once the phone comes near
 // the screen) the first showcase guide is loaded behind it from the shared viewer on this same site, in a frame at a
-// phone's width scaled to the phone (/g/<slug>?embed: looked at only, it keeps nothing and leaves this page's history
+// phone's width scaled to the phone (/<slug>?embed: looked at only, it keeps nothing and leaves this page's history
 // alone, engine/src/viewer.js). It is shown when the viewer says the guide is there; if it says no (not published, an
 // error, offline) or nothing within 8 s, the frame goes and the example stays for good, so the phone is never empty.
 function acPhoneLoad(el){
@@ -359,7 +359,7 @@ function acPhoneLoad(el){
   if (scr && typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(scr);
   fit();
   if (!g || !scr) return { fit, relang(){} };
-  const src = () => `/g/${encodeURIComponent(g.slug)}?embed&lang=${encodeURIComponent(UIL)}`;
+  const src = () => `/${encodeURIComponent(g.slug)}?embed&lang=${encodeURIComponent(UIL)}`;
   const caption = t => { const c = fig() && fig().querySelector('figcaption'); if (c) c.textContent = t; };
   const fail = () => { state = 'off'; clearTimeout(timer); if (f) { f.remove(); f = null; } const x = fig(); if (x) x.classList.remove('on'); caption('An example guide.'); };
   const onMsg = e => {
@@ -905,7 +905,7 @@ function fdOff(){
 }
 
 async function accountBoot(){
-  if (!/^\/(index\.html)?$/.test(location.pathname)) return;     // guide previews at /<name> stay as they are
+  if (new URLSearchParams(location.search).has('preview')) return;     // Preview my guide (runtime.js render) stays as it is
   fdOn();   // the first draft's test switch, read from the address now (kept, so a trip to Google and back keeps it)
   authLoad();
   const type = await acctHash();

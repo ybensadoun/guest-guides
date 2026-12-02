@@ -6,7 +6,7 @@ Yohann, 23 Oct: "there should be a single editing", the pretty step-by-step one.
 - **Before the first build** the steps collect the host's answers, as today. "Send to build my guide" queues the build (worker).
 - **Once the guide exists** (built from the answers, or imported like Ca La Kimberly) the same pages, groups, tiles, rail and bottom bar show the guide itself: the steps read and write `content` and `theme`, not the answers.
 - **Drafts.** Every change saves to `guides.draft` (`{content, theme, savedAt}`), never seen by guests: `get_published_guide` only returns `content`. A step shows "Changed" until published.
-  - **Preview** opens `/g/<slug>?preview` on porta-guides: the owner (logged in there) sees the draft, with a bar saying it is not live yet. Not kept as the offline copy.
+  - **Preview** opens `/<slug>?preview` on hellohouse.guide (`/g/<slug>?preview` on porta-guides until 2 Dec 2026): the owner (logged in there) sees the draft, with a bar saying it is not live yet. Not kept as the offline copy.
   - **Publish changes** copies the draft into `content`/`theme` and empties `draft`. Live at once at `/g/<slug>` and at a guide's own address (both read the database).
   - **Undo all changes** empties `draft`.
 - **Background jobs and the draft**

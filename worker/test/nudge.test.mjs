@@ -124,7 +124,7 @@ test('the words: every language, every email, no em-dash, no gaps, French spaces
   assert.match(es.text, /Cómo moverse/);
   assert.match((await compose('r1', house({ answers: { sourceLang: 'de' } }), { maker: 'm', unsub })).subject, /^your house: \d+ steps/, 'another language: English');
   const live = await compose('live', house({ answers: { sourceLang: 'fr' } }), { maker: 'https://m', unsub });
-  assert.match(live.text, /https:\/\/m\/g\/casa-sol/);
+  assert.match(live.text, /https:\/\/m\/casa-sol\b/); assert.ok(!/\/g\//.test(live.text), 'the guide at /<slug>, no /g/');
   assert.match(live.text, /Here is our guide/, 'the guest message in English too');
   assert.equal(live.attach[0].filename, 'casa-sol-qr.gif');
   assert.ok(live.attach[0].content.length > 1000, 'the QR code');

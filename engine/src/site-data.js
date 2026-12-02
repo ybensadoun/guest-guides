@@ -1,5 +1,5 @@
 // Where a guide's data comes from. Built sites bundle sites/<site>/ at build time (offline-first).
-// The shared viewer (/g/<name>) instead sets window.__GUIDE__ from the database before the app starts.
+// The shared viewer (hellohouse.guide/<name>) instead sets window.__GUIDE__ from the database before the app starts.
 import SITE_FILE from '@site/site.json';
 const G = typeof window !== 'undefined' ? window.__GUIDE__ : null;
 const byName = glob => Object.fromEntries(Object.entries(glob).map(([p, v]) => [p.match(/([\w-]+)\.json$/)[1], v]));

@@ -69,7 +69,7 @@ try {
     if (width === 1280) {
       ok((await page.getAttribute('#stage', 'data-mode')) === 'desktop', `${tag}: the maker at desktop width`);
       const src = await maker.locator('#cmPhoneFrame').getAttribute('src', { timeout: 20000 });
-      ok(/\/g\/sample-city\?preview#s\/transport$/.test(src || ''), `${tag}: its own phone shows the sample house's guide (${src})`);
+      ok(/\/sample-city\?preview#s\/transport$/.test(src || ''), `${tag}: its own phone shows the sample house's guide (${src})`);
       await maker.frameLocator('#cmPhoneFrame').locator('#view').waitFor({ timeout: 20000 });
       await page.waitForTimeout(1500); await sound('play-desktop');
       await page.click('[data-step="1"]'); await maker.locator('h1, h2').filter({ hasText: 'Home page' }).first().waitFor({ timeout: 10000 });
@@ -82,7 +82,7 @@ try {
     }
     const guest = page.frameLocator('#frGuest');
     await guest.locator('#view').waitFor({ timeout: 20000 });
-    ok(/\/g\/sample-city\?preview&lang=en#/.test(await page.getAttribute('#frGuest', 'src')), `${tag}: the guest side is the viewer with the draft`);
+    ok(/\/sample-city\?preview&lang=en#/.test(await page.getAttribute('#frGuest', 'src')), `${tag}: the guest side is the viewer with the draft`);
     await page.waitForTimeout(1500); await sound(width === 1280 ? 'play-phone' : 'play-guest');
     ok(!db.calls.some(c => c[0] === 'guide-POST'), `${tag}: no house is made by playing`);
 

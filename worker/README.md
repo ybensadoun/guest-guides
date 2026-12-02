@@ -57,7 +57,7 @@ Things to do hold only what the host chose (Yohann, 30 Oct 2026: nothing goes in
 3. Uploads the images to the `guide-assets` bucket and saves content and theme to the guide row.
 4. Sets status `published` (or `ready`), or `failed` with a plain message the host sees.
 
-The guide is then at `https://porta-guides.netlify.app/g/<slug>`.
+The guide is then at `https://hellohouse.guide/<slug>`.
 
 ## Finish my guide: a first draft built without losing the host's edits (2 Dec 2026)
 A guide made by the job `first-draft` (below) is marked in its answers (`_fd`) and edited by its host as a draft. When the maker queues it ("Finish my guide", the maker's side is a later step), the build runs exactly as for any guide (research, generator, translation, checks, `holdBack`), and `worker/finish-merge.mjs` merges its result (NEW) with the host's copy (HOST: the row's `draft`, else its `content`) against the first draft itself (BASE: the row's `content`). Five lines of `build()` and `tick()` call it; it never imports the worker. A guide with no `_fd` makes no extra request and is built and saved exactly as before.

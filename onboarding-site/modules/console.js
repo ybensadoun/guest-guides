@@ -313,7 +313,7 @@ ${m.steps.length > 1 ? `<label class="ctl"><span>Step</span>${seg('step', m.step
 const press = (name, val) => $$(`[data-${name}]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[name] === val)));
 const stepNow = () => cur().steps[S.step] || cur().steps[0];
 const makerLang = () => MAKER_LANGS.includes(S.lang) ? S.lang : 'en';
-const guestUrl = (h, screen) => `/g/${encodeURIComponent(h.slug)}?preview&lang=${S.lang}#${screen}`;
+const guestUrl = (h, screen) => `/${encodeURIComponent(h.slug)}?preview&lang=${S.lang}#${screen}`;
 function stageMount() {
   const h = houseNow(), st = stepNow(), stage = $('#stage'), mode = narrow() ? 'small' : S.width;
   stage.dataset.mode = mode; stage.dataset.side = S.side; stage.dataset.house = h.id;
