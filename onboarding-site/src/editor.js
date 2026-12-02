@@ -3,7 +3,7 @@
    (groups, tiles, rail, bottom bar), but each step shows and changes the guide's own content and look.
    Changes save as a draft (guides.draft) that guests never see: Preview shows it to the host, "Publish changes"
    makes it live. Plan and rules: docs/plan-single-editor.md */
-const CM = { on: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set() };
+const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set() };
 const ED_LANGS = { en: 'English', es: 'Español', fr: 'Français', ca: 'Català', de: 'Deutsch', nl: 'Nederlands' };
 const ED_DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
 const ED_FONTS = [['jost', 'Jost'], ['inter', 'Inter'], ['cormorant-garamond', 'Cormorant Garamond'], ['dm-sans', 'DM Sans'], ['dm-serif-display', 'DM Serif Display', [400]], ['fraunces', 'Fraunces'], ['geist', 'Geist'], ['instrument-serif', 'Instrument Serif', [400]], ['nunito', 'Nunito'], ['outfit', 'Outfit'], ['space-grotesk', 'Space Grotesk'], ['bricolage-grotesque', 'Bricolage Grotesque']];
@@ -90,7 +90,9 @@ const CSTEPS = [
   { id: 'nightlife', group: 'area', sec: 'nightlife', when: c => ((c.site || {}).modules || {}).nightlife === true || !!(c.files || {}).nightlife, title: 'Nightlife', sub: c => cmCount(cmLen('files/nightlife/items'), 'place', 'places'), icon: 'moon', tc: 'var(--ink)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
     lead: 'Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night, with a few words from you. We add none of our own.',
     paths: ['content/files/nightlife'], body: () => cmPlaces('files/nightlife/items', 'place') },
-  { id: 'markets', group: 'area', sec: 'markets', title: 'Local markets', sub: c => cmCount(cmLen('files/markets/markets'), 'market', 'markets'), icon: 'bag', tc: 'var(--clay)', ti: '#fff', sh: 'var(--pine)', shape: 'circle', lang: true,
+  // A first draft has no markets yet, and the generator switches their section off until it has some: the step is listed all
+  // the same (unless the host switched markets off in the builder), with its honest line (cmFdLine), as the build adds them.
+  { id: 'markets', group: 'area', sec: 'markets', absent: c => CM.fd && !cmOnSec('markets') && secOn('markets'), title: 'Local markets', sub: c => cmCount(cmLen('files/markets/markets'), 'market', 'markets'), icon: 'bag', tc: 'var(--clay)', ti: '#fff', sh: 'var(--pine)', shape: 'circle', lang: true,
     lead: 'Weekly street markets, covered food markets, flea and antiques markets nearby. The guide shows which ones are on today from the days and hours here.',
     paths: ['content/files/markets'], body: () => cmPlaces('files/markets/markets', 'market') },
   { id: 'events', group: 'area', sec: 'events', title: 'Local events', sub: c => cmCount(cmLen('files/events/items'), 'event', 'events'), icon: 'kite', tc: 'var(--plum)', ti: '#fff', sh: 'var(--sun)', shape: 'circle', lang: true,
@@ -749,14 +751,55 @@ function edParseMaps(url) {
 /* --- Step bodies --- */
 function cmGuide(c) {
   const s = c.site || {}, h = (c.files || {}).house || {}, langs = edLangs();
-  return `<div class="grid">${cf('Guide name', 'site/name', s.name, { hint: 'The title of the guide, and the app name on guests’ phones.' })}${cf('House name on the cover', 'files/house/name', h.name)}
+  return `<div class="grid">${cf('Guide name', 'site/name', s.name, { hint: 'The title of the guide, and the app name on guests’ phones.' })}${CM.fd ? edSlugHTML() : ''}${cf('House name on the cover', 'files/house/name', h.name)}
     ${cf('Text under the link when you share it', s.shareDescription != null ? 'site/shareDescription' : 'site/description', s.shareDescription != null ? s.shareDescription : s.description, { long: true, rows: 2 })}
     ${'listing' in h || !(c.files || {})['house-page'] ? cf('Your listing link', 'files/house/listing', h.listing || '', { type: 'url' }) : ''}</div>
     <div class="f full"><span class="lab">Languages</span><p class="hint">The guide opens in the guest’s phone language when it can. The first one is the main language.</p>
     <div class="chips">${Object.entries(ED_LANGS).map(([k, n]) => { const on = langs.includes(k), miss = on ? edMissing(k) : 0; return `<label class="chip"><input type="checkbox" data-clang="${k}"${on ? ' checked' : ''}${k === langs[0] ? ' disabled' : ''}><span>${n}${k === langs[0] ? ' (main)' : ''}${miss ? ` · ${miss} to translate` : ''}</span></label>`; }).join('')}</div>
-    <div class="cm-row"><button class="btn small" type="button" data-translate${CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? ' disabled' : ''}>Translate missing texts</button><span class="hint" id="edJob">${esc(CM.trDone || '')}</span></div>
+    ${CM.fd ? '<p class="hint">Finishing your guide translates it into the languages you tick.</p></div>' : `<div class="cm-row"><button class="btn small" type="button" data-translate${CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? ' disabled' : ''}>Translate missing texts</button><span class="hint" id="edJob">${esc(CM.trDone || '')}</span></div>
     ${CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? progBar('tr', 'Translation') : ''}
-    <p class="hint">Usually takes a few minutes. Until a text is translated, guests see it in the main language. The translations arrive as changes you preview and publish.</p></div>`;
+    <p class="hint">Usually takes a few minutes. Until a text is translated, guests see it in the main language. The translations arrive as changes you preview and publish.</p></div>`}`;
+}
+// The web address of a first draft (Name and languages, only there: a built guide keeps its address): seen and changed while it
+// is a draft, by the builder's own rule (runtime.js slugNoteHTML: the database says whether it is free, slug_check, with up to
+// three free ones near it; at least 3 letters, no dash at the end). A free one is saved to the row at once, and the phone and
+// Preview follow it; a taken one is refused and the address stays as it was.
+const ED_SLUG = { typed: null, for: '', free: null, options: [], timer: 0 };
+const edSlugNow = () => ED_SLUG.typed != null ? ED_SLUG.typed : CM.g.slug || '';
+function edSlugNoteHTML() {
+  const s = edSlugNow(), pr = !s ? 'Choose an address' : s.length < 3 ? 'At least 3 letters' : /-$/.test(s) ? 'Cannot end with a dash' : '';
+  if (pr) return `<p class="hint err">${esc(pr)}</p>`;
+  if (s === ED_SLUG.for && ED_SLUG.free === false) return `<p class="hint err">${ED_SLUG.options.length ? 'Already taken. These are free:' : 'Already taken. Try another one.'}</p>${ED_SLUG.options.length ? `<div class="slugopts">${ED_SLUG.options.map(o => `<button class="slugopt" type="button" data-cslugopt="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}`;
+  if (s !== CM.g.slug) return '<p class="hint">Checking that it is free…</p>';
+  return `<p class="hint okc">Your guests will open ${esc(GUIDES_AT)}/${esc(s)}</p>`;
+}
+const edSlugHTML = () => `<div class="f full"><label for="c_slug">Web address of your guide</label><p class="hint">The first part is ours, the last part is yours. Short and easy to type works best.</p>
+  <div class="slugbox"><span>${esc(GUIDES_AT)}/</span><input id="c_slug" data-cslug type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(edSlugNow())}" placeholder="villa-mar" maxlength="40"></div><div id="cmSlugNote" aria-live="polite">${edSlugNoteHTML()}</div></div>`;
+const edSlugDraw = () => { const e = document.getElementById('cmSlugNote'); if (e) e.innerHTML = edSlugNoteHTML(); };
+function edSlugInput(t) {
+  const c = cleanSlug(t.value); if (c !== t.value) { const p0 = t.selectionStart; t.value = c; try { t.setSelectionRange(p0, p0); } catch (e) {} }
+  ED_SLUG.typed = c; edSlugDraw(); clearTimeout(ED_SLUG.timer); ED_SLUG.timer = setTimeout(edSlugTry, 400);
+}
+async function edSlugTry() {
+  clearTimeout(ED_SLUG.timer);
+  const s = ED_SLUG.typed; if (s == null || s === CM.g.slug || s.length < 3 || /-$/.test(s)) return edSlugDraw();
+  try {
+    await ensureFresh();
+    const r = await sb('/rest/v1/rpc/slug_check', { method: 'POST', token: SB.key, body: { p_wanted: s, p_town: cleanSlug(v('town')).replace(/-+$/, '') || null, p_guide: CM.g.id } });
+    if (ED_SLUG.typed !== s) return;
+    Object.assign(ED_SLUG, { for: s, free: !!(r && r.free), options: (r && r.options) || [] });
+    if (!ED_SLUG.free) return edSlugDraw();
+    await sb('/rest/v1/guides?id=eq.' + CM.g.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { slug: s } });
+  } catch (e) {
+    if (ED_SLUG.typed !== s) return;
+    if (e.status === 409) Object.assign(ED_SLUG, { for: s, free: false, options: [] });   // taken a moment ago (the unique index)
+    else setSave('err', 'Not saved: ' + niceError(e));
+    return edSlugDraw();
+  }
+  if (ED_SLUG.typed !== s) return;
+  CM.g.slug = GUIDE.slug = A.slug = s; A._slugTouched = true; ED_SLUG.typed = null; queueSave();   // the answers say it too (account.js acctPush)
+  const f = document.getElementById('cmPhoneFrame'); if (f) f.remove();   // the phone loads the guide at its new address
+  render();
 }
 const edCssVar = (css, name) => { const m = css.match(new RegExp(name + '\\s*:\\s*([^;}]+)')); return m ? m[1].trim() : ''; };
 const edBlockOf = css => { const m = css.match(/\/\* editor:start \*\/([\s\S]*?)\/\* editor:end \*\//); return m ? m[1] : ''; };
@@ -1014,7 +1057,7 @@ function cmContactsEnsure() {
 function cmContacts(c) {
   const groups = ((c.files || {}).emergency || {}).groups || [], title = { urgent: 'Urgent', health: 'Health', police: 'Police and roads', town: 'Town and services' };
   if (!groups.length) return '<div class="note"><div>This guide has no contacts yet.</div></div><div><button class="btn small primary cm-add" type="button" data-cmcontacts="1">+ Add the emergency number (112)</button></div>';
-  return groups.map((g, gi) => `<h3 class="cm-h">${esc(title[g.id] || g.id)}</h3><div class="cm-list">${(g.items || []).map((it, i) => cItem(`files/emergency/groups/${gi}/items`, it, i, 'contact')).join('')}</div>
+  return (CM.fd ? cmFdLine('contacts') : '') + groups.map((g, gi) => `<h3 class="cm-h">${esc(title[g.id] || g.id)}</h3><div class="cm-list">${(g.items || []).map((it, i) => cItem(`files/emergency/groups/${gi}/items`, it, i, 'contact')).join('')}</div>
     <button class="btn small cm-add" type="button" data-addit="files/emergency/groups/${gi}/items">+ Add a contact</button>`).join('');
 }
 // A card of the host's own words on the home page (Home page, "Another place", board.js).
@@ -1027,14 +1070,21 @@ function edAddTile(icon) {
   CM.open.add('files/quick/items/' + (q.items.length - 1));
 }
 function cmPlaces(path, what) {
-  const arr = edGet(edC(), edPath(path)) || [];
+  const arr = edGet(edC(), edPath(path)) || [], fdl = CM.fd && CM_FD_LINE[path] ? cmFdLine(path) : '', items = arr.map((it, i) => cItem(path, it, i, what)).join('');
   if (PL_SEC[path] && CM.pfLoaded !== true) pfLoad();   // lookups of a place's facts still running, or done while away
   return `${path === MK_PATH ? heldNote() : ''}${lkList(path, what)}${PL_SEC[path] ? cmUnnamed(path) : ''}${FIND_OF[path] ? cmFindHTML(path) : ''}${arr.length > 8 ? `<div class="f full"><label for="c_filter">Find ${esc(aAn(what))}</label><input id="c_filter" type="text" enterkeyhint="search" autocomplete="off" data-cfilter placeholder="Name or town"></div>` : ''}
-    <div class="cm-list">${arr.map((it, i) => cItem(path, it, i, what)).join('') || `<p class="hint">${PL_SEC[path] ? 'Nothing here yet. Guests see this part of the guide once it holds a place.' : 'Nothing here yet.'}</p>`}</div>
+    ${fdl}${items || !fdl ? `<div class="cm-list">${items || `<p class="hint">${PL_SEC[path] ? 'Nothing here yet. Guests see this part of the guide once it holds a place.' : 'Nothing here yet.'}</p>`}</div>` : ''}
     <div><button class="btn small primary" type="button" data-addit="${path}">+ Add ${esc(aAn(what))}</button></div>
     <p class="hint">A new ${esc(what)} has no pin yet: find it on Google, or paste its Google Maps link. The distance from the house follows the pin.</p>`;
 }
 
+// What only the build fills, in a first draft (account.js fdStart: no research, no markets, no events, Emergencies with 112
+// alone): one honest line where that content will be, instead of a list that looks empty or broken. What the host adds by
+// hand stays theirs, as in any guide.
+const CM_FD_LINE = { 'files/markets/markets': 'The markets near your house are added when you finish your guide, with their days and hours.',
+  'files/events/items': 'The local events during your guests’ stays are added when you finish your guide.',
+  contacts: 'The emergency services near your house are added when you finish your guide. 112 is in it already.' };
+const cmFdLine = k => `<p class="cm-fdl">${esc(CM_FD_LINE[k])}</p>`;
 // Places the build could not name (generate-site.py, "unnamed" beside the file's items: picked on Google or kept in the deck,
 // no words of the host that name them, none in our directory). Never shown to guests, never published nameless: each one
 // waits here, first in its step and under "Needs you", with what is known of it (matched on Google Maps by its id, the
@@ -1999,8 +2049,10 @@ function cmTile(m) {
   const ch = cmChanged(m);
   return `<a class="tile" href="#${m.id}" data-shape="${m.shape}" style="${tileVars(m)}">${ch ? '<span class="pill chk">Changed</span>' : ''}<span class="ic">${I[m.icon] || ''}</span><b>${esc(m.title)}</b><small>${esc(cmSub(m))}</small></a>`;
 }
-const cmPillText = (ch, m) => ch ? 'Changed' : m && cmNeeds(m) ? 'Needs you' : cmLive() ? 'Live' : 'Not published yet';
-const cmFootText = () => cmDirty() ? 'Saved as a draft. Guests see it once you publish.' : 'Changes save as you type, as a draft only you see until you publish.';
+// A first draft: "Changed" still means changed since the guide was made (CM.live is the first draft as the worker wrote it,
+// the host's changes are in the row's draft); nothing says Live or Published, since nothing is or can be yet.
+const cmPillText = (ch, m) => ch ? 'Changed' : m && cmNeeds(m) ? 'Needs you' : CM.fd ? 'Not finished yet' : cmLive() ? 'Live' : 'Not published yet';
+const cmFootText = () => CM.fd ? 'Changes save as you type. Only you can see your guide until it is finished.' : cmDirty() ? 'Saved as a draft. Guests see it once you publish.' : 'Changes save as you type, as a draft only you see until you publish.';
 function cmLangBar(langs) {
   return `<div class="cm-langbar"><div class="cm-lang"><label for="c_lang">You are editing in</label><select id="c_lang" data-cmlang translate="no">${langs.map(l => `<option value="${l}"${CM.lang === l ? ' selected' : ''}>${ED_LANGS[l]}</option>`).join('')}</select></div>
     <p class="hint cm-langhint">A text you change here changes in the other languages too while they still had the same words. Translated texts stay as they are.</p></div>`;
@@ -2010,7 +2062,7 @@ function cmStepHTML(m) {
   return `<div class="split has-phone">${railHTML(m.id)}<div class="col">
     <section class="mhead" style="${tileVars(m)}"><div class="row1"><span class="pill ${ch ? 'chk' : cmNeeds(m) ? 'new' : 'done'}" id="cmPill">${esc(cmPillText(ch, m))}</span></div><h1>${esc(m.title)}</h1><p>${esc(m.lead)}</p></section>
     <section class="card">${m.lang && langs.length > 1 ? cmLangBar(langs) : ''}<div class="edz">${m.body(edC())}</div>
-      <div class="foot"><p class="todo" id="cmFoot">${esc(cmFootText())}</p><div class="row"><a class="btn small" href="${esc(cmPreviewUrl())}" target="_blank" rel="noopener" data-cpreview>${I.eye}Preview</a><a class="btn small primary" href="#publish" id="cmGoPub"${cmDirty() ? '' : ' hidden'}>Review and publish</a></div></div></section></div>${cmPhoneHTML(m.id)}</div>`;
+      <div class="foot"><p class="todo" id="cmFoot">${esc(cmFootText())}</p><div class="row"><a class="btn small" href="${esc(cmPreviewUrl())}" target="_blank" rel="noopener" data-cpreview>${I.eye}Preview</a><a class="btn small primary" href="#publish" id="cmGoPub"${cmDirty() && !CM.fd ? '' : ' hidden'}>Review and publish</a></div></div></section></div>${cmPhoneHTML(m.id)}</div>`;
 }
 function cmPublishHTML() {
   const ch = cmSteps().filter(cmChanged), dirty = cmDirty(), url = cmLiveUrl(), miss = cmNameless(edC());
@@ -2024,6 +2076,21 @@ function cmPublishHTML() {
       <div class="foot"><div class="row"><a class="btn" href="${esc(cmPreviewUrl())}" target="_blank" rel="noopener" data-cpreview>${I.eye}Preview</a>${dirty || !cmLive() ? `<button class="btn primary" type="button" data-cpublish>${I.send}${cmLive() ? 'Publish changes' : 'Publish my guide'}</button>` : ''}</div>
         ${dirty ? `<div class="cm-row"><button class="btn small" type="button" data-cdiscard>Undo all changes</button><p class="hint">Goes back to the guide guests see now.</p></div>` : ''}</div></section>
     ${cmLive() ? `<section class="card"><div class="cm-row"><button class="btn small" type="button" data-cunpublish>Unpublish</button><p class="hint">Takes the guide offline: guests can no longer open it. Nothing is deleted, and you can publish it again any time.</p></div></section>` : ''}</div>${cmPhoneHTML('publish')}</div>`;
+}
+// A first draft's last page (account.js fdStart, behind its test switch): in Publish's place, one main action, Finish my guide,
+// and what finishing adds. Disabled for now: the build would rebuild the guide from the answers and lose what the host
+// edited, until the next step teaches it to merge; it queues nothing (cmPublish and acctQueueBuild refuse a first draft too).
+function cmFinishHTML() {
+  const url = `${location.origin}/g/${CM.g.slug}`, dirty = cmDirty();
+  return `<div class="split has-phone">${railHTML('publish')}<div class="col">
+    <section class="mhead" style="--tc:var(--ink);--ti:var(--paper);--sh:var(--sun)"><h1>Finish my guide</h1>
+      <p>This is your guide as it is now. Only you can see it until it is finished.</p></section>
+    <section class="card">
+      <div class="cm-urlrow"><p class="hint">Once it is finished, guests open <a href="${esc(url)}" target="_blank" rel="noopener" style="white-space:nowrap">${esc(url.replace(/^https?:\/\//, ''))}</a></p></div>
+      <div class="foot cm-fin"><div class="row"><a class="btn" href="${esc(cmPreviewUrl())}" target="_blank" rel="noopener" data-cpreview>${I.eye}Preview</a><button class="btn primary" type="button" id="cmFinish" disabled aria-describedby="cmFinAdds cmFinWhy">${I.send}Finish my guide</button></div>
+        <p class="hint" id="cmFinAdds">Finishing adds the markets, the events, the emergency contacts and your guests’ languages.</p>
+        <p class="hint" id="cmFinWhy">Finishing a guide made this way comes in the next step.</p>
+        ${dirty ? `<div class="cm-row"><button class="btn small" type="button" data-cdiscard>Undo all changes</button><p class="hint">Goes back to your guide as it was first made.</p></div>` : ''}</div></section></div>${cmPhoneHTML('publish')}</div>`;
 }
 const cmIsPage = r => r === 'publish' || cmSteps().some(m => m.id === r);
 /* The phone next to every step (from 1240 px wide), as in the builder. Here it is the guide itself: the shared viewer with
@@ -2052,10 +2119,10 @@ function cmPhoneOn() {
 }
 function cmPhoneRefresh() { const f = document.getElementById('cmPhoneFrame'); if (!f) return; try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; } }
 addEventListener('resize', () => { if (CM.on) cmPhoneOn(); });
-function cmPageHTML(r) { const m = cmSteps().find(x => x.id === r); return m ? cmStepHTML(m) : cmPublishHTML(); }
+function cmPageHTML(r) { const m = cmSteps().find(x => x.id === r); return m ? cmStepHTML(m) : CM.fd ? cmFinishHTML() : cmPublishHTML(); }
 // No overview page: the editor opens on the step the host was on last time in this guide (remembered on this device), else the first.
 const CM_LAST = 'porta-editor-step-v1';
-function cmStart() { let id = ''; try { id = (JSON.parse(localStorage.getItem(CM_LAST) || '{}') || {})[CM.g.id] || ''; } catch (e) {} return cmIsPage(id) ? id : (cmSteps()[0] || { id: 'publish' }).id; }
+function cmStart() { let id = ''; try { id = (JSON.parse(localStorage.getItem(CM_LAST) || '{}') || {})[CM.g.id] || ''; } catch (e) {} return cmIsPage(id) ? id : ((CM.fd && cmOrder()[0]) || cmSteps()[0] || { id: 'publish' }).id; }   // a first draft: the first step that needs the host
 function cmRemember(r) { try { const o = JSON.parse(localStorage.getItem(CM_LAST) || '{}') || {}; if (o[CM.g.id] !== r) { o[CM.g.id] = r; localStorage.setItem(CM_LAST, JSON.stringify(o)); } } catch (e) {} }
 // Rail and bottom bar (nav.js asks for these while CM.on)
 // What only the host can tell us and the guide still lacks: listed first, as "Needs you" (docs/plan-fast-builder.md).
@@ -2076,18 +2143,18 @@ function cmStepList(cur) {
   const need = cmSteps().filter(cmNeeds);
   const dirty = cmDirty();
   const url = cmLiveUrl();
-  return `<div class="si-guide"><b>${esc((edC().site || {}).name || CM.g.slug)}</b><small>${cmLive() ? `Live: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a>` : 'Not published yet'}</small></div>
+  return `<div class="si-guide"><b>${esc((edC().site || {}).name || CM.g.slug)}</b><small>${CM.fd ? 'Not finished yet: only you can see it' : cmLive() ? `Live: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a>` : 'Not published yet'}</small></div>
     ${need.length ? `<p class="sg">Needs you</p>${need.map(item).join('')}` : ''}
     ${GROUPS.map(([g, gt]) => { const ms = cmSteps().filter(m => m.group === g && !cmNeeds(m)); return ms.length ? `<p class="sg">${gt}</p>${ms.map(item).join('')}` : ''; }).join('')}
-    <p class="sg">Finish</p><a class="si s-${dirty ? 'chk' : 'done'} send" href="#publish"${cur === 'publish' ? ' aria-current="step"' : ''}><span class="sic">${I.send}</span><span class="st">Publish changes</span><span class="sl">${dirty ? 'Waiting' : cmLive() ? 'Live' : ''}</span></a>`;
+    <p class="sg">Finish</p><a class="si s-${CM.fd ? 'new' : dirty ? 'chk' : 'done'} send" href="#publish"${cur === 'publish' ? ' aria-current="step"' : ''}><span class="sic">${I.send}</span><span class="st">${CM.fd ? 'Finish my guide' : 'Publish changes'}</span><span class="sl">${CM.fd ? '' : dirty ? 'Waiting' : cmLive() ? 'Live' : ''}</span></a>`;
 }
 function cmNavbar(cur) {
   const order = [...cmOrder().map(m => m.id), 'publish'], i = order.indexOf(cur), prev = order[i - 1], next = order[i + 1];
-  const t = id => id === 'publish' ? 'Publish changes' : (cmSteps().find(m => m.id === id) || {}).title;
+  const t = id => id === 'publish' ? (CM.fd ? 'Finish my guide' : 'Publish changes') : (cmSteps().find(m => m.id === id) || {}).title;
   return `<div class="nbin">
     ${prev ? `<a class="nb ghost" href="#${prev}" aria-label="Back to ${esc(t(prev))}">${BACK}<span class="hide-s">${esc(t(prev))}</span></a>` : '<span></span>'}
     <button class="nb count" type="button" id="openSteps" aria-haspopup="dialog"><b>${i + 1}</b> of ${order.length}<i class="chev" aria-hidden="true"></i></button>
-    ${next ? `<a class="nb primary" href="#${next}"><span>Next</span>${ARROW}</a>` : cmDirty() || !cmLive() ? `<button class="nb primary" type="button" data-cpublish><span>Publish</span>${CHECK}</button>` : '<span></span>'}</div>`;
+    ${next ? `<a class="nb primary" href="#${next}"><span>Next</span>${ARROW}</a>` : CM.fd ? '<span></span>' : cmDirty() || !cmLive() ? `<button class="nb primary" type="button" data-cpublish><span>Publish</span>${CHECK}</button>` : '<span></span>'}</div>`;
 }
 // While typing: only the "Changed" marks move, the page stays as it is.
 function cmMarks() {
@@ -2097,12 +2164,12 @@ function cmMarks() {
     const m = cmSteps().find(x => x.id === route()), p = document.getElementById('cmPill');
     if (m && p) { const ch = cmChanged(m); p.className = 'pill ' + (ch ? 'chk' : cmNeeds(m) ? 'new' : 'done'); p.textContent = cmPillText(ch, m); }
     const f = document.getElementById('cmFoot'); if (f) f.textContent = cmFootText();
-    const g = document.getElementById('cmGoPub'); if (g) g.hidden = !cmDirty();
+    const g = document.getElementById('cmGoPub'); if (g) g.hidden = !cmDirty() || CM.fd;
   }, 250);
 }
 
 /* --- Saving the draft, publishing, undoing --- */
-const cmSaveText = () => cmDirty() ? (cmLive() ? 'Live, latest changes not published yet' : 'Draft saved, not live yet') : cmLive() ? 'Everything is live' : 'Saved, not published';
+const cmSaveText = () => CM.fd ? 'Saved, only you can see it' : cmDirty() ? (cmLive() ? 'Live, latest changes not published yet' : 'Draft saved, not live yet') : cmLive() ? 'Everything is live' : 'Saved, not published';
 function cmQueue() { cmListsLive(edC()); hbTidy(); setSave('busy', 'Saving…'); clearTimeout(CM.timer); CM.timer = setTimeout(cmSave, 900); cmMarks(); }
 async function cmSave() {
   clearTimeout(CM.timer); CM.timer = null;
@@ -2175,6 +2242,7 @@ const cmNamelessText = miss => { const n = miss.reduce((s, x) => s + x.n, 0);
 // entries with no name (an error that names them, e.miss), then copied into the guide. o.keep: the guide stays published
 // or not as it is (the ready screen adds the places a host kept; it never publishes a guide held back for review).
 async function cmPublishNow(o = {}) {
+  if (CM.fd) throw new Error('Finishing a guide made this way comes in the next step.');   // a first draft is never published (cmFinishHTML)
   clearTimeout(CM.timer); while (CM.saving) await CM.saving;
   if (cmTidy(CM.g.content)) CM.open.clear();   // empty entries never go live (and leave the draft too)
   cmListsLive(CM.g.content);   // a list with a named entry is live
@@ -2190,6 +2258,7 @@ async function cmPublishNow(o = {}) {
   setSave('ok', cmSaveText());
 }
 async function cmPublish(btn) {
+  if (CM.fd) return;   // a first draft: Finish my guide, not yet (cmFinishHTML)
   if (btn) btn.disabled = true;
   try { await cmPublishNow(); toast(cmLive() ? 'Published. Guests see it now.' : 'Saved, but not published. Try again.'); render(); }
   catch (e) { if (btn) btn.disabled = false; if (e.miss) { toast(e.message); render(); } else toast('Not published: ' + niceError(e)); }
@@ -2362,6 +2431,7 @@ function edApplyDesign(kind, el) {
 const inEd = t => CM.on && t.closest && t.closest('.edz');
 document.addEventListener('input', e => {
   const t = e.target; if (!inEd(t)) return;
+  if (t.dataset.cslug !== undefined) return edSlugInput(t);   // a first draft's web address
   if (t.dataset.cprice) return plPrice(t);
   if (t.dataset.ckq !== undefined) return kFilter(t);   // a kind grid's search: filters in place, nothing saved, no redraw
   if (t.dataset.p) return edEdit(t);
@@ -2406,6 +2476,7 @@ document.addEventListener('click', e => {
   if (d.cunpublish !== undefined) return cmUnpublish(t);
   if (d.cdiscard !== undefined) return cmDiscard(t);
   if (!t.closest('.edz')) return;
+  if (d.cslugopt) { ED_SLUG.typed = d.cslugopt; const i = document.getElementById('c_slug'); if (i) i.value = d.cslugopt; edSlugDraw(); return edSlugTry(); }   // a free address offered
   // A place's fact changed by hand (its kind, the hours or Open 24 hours, Book ahead) is the host's: no source said for it.
   { const own = d.ckind ? [d.ckind, 'kind'] : d.cflag && d.f === 'book' ? [d.cflag, 'book'] : d.cseason && /\/season$/.test(d.cseason) ? [d.cseason, 'season'] : d.callyear ? [d.callyear, 'season'] : d.calways || d.daytog || d.cseason || d.addsch ? [d.calways || d.daytog || d.cseason || d.addsch, 'schedule']
       : d.cdel && /\/schedule\/\d+$/.test(d.cdel) ? [d.cdel, 'schedule'] : null; if (own) plMine(...own); }
@@ -2512,9 +2583,13 @@ document.addEventListener('click', e => {
 
 /* --- Start: a guide that exists opens here instead of the questions --- */
 const CM_OPENED_ON = decodeURIComponent(location.hash.slice(1));
+// A first draft (account.js fdStart, behind its test switch): a row still status draft whose content the worker's first-draft
+// job wrote, marked in its answers (_fd). It opens here too, CM.fd: nothing in it is published or can be yet (cmFinishHTML).
+const cmFirstDraft = g => !!g && g.status === 'draft' && !!(A._house === g.id ? A._fd : (g.answers || {})._fd);
 function cmInit() {
-  const g = GUIDE;
-  if (!g || !g.content || !g.content.site || !(g.origin === 'imported' || ['ready', 'approved', 'published'].includes(g.status))) return;
+  const g = GUIDE, fd = cmFirstDraft(g);
+  if (!g || !g.content || !g.content.site || !(fd || g.origin === 'imported' || ['ready', 'approved', 'published'].includes(g.status))) return;
+  CM.fd = fd;
   const d = g.draft && g.draft.content ? g.draft : null;
   CM.live = { content: g.content, theme: g.theme || {} };
   CM.g = { id: g.id, slug: g.slug, status: g.status, origin: g.origin, content: cmClone(d ? d.content : g.content), theme: cmClone(d ? d.theme || {} : g.theme || {}) };
@@ -2837,6 +2912,9 @@ function cmInit() {
 .hero #bheld p{margin:0;font-size:15.5px;line-height:1.5}
 .hero #bheld .hd-n{font-weight:600}
 .hero #bheld .hd-g{opacity:.85}
+.cm-fdl{margin:0;padding:2px 0 2px 12px;box-shadow:inset 3px 0 0 var(--line);font-size:15px;line-height:1.5;color:var(--muted)}   /* a first draft: what finishing adds there (cmFdLine) */
+#cmSlugNote{display:flex;flex-direction:column;gap:8px}#cmSlugNote p{overflow-wrap:anywhere}
+.cm-fin .hint{margin:0}
 .cm-lkgo{display:inline;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}
 .cmi{scroll-margin-top:16px}
 .pl-l .pl-ally{display:block;margin-top:2px}`;

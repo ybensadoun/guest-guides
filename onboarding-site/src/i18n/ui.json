@@ -6287,6 +6287,96 @@
 "es": "Aún sin publicar",
 "fr": "Pas encore publié"
 },
+"Not finished yet": {
+"ca": "Encara no està acabada",
+"es": "Aún sin terminar",
+"fr": "Pas encore terminé"
+},
+"Not finished yet: only you can see it": {
+"ca": "Encara no està acabada: només la veus tu",
+"es": "Aún sin terminar: solo la ves tú",
+"fr": "Pas encore terminé : vous seul le voyez"
+},
+"Changes save as you type. Only you can see your guide until it is finished.": {
+"ca": "Els canvis es desen mentre escrius. Només tu veus la teva guia fins que estigui acabada.",
+"es": "Los cambios se guardan mientras escribes. Solo tú ves tu guía hasta que esté terminada.",
+"fr": "Les modifications s’enregistrent pendant la saisie. Vous seul voyez votre guide jusqu’à ce qu’il soit terminé."
+},
+"Saved, only you can see it": {
+"ca": "Desat, només la veus tu",
+"es": "Guardado, solo la ves tú",
+"fr": "Enregistré, vous seul le voyez"
+},
+"Finish my guide": {
+"ca": "Acaba la meva guia",
+"es": "Terminar mi guía",
+"fr": "Terminer mon guide"
+},
+"This is your guide as it is now. Only you can see it until it is finished.": {
+"ca": "Aquesta és la teva guia tal com és ara. Només la veus tu fins que estigui acabada.",
+"es": "Esta es tu guía tal como está ahora. Solo la ves tú hasta que esté terminada.",
+"fr": "Voici votre guide tel qu’il est maintenant. Vous seul le voyez jusqu’à ce qu’il soit terminé."
+},
+"Once it is finished, guests open": {
+"ca": "Un cop acabada, els hostes obren",
+"es": "Una vez terminada, los huéspedes abren",
+"fr": "Une fois terminé, les voyageurs ouvrent"
+},
+"Finishing adds the markets, the events, the emergency contacts and your guests’ languages.": {
+"ca": "En acabar-la s’hi afegeixen els mercats, les festes i esdeveniments, els contactes d’emergència i els idiomes dels teus hostes.",
+"es": "Al terminarla se añaden los mercados, las fiestas y eventos, los contactos de emergencia y los idiomas de tus huéspedes.",
+"fr": "Le terminer ajoute les marchés, les fêtes et événements, les contacts d’urgence et les langues de vos voyageurs."
+},
+"Finishing a guide made this way comes in the next step.": {
+"ca": "Acabar una guia feta així arriba en el pas següent.",
+"es": "Terminar una guía hecha así llega en el siguiente paso.",
+"fr": "Terminer un guide fait ainsi arrive à la prochaine étape."
+},
+"Goes back to your guide as it was first made.": {
+"ca": "Torna a la guia tal com es va fer al principi.",
+"es": "Vuelve a la guía tal como se hizo al principio.",
+"fr": "Revient au guide tel qu’il a été fait au départ."
+},
+"Finishing your guide translates it into the languages you tick.": {
+"ca": "En acabar la guia, es tradueix als idiomes que marquis.",
+"es": "Al terminar tu guía, se traduce a los idiomas que marques.",
+"fr": "Terminer votre guide le traduit dans les langues que vous cochez."
+},
+"The markets near your house are added when you finish your guide, with their days and hours.": {
+"ca": "Els mercats a prop de casa teva s’afegeixen quan acabes la guia, amb els seus dies i horaris.",
+"es": "Los mercados cerca de tu casa se añaden cuando terminas tu guía, con sus días y horarios.",
+"fr": "Les marchés près de votre maison sont ajoutés quand vous terminez votre guide, avec leurs jours et horaires."
+},
+"The local events during your guests’ stays are added when you finish your guide.": {
+"ca": "Les festes i esdeveniments durant les estades dels teus hostes s’afegeixen quan acabes la guia.",
+"es": "Las fiestas y eventos durante las estancias de tus huéspedes se añaden cuando terminas tu guía.",
+"fr": "Les fêtes et événements pendant les séjours de vos voyageurs sont ajoutés quand vous terminez votre guide."
+},
+"The emergency services near your house are added when you finish your guide. 112 is in it already.": {
+"ca": "Els serveis d’emergència a prop de casa teva s’afegeixen quan acabes la guia. El 112 ja hi és.",
+"es": "Los servicios de emergencia cerca de tu casa se añaden cuando terminas tu guía. El 112 ya está.",
+"fr": "Les services d’urgence près de votre maison sont ajoutés quand vous terminez votre guide. Le 112 y est déjà."
+},
+"Setting up your guide…": {
+"ca": "Preparant la teva guia…",
+"es": "Preparando tu guía…",
+"fr": "Préparation de votre guide…"
+},
+"Copying your photos…": {
+"ca": "Copiant les teves fotos…",
+"es": "Copiando tus fotos…",
+"fr": "Copie de vos photos…"
+},
+"Writing your guide…": {
+"ca": "Escrivint la teva guia…",
+"es": "Escribiendo tu guía…",
+"fr": "Rédaction de votre guide…"
+},
+"Opening your guide…": {
+"ca": "Obrint la teva guia…",
+"es": "Abriendo tu guía…",
+"fr": "Ouverture de votre guide…"
+},
 "Note for guests": {
 "ca": "Nota per als hostes",
 "es": "Nota para los huéspedes",

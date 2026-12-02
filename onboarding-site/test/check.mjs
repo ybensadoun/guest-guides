@@ -236,7 +236,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5294,6 +5294,178 @@ async function gHostTest() {
     ok(`host test, the phone's rubbish page at ${w} px: a kind's name is whole in its title, the host's words as typed under it`, (rows || []).some(r => /\(.*,.*\)/.test(r.b) && /Right next to the local social\. On Sundays it is full\./.test(r.all.replace(r.b, ''))), JSON.stringify(rows).slice(0, 300));
     await p.screenshot({ path: join(HT, `7-rubbish-phone-${w}.png`) });
     ok(`host test, the phone's rubbish page at ${w} px: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
+
+// ---- The first draft, behind its test switch (2 Dec 2026, account.js fdStart; worker/first-draft.mjs makes it) ----
+// The database here keeps the rows the page writes and plays the worker's job: each look at the job moves it one message on
+// (FD_STEPS), and at done the row gets the guide the job writes: the editor's guide (E) as the generator makes it with no
+// research, in the one language of the answers, no markets file and markets off, no events file, Emergencies with 112 alone.
+const FD_JOB = '00000000-0000-0000-0000-0000000fd001', FD_UID = '00000000-0000-0000-0000-0000000070fd';
+const FD_STEPS = { done: [['queued', null], ['running', 'Setting up your guide'], ['running', 'Copying your photos'], ['running', 'Writing your guide'], ['done', 'Your guide is ready to look at']],
+  failed: [['queued', null], ['running', 'Setting up your guide'], ['failed', 'Your guide could not be set up just now']], silent: [['queued', null]] };
+const fdContent = lang => {
+  const c = JSON.parse(JSON.stringify(E.content)), f = c.files = c.files || {};
+  c.site.languages = [lang]; delete f.markets; delete f.events; c.private = {};
+  c.site.modules = { ...(c.site.modules || {}), markets: false, events: true };
+  for (const r of ((f.sections || {}).sections || [])) if (r.id === 'markets' || r.id === 'events') r.status = 'soon';
+  const g = ((f.emergency || {}).groups || [])[0]; f.emergency = { ...(f.emergency || {}), groups: g ? [{ ...g, items: (g.items || []).slice(0, 1) }] : [] };
+  return c;
+};
+const FD_PICS = env.FD_PICS || join(SHOTS, 'first-draft');
+const fdCtx = async (w, h, lang, o = {}) => {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } }), rows = {}, calls = [], jobs = [], patches = [], views = [];
+  ctx.taken = new Set(o.taken || []); ctx.hold = 0;
+  if (o.row) rows[o.row.id] = { ...o.row, owner: FD_UID };
+  const job = { status: 'queued', message: null, created_at: null, guide: null, n: 0, steps: FD_STEPS[o.job || 'done'] };
+  const step = () => { if (ctx.hold && job.n >= ctx.hold) return; job.n = Math.min(job.n + 1, job.steps.length - 1); [job.status, job.message] = job.steps[job.n];
+    if (job.status === 'done' && rows[job.guide] && !rows[job.guide].content) Object.assign(rows[job.guide], { content: fdContent(lang), theme: JSON.parse(JSON.stringify(E.theme || {})) }); };
+  const session = o.session ? JSON.stringify({ access_token: 'tk', refresh_token: 'rt', expires_at: Math.floor(Date.now() / 1000) + 86400, user: { id: FD_UID, email: 'visitor@example.org' } }) : null;
+  await ctx.addInitScript(([lang, seed, session]) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); if (lang) localStorage.setItem('porta-lang-v1', lang); if (seed) localStorage.setItem('porta-onboarding-v1', seed); if (session) localStorage.setItem('porta-auth-v1', session); }, [lang, o.seed || null, session]);
+  await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
+    if (u.host === 'editor.test' && u.pathname === '/api/listing') return listing(route, JSON.parse(req.postData() || '{}'));
+    if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) { views.push(u.pathname + u.search); return fakeGuide(route); }
+    if (u.host === 'editor.test' && req.method() === 'POST' && u.pathname === '/') { calls.push('form ' + (new URLSearchParams(req.postData() || '').get('form-name') || 'file')); return route.fulfill({ status: 200, body: '' }); }
+    if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
+    if (u.origin !== SB) return route.continue();
+    if (u.pathname === '/auth/v1/settings') return json(route, { external: { google: true, email: true } });
+    if (u.pathname === '/auth/v1/signup' || u.pathname === '/auth/v1/token') { calls.push(u.pathname.split('/').pop()); return json(route, { access_token: 'tk', refresh_token: 'rt', expires_in: 3600, user: { id: FD_UID, email: 'visitor@example.org' } }); }
+    if (u.pathname.startsWith('/auth/v1/user')) return json(route, { id: FD_UID, email: 'visitor@example.org', created_at: new Date().toISOString() });
+    if (u.pathname === '/rest/v1/rpc/start_area_research') return json(route, { ok: true, id: AREA_ID, status: 'queued' });
+    if (u.pathname === '/rest/v1/rpc/area_research_status') return json(route, { status: 'done', result: { markets: AREA_MARKETS, todo: AREA_TODO } });
+    if (u.pathname === '/rest/v1/rpc/slug_check') return slugAnswer(route, JSON.parse(req.postData() || '{}'), ctx.taken);
+    if (u.pathname.startsWith('/rest/v1/guide_jobs')) {
+      if (req.method() === 'POST') { const b = JSON.parse(req.postData() || '{}'); calls.push('job ' + b.kind);
+        if (b.kind !== 'first-draft') return json(route, [{ id: JOB_ID, status: 'queued' }]);
+        const g = rows[b.guide_id] || {}; jobs.push({ body: b, slug: g.slug, fd: (g.answers || {})._fd });
+        Object.assign(job, { guide: b.guide_id, created_at: new Date(Date.now() - (o.oldJob || 0)).toISOString() }); return json(route, [{ id: FD_JOB, status: 'queued' }]); }
+      if (u.search.includes('kind=eq.first-draft')) return json(route, job.created_at ? [{ id: FD_JOB, status: job.status, message: job.message, created_at: job.created_at }] : []);
+      if (u.search.includes('id=eq.' + FD_JOB)) { calls.push('look'); step(); return json(route, [{ status: job.status, message: job.message }]); }
+      if (u.search.includes('id=eq.' + JOB_ID)) return json(route, [{ status: 'running' }]);
+      return json(route, []);
+    }
+    if (u.pathname.startsWith('/rest/v1/guides')) {
+      const id = (u.search.match(/id=eq\.([0-9a-f-]+)/) || [])[1];
+      if (req.method() === 'POST') { const b = JSON.parse(req.postData() || '{}'), r = { id: '00000000-0000-0000-0000-0000000fd10' + Object.keys(rows).length, owner: FD_UID, answers: b.answers || {}, status: 'draft', slug: null, origin: null, content: null, theme: null, draft: null }; rows[r.id] = r; calls.push('new house'); return json(route, [r]); }
+      if (req.method() === 'PATCH') { const b = JSON.parse(req.postData() || '{}'); patches.push(b); if ('status' in b) calls.push('status ' + b.status);
+        if (b.slug && ctx.taken.has(b.slug)) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'duplicate key value violates unique constraint' }) });
+        if (rows[id]) Object.assign(rows[id], b); return json(route, rows[id] ? [rows[id]] : []); }
+      if (/select=id(%2C|,)slug/.test(u.search)) return json(route, Object.values(rows).map(r => ({ id: r.id, slug: r.slug, status: r.status })));
+      return json(route, rows[id] ? [JSON.parse(JSON.stringify(rows[id]))] : []);
+    }
+    return json(route, u.pathname.startsWith('/auth/') ? {} : []); });
+  const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+  return { ctx, p, errors, rows, calls, jobs, patches, views, job };
+};
+// The link on the first page (q: the address's own query), the guide written, then Save my guide and an account by email.
+const fdSave = async (p, q = '') => {
+  await p.goto('http://editor.test/' + q); await p.waitForSelector('#acUrl', { timeout: 15000 }).catch(() => {});
+  await p.fill('#acUrl', 'https://www.airbnb.com/rooms/12345678'); await p.click('#acct .go');
+  await p.waitForSelector('#yoursTx button[data-acctnow="signup"]', { timeout: 8000 }).catch(() => {}); await settle(p, 1200);
+  const reloaded = nextLoad(p); await p.click('#yoursTx button[data-acctnow]'); await signUp(p); await reloaded;
+  await p.waitForSelector('#yoursTx, .mhead h1', { timeout: 10000 }).catch(() => {});
+};
+// Every line the wait shows, as it comes (a page's own record, read later).
+const fdLines = p => p.evaluate(() => { window.__fdSeen = []; const look = () => { const e = document.querySelector('#yoursTx .yours-st span:last-child'), t = e && e.textContent.trim(); if (t && window.__fdSeen[window.__fdSeen.length - 1] !== t) window.__fdSeen.push(t); };
+  look(); new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+// The editor is on when its step pill is there (cmStepHTML); on a first draft when its Finish row is the one with nothing waiting and no Publish.
+const fdState = p => p.evaluate(() => ({ hash: location.hash, on: !!document.getElementById('cmPill') || !!document.getElementById('cmFinish'), fd: !!document.querySelector('.rail a.si.send.s-new') && !document.querySelector('[data-cpublish]'), line: ((document.querySelector('#yoursTx .yours-st') || {}).textContent || '').trim(), step: !!document.querySelector('.mhead h1'), builder: !!document.querySelector('[data-k="guideName"]'), mark: (JSON.parse(localStorage.getItem('porta-onboarding-v1') || '{}').A || {})._fd }));
+const FD_SAY = { en: { set: 'Setting up your guide…', copy: 'Copying your photos…', write: 'Writing your guide…' }, es: { set: 'Preparando tu guía…', copy: 'Copiando tus fotos…', write: 'Escribiendo tu guía…' }, fr: { set: 'Préparation de votre guide…', copy: 'Copie de vos photos…', write: 'Rédaction de votre guide…' } };
+async function gFirstDraft() {
+  mkdirSync(FD_PICS, { recursive: true });
+  // ---- With the switch: from the link to the editor on the first draft ----
+  for (const [lang, w, h] of [['en', 1280, 860], ['es', 1280, 860], ['es', 360, 780], ['fr', 1280, 860], ['fr', 360, 780]]) {
+    const tag = `${lang}, ${w} px`, pic = lang === 'es' ? n => p.screenshot({ path: join(FD_PICS, `${lang}-${w}-${n}.png`), fullPage: w < 900 }) : async () => {}, S = FD_SAY[lang];
+    const { ctx, p, errors, rows, calls, jobs, patches, views } = await fdCtx(w, h, lang);
+    await fdSave(p, '?firstdraft=1'); await fdLines(p);
+    const s0 = await fdState(p);
+    ok(`first draft, ${tag}: once saved, the host stays on "This is your guide" with the house in the phone, one line saying the guide is being set up, no step`, s0.hash === '#yours' && !s0.step && s0.line === S.set && !!(await p.$('#phoneFrame')) && !!(await p.$('#yoursTx .btn[aria-disabled="true"]')), JSON.stringify(s0));
+    const c = await yoursClear(p); ok(`first draft, ${tag}: the wait has nothing overlapping or cut, no sideways scroll`, !c.length, c.join('; '));
+    await pic('1-wait');
+    ok(`first draft, ${tag}: the job is inserted once, for this guide and of kind first-draft, after the row has its web address and the mark`, jobs.length === 1 && cmpSame(Object.keys(jobs[0].body).sort(), ['guide_id', 'kind']) && jobs[0].body.kind === 'first-draft' && !!rows[jobs[0].body.guide_id] && !!jobs[0].slug && jobs[0].fd === 1 && calls.filter(x => x === 'new house').length === 1, JSON.stringify(jobs));
+    await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    const seen = await p.evaluate(() => window.__fdSeen || []);
+    ok(`first draft, ${tag}: the line follows the job's messages in the maker's language, no percentage`, seen.includes(S.set) && seen.includes(S.copy) && seen.includes(S.write) && !seen.some(x => /%|\d/.test(x)), seen.join(' | '));
+    const row = rows[jobs[0] && jobs[0].body.guide_id] || {}, s1 = await fdState(p);
+    ok(`first draft, ${tag}: done, the editor opens on the draft, on the first step that needs the host (Wi-Fi)`, s1.on && s1.fd && s1.hash === '#wifi' && s1.step, JSON.stringify(s1));
+    if (w >= 1240) { const src = await p.$eval('#cmPhoneFrame', f => f.getAttribute('src')).catch(() => '');
+      ok(`first draft, ${tag}: the phone is the real guide, the viewer at the guide's address with its draft`, src.includes(`/g/${row.slug}?preview`) && views.some(v => v === `/g/${row.slug}?preview`), src); }
+    ok(`first draft, ${tag}: the research of the area starts as today`, calls.includes('job research'), calls.join(', '));
+    await pic('2-first-step');
+    const words = await p.evaluate(() => [document.querySelector('.rail nav, #navbar') && document.querySelector('.rail nav').innerText, document.getElementById('navbar').innerText, document.getElementById('saveState').innerText, (document.getElementById('cmPill') || {}).textContent].join(' | '));
+    if (lang === 'en') ok(`first draft, ${tag}: the list says the guide is not finished yet; never Live, Published or Publish changes`, /Not finished yet: only you can see it/.test(words) && /Finish my guide/.test(words) && !/\bLive\b|Publish|Everything is live/.test(words), words.replace(/\s+/g, ' ').slice(0, 400));
+    ok(`first draft, ${tag}: no Publish button anywhere on the step`, !(await p.$('[data-cpublish]')) && !(await p.isVisible('#cmGoPub').catch(() => false)));
+    // a change goes to the row's draft
+    await go(p, '#guide'); await p.fill('[data-p="site/name"]', 'Casa de prueba'); await settle(p, 1600);
+    ok(`first draft, ${tag}: a change is saved to the row's draft, the guide stays a draft`, patches.some(b => b.draft && b.draft.content && b.draft.content.site.name === 'Casa de prueba') && row.status === 'draft' && !calls.some(x => x.startsWith('status')), JSON.stringify(patches.map(b => Object.keys(b))));
+    // the web address: shown, a taken one refused, a free one saved and followed by the phone
+    const slug0 = row.slug; ctx.taken.add('taken-place');
+    ok(`first draft, ${tag}: Name and languages shows the web address`, (await p.$eval('#c_slug', i => i.value).catch(() => '')) === slug0, slug0);
+    await p.fill('#c_slug', 'taken-place'); await settle(p, 900);
+    const tk = await textNow(p, '#cmSlugNote');
+    ok(`first draft, ${tag}: a taken address is refused, with free ones to tap, and the row keeps its own`, row.slug === slug0 && !patches.some(b => b.slug === 'taken-place') && !!(await p.$('#cmSlugNote [data-cslugopt]')) && (lang !== 'en' || /Already taken/.test(tk)), tk);
+    await p.fill('#c_slug', 'my-new-place'); await settle(p, 1500);
+    ok(`first draft, ${tag}: a free address is saved to the row and the answers`, row.slug === 'my-new-place' && (row.answers || {}).slug === 'my-new-place' || (row.slug === 'my-new-place' && await until(() => (rows[row.id].answers || {}).slug === 'my-new-place', 3000)), `${row.slug} / ${(row.answers || {}).slug}`);
+    if (w >= 1240) ok(`first draft, ${tag}: the phone follows the new address`, (await p.$eval('#cmPhoneFrame', f => f.getAttribute('src')).catch(() => '')).includes('/g/my-new-place?preview'));
+    let cl = await rowClash(p, '#c_slug', []); cl = await p.evaluate(() => { const b = document.querySelector('.slugbox'), n = document.getElementById('cmSlugNote'); if (!b || !n) return ['no field']; const r = b.getBoundingClientRect(), q = n.getBoundingClientRect(); return [...(r.bottom > q.top + 1 ? ['note under the field'] : []), ...(document.documentElement.scrollWidth > innerWidth ? ['sideways scroll'] : [])]; });
+    ok(`first draft, ${tag}: the address field and its note apart, no sideways scroll`, !cl.length, cl.join('; '));
+    // Home page, Markets, Events, Contacts, Finish
+    await go(p, '#tiles'); await settle(p, 600); await pic('3-home-page');
+    ok(`first draft, ${tag}: the Home page board is there to arrange`, !!(await p.$('.edz')) && (await p.$$('.edz [data-hb], .edz .hb-tile, .edz [draggable], .edz button')).length > 2);
+    for (const [id, re] of [['markets', 'markets'], ['events', 'events'], ['contacts', '112']]) {
+      await go(p, '#' + id); await settle(p, 400);
+      const l = await p.evaluate(() => { const e = document.querySelector('.edz .cm-fdl'); return { line: e ? e.textContent : '', empty: [...document.querySelectorAll('.edz .cm-list .hint')].some(x => /Nothing here yet|Rien|Aún no hay|Encara no hi ha/i.test(x.textContent)) }; });
+      ok(`first draft, ${tag}: ${id} shows one honest line about what finishing adds, no empty list`, (await p.$$('.edz .cm-fdl')).length === 1 && !l.empty && (lang !== 'en' || new RegExp(re).test(l.line)), JSON.stringify(l));
+      if (id === 'markets') await pic('4-markets');
+    }
+    await go(p, '#publish'); await settle(p, 400); await pic('5-finish');
+    const fin = await p.evaluate(() => { const b = document.getElementById('cmFinish'); return { h1: document.querySelector('.mhead h1').textContent, dis: !!b && b.disabled, adds: (document.getElementById('cmFinAdds') || {}).textContent, why: (document.getElementById('cmFinWhy') || {}).textContent, pub: !!document.querySelector('[data-cpublish], [data-cunpublish]'), mains: document.querySelectorAll('.col .btn.primary').length }; });
+    ok(`first draft, ${tag}: the last page has one main action, Finish my guide, disabled, with what finishing adds and why it waits; no Publish or Unpublish`, fin.dis && !fin.pub && fin.mains === 1 && !!fin.adds && !!fin.why && (lang !== 'en' || (fin.h1 === 'Finish my guide' && /markets, the events, the emergency contacts and your guests’ languages/.test(fin.adds) && fin.why === 'Finishing a guide made this way comes in the next step.')), JSON.stringify(fin));
+    await p.evaluate(() => document.getElementById('cmFinish').click()); await p.click('#cmFinish', { force: true, timeout: 2000 }).catch(() => {}); await settle(p, 600);
+    ok(`first draft, ${tag}: Finish my guide queues nothing (no build, no status change, no other job)`, !calls.some(x => x.startsWith('status')) && calls.filter(x => x.startsWith('job ')).every(x => x === 'job research' || x === 'job first-draft') && row.status === 'draft', calls.join(', '));
+    if (lang !== 'en') await everyPage(p, `first draft, ${tag}`);
+    ok(`first draft, ${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- A reload in the middle: the job is found again by its guide, and the editor opens when it is done ----
+  { const { ctx, p, errors, rows, calls, jobs } = await fdCtx(1280, 860, 'en'); ctx.hold = 2;
+    await fdSave(p, '?firstdraft=1'); await until(() => calls.filter(x => x === 'look').length >= 3, 10000); await settle(p, 300);
+    const before = await fdState(p); await p.reload(); await p.waitForSelector('#yoursTx', { timeout: 10000 }).catch(() => {}); await settle(p, 600);
+    const mid = await fdState(p);
+    ok('first draft, a reload in the middle: back on the wait, its line where the job is, the job not inserted again', before.line === 'Copying your photos…' && mid.hash === '#yours' && mid.line === 'Copying your photos…' && jobs.length === 1 && !mid.step, JSON.stringify({ before: before.line, mid }));
+    ctx.hold = 0; await p.waitForSelector('.mhead h1', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+    const end = await fdState(p);
+    ok('first draft, a reload in the middle: it carries on to the editor on the draft', end.on && end.fd && end.hash === '#wifi' && jobs.length === 1 && Object.values(rows)[0].status === 'draft', JSON.stringify(end));
+    ok('first draft, a reload in the middle: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // ---- The job fails, or says nothing for 45 s: today's steps, the mark gone (also in the account) ----
+  for (const how of ['failed', 'silent']) {
+    const { p, ctx, errors, rows, jobs } = await fdCtx(1280, 860, 'en', { job: how });
+    await fdSave(p, '?firstdraft=1');
+    await p.waitForSelector('[data-k="guideName"]', { timeout: how === 'silent' ? 60000 : 15000 }).catch(() => {}); await settle(p, 300);
+    await until(() => !('_fd' in ((Object.values(rows)[0] || {}).answers || {})), 5000); await settle(p, 500);   // the mark leaves the device first, then the account
+    const s = await fdState(p), r = Object.values(rows)[0] || {};
+    ok(`first draft, the job ${how === 'failed' ? 'fails' : 'says nothing for 45 s'}: nothing alarming, today's first step, the mark gone here and in the account`, s.hash === '#guide' && s.builder && !s.on && !s.mark && !('_fd' in ((Object.values(rows)[0] || {}).answers || {})) && jobs.length === 1 && r.status === 'draft' && !/could not|failed/i.test(await p.evaluate(() => document.body.innerText)), JSON.stringify(s));
+    ok(`first draft, the job ${how}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- No switch, or an existing house: never a job; today's path ----
+  { const { p, ctx, errors, rows, calls } = await fdCtx(1280, 860, 'en');
+    await fdSave(p); await p.waitForSelector('.mhead h1', { timeout: 10000 }).catch(() => {}); await settle(p, 2000);
+    const s = await fdState(p);
+    ok('first draft, a host without the switch: no job, no mark, the first step as today', !calls.includes('job first-draft') && !calls.includes('look') && s.hash === '#guide' && s.builder && !s.on && !s.mark && !('_fd' in ((Object.values(rows)[0] || {}).answers || {})), `${calls.join(', ')} ${JSON.stringify(s)}`);
+    ok('first draft, a host without the switch: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  { const row = { id: '00000000-0000-0000-0000-0000000fd0e1', status: 'draft', slug: 'an-old-house', origin: null, content: null, theme: null, draft: null, answers: { ...B.answers, _acct: FD_UID, _savedAt: Date.now() } };
+    const { p, ctx, errors, calls } = await fdCtx(1280, 860, 'en', { row, session: true });
+    await p.goto('http://editor.test/?firstdraft=1'); await p.waitForSelector('.mhead h1', { timeout: 15000 }).catch(() => {}); await settle(p, 2000);
+    const s = await fdState(p);
+    ok('first draft, an existing house with the switch on: no job, no new house, today\'s steps', !calls.includes('job first-draft') && !calls.includes('new house') && s.builder && !s.on && !s.mark, `${calls.join(', ')} ${JSON.stringify(s)}`);
+    const sw = await p.evaluate(() => localStorage.getItem('porta-firstdraft-v1'));
+    ok('first draft, the switch: kept for this browser once the page was opened with ?firstdraft=1', sw === '1', String(sw));
+    await p.goto('http://editor.test/?firstdraft=0'); await settle(p, 800);
+    ok('first draft, the switch: ?firstdraft=0 turns it off again', (await p.evaluate(() => localStorage.getItem('porta-firstdraft-v1'))) === null);
+    ok('first draft, an existing house: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
 

@@ -585,7 +585,7 @@ async function adoptRemote(remote){
 // One account, several houses (decided 28 Oct 2026). The house being edited is remembered on this device, per account;
 // what this device holds (answers, photos not sent yet) belongs to one house only (A._house).
 const HOUSE_KEY = 'porta-house-v1';
-let HOUSES = [];
+let HOUSES = [], ACCT_NEW = false;   // ACCT_NEW: acctAttach has just made this house's row (the guide begun on this device before the account)
 const houseSaved = uid => { try { const h = JSON.parse(localStorage.getItem(HOUSE_KEY) || 'null'); return h && h.acct === uid ? h.id : null; } catch (e) { return null; } };
 const houseSave = (uid, id) => { try { localStorage.setItem(HOUSE_KEY, JSON.stringify({ acct: uid, id })); } catch (e) { /* this device forgets the choice */ } };
 async function acctAttach(){
@@ -607,16 +607,18 @@ async function acctAttach(){
     if (GUIDE.answers && (!local || (rT && rT > lT))) { await adoptRemote(GUIDE.answers); }
   } else {
     const made = await sb('/rest/v1/guides', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { owner: user.id, answers: cleanForAccount() } });
-    GUIDE = made && made[0]; if (GUIDE) HOUSES.push({ id: GUIDE.id, status: GUIDE.status, guideName: A.guideName, place: A.placeName });
+    GUIDE = made && made[0]; if (GUIDE) { ACCT_NEW = true; HOUSES.push({ id: GUIDE.id, status: GUIDE.status, guideName: A.guideName, place: A.placeName }); }
   }
   if (GUIDE) houseSave(user.id, GUIDE.id);
   A._acct = user.id; A._house = GUIDE && GUIDE.id; flush();
   if (local) acctQueue();
 }
-// Once the guide exists (CM.on), the steps edit the guide itself and the answers are not saved any more.
-function acctQueue(){ if (!AUTH || !GUIDE || CM.on) return; clearTimeout(pushTimer); pushTimer = setTimeout(acctPush, 1500); }
+// Once the guide exists (CM.on), the steps edit the guide itself and the answers are not saved any more. A first draft
+// (CM.fd, below) still keeps them: its build is still to come from them, and what happens in the background (the research's
+// job) must reach the account; the steps do not change them.
+function acctQueue(){ if (!AUTH || !GUIDE || (CM.on && !CM.fd)) return; clearTimeout(pushTimer); pushTimer = setTimeout(acctPush, 1500); }
 async function acctPush(){
-  if (window.__resetting || !AUTH || !GUIDE || GUIDE.origin === 'imported' || CM.on) return;
+  if (window.__resetting || !AUTH || !GUIDE || GUIDE.origin === 'imported' || (CM.on && !CM.fd)) return;
   if (pushing) { pushAgain = true; return; }
   pushing = true;
   try {
@@ -625,8 +627,8 @@ async function acctPush(){
     if (A.slug && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(A.slug) && A.slug !== GUIDE.slug && !slugTaken()) body.slug = A.slug;
     try { await sb('/rest/v1/guides?id=eq.' + GUIDE.id, { method: 'PATCH', body }); if (body.slug) GUIDE.slug = body.slug; }
     catch (e) { if (e.status === 409 && body.slug) { delete body.slug; await sb('/rest/v1/guides?id=eq.' + GUIDE.id, { method: 'PATCH', body }); slugLater(); } else throw e; }
-    setSave('ok', 'Saved to your account');
-  } catch (e) { setSave('err', 'Saved on this device, not yet to your account'); }
+    setSave('ok', CM.on ? cmSaveText() : 'Saved to your account');   // in the editor (a first draft) its own words stay
+  } catch (e) { if (!CM.on) setSave('err', 'Saved on this device, not yet to your account'); }
   pushing = false; if (pushAgain) { pushAgain = false; acctQueue(); }
 }
 window.__acctPush = acctQueue;
@@ -763,6 +765,7 @@ async function acctSendOne(u){
 }
 async function acctQueueBuild(){
   if (!AUTH || !GUIDE) throw new Error('Log in to publish your guide.');
+  if (CM.fd) throw new Error('Finishing a guide made this way comes in the next step.');   // its build would lose what the host edited (below)
   clearTimeout(pushTimer);
   for (let i = 0; i < 40 && pushing; i++) await new Promise(r => setTimeout(r, 150));
   if (!A.sourceLang && GUIDE.status === 'draft') A.sourceLang = UIL;   // a new guide filled in by hand is in the language the host wrote it in; one built before keeps English
@@ -795,8 +798,99 @@ window.__acctFresh = acctFresh;
 window.__acctQueueBuild = acctQueueBuild; window.__acctStatus = acctStatus; window.__acctSendOne = acctSendOne;
 window.__acctGuide = () => GUIDE;
 
+/* ---------- The first draft, behind a test switch (2 Dec 2026, stage 1 of "the phone is the final guide", approved by Yohann) ----------
+   About a minute after a host saves, their real guide exists as a private draft (the worker's job first-draft, worker/
+   first-draft.mjs: the listing and the answers, no research, no translation) and the editor opens on it, with the shared
+   viewer in the phone. Behind a switch that is OFF for hosts: the build still rebuilds a guide from its answers and writes
+   no draft, so finishing a first draft would lose what the host edited, until a later step teaches the build to merge.
+   - The switch: on for one browser once the page is opened with ?firstdraft=1 (kept in that browser's storage), off again
+     with ?firstdraft=0. fdOn() is the only place that reads either.
+   - Only a NEW house attached just now (acctAttach made its row from the page after the link, a listing read, a position)
+     gets one: its row is given its web address (the answers' own, moved to a free one as the builder does), marked in its
+     answers (_fd: 1) and its job inserted. The host stays on "This is your guide" with one line that follows the job's
+     message. Done: the row is read again and the editor opens on it (cmInit, editor.js, opens on a draft only with the
+     mark). Failed, or nothing after FD_WAIT: nothing is said, the mark comes off and today's steps go on. A reload in the
+     middle finds the job again by its guide (fdResume). The research of the area starts as today in every case.
+   - Only a marked guide ever takes the new path: drafts in progress, built guides and every host without the switch go on
+     exactly as before, with the same requests. */
+const FD_KEY = 'porta-firstdraft-v1', FD_WAIT = 45000, FD_POLL = 1500;
+let FD_SWITCH = null;
+function fdOn(){
+  if (FD_SWITCH !== null) return FD_SWITCH;
+  let q = null; try { q = new URLSearchParams(location.search).get('firstdraft'); } catch (e) { /* no address to read */ }
+  try { if (q === '1') localStorage.setItem(FD_KEY, '1'); else if (q === '0') localStorage.removeItem(FD_KEY); FD_SWITCH = localStorage.getItem(FD_KEY) === '1'; }
+  catch (e) { FD_SWITCH = q === '1'; }   // storage blocked: on for this page only
+  return FD_SWITCH;
+}
+// st: '' nothing, 'wait' the job is on its way (the line on "This is your guide"), 'open' the editor opened on it, 'off' fell back.
+const FD = { st: '', job: null, t0: 0, msg: '', timer: 0 };
+// The job's messages (worker/first-draft.mjs STEP_SAYS), as the line says them; any other, or none yet, is the first.
+const FD_SAYS = { 'Setting up your guide': 'Setting up your guide…', 'Copying your photos': 'Copying your photos…', 'Writing your guide': 'Writing your guide…', 'Your guide is ready to look at': 'Opening your guide…' };
+const fdLine = () => FD.st === 'wait' ? FD_SAYS[FD.msg] || FD_SAYS['Setting up your guide'] : '';   // start.js yoursText
+const fdHere = () => history.replaceState(null, '', location.pathname + location.search + '#yours');
+// A new house, just attached, from a listing read: the only kind that gets a first draft.
+const fdFits = () => ACCT_NEW && !!GUIDE && GUIDE.status === 'draft' && !GUIDE.content && !!(A._draftAt && A.listingUrl && A.lat && A.lng);
+async function fdStart(){
+  FD.st = 'wait'; FD.msg = ''; FD.t0 = Date.now(); fdHere();
+  A._fd = 1; queueSave();   // first, so that any save of the answers from now on carries the mark
+  try {
+    await ensureFresh();
+    if (!A.slug) A.slug = autoSlug();
+    for (let i = 0; i < 2 && !GUIDE.slug; i++) {   // the answers' address, or the free one the builder's rule moves it to (runtime.js slugAsk)
+      await slugAsk();
+      if (!A.slug || slugProblem(A.slug)) break;
+      try { const r = await sb('/rest/v1/guides?id=eq.' + GUIDE.id, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { slug: A.slug, answers: cleanForAccount() } }); if (r && r[0]) { GUIDE.slug = r[0].slug; GUIDE.answers = r[0].answers; } }
+      catch (e) { if (e.status !== 409) throw e; SLUG = { for: '', free: null, options: [] }; }   // taken a moment ago: asked again
+    }
+    if (!GUIDE.slug || FD.st !== 'wait') throw new Error('no web address');
+    const j = await sb('/rest/v1/guide_jobs', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { guide_id: GUIDE.id, kind: 'first-draft' } });
+    FD.job = j && j[0] && j[0].id; if (!FD.job) throw new Error('no job');
+    FD.timer = setTimeout(fdWatch, FD_POLL);
+  } catch (e) { fdOff(); }
+}
+// A reload while the job was on its way: the job found again by its guide, its own start time kept.
+async function fdResume(){
+  FD.st = 'wait'; FD.msg = ''; FD.t0 = Date.now(); fdHere();
+  try {
+    await ensureFresh();
+    const j = ((await sb(`/rest/v1/guide_jobs?select=id,status,message,created_at&guide_id=eq.${GUIDE.id}&kind=eq.first-draft&order=created_at.desc&limit=1`)) || [])[0];
+    if (!j || j.status === 'failed') return fdOff();
+    FD.job = j.id; FD.msg = j.message || ''; const at = Date.parse(j.created_at || ''); if (at) FD.t0 = Math.min(FD.t0, at);
+    if (j.status === 'done') return fdOpen();
+    yoursRefresh(); fdWatch();
+  } catch (e) { fdOff(); }
+}
+async function fdWatch(){
+  clearTimeout(FD.timer); if (FD.st !== 'wait') return;
+  if (Date.now() - FD.t0 > FD_WAIT) return fdOff();
+  let r = null; try { await ensureFresh(); r = ((await sb('/rest/v1/guide_jobs?select=status,message&id=eq.' + FD.job)) || [])[0]; } catch (e) { /* no answer: asked again */ }
+  if (FD.st !== 'wait') return;
+  if (r && r.status === 'failed') return fdOff();
+  if (r && r.message && r.message !== FD.msg) { FD.msg = r.message; yoursRefresh(); }
+  if (r && r.status === 'done') return fdOpen();
+  FD.timer = setTimeout(fdWatch, FD_POLL);
+}
+// Done: the row read again (a job that wrote nothing, the guide having changed meanwhile, falls back), and the editor opens on it.
+async function fdOpen(){
+  let r = null; try { await ensureFresh(); r = await sb('/rest/v1/guides?select=id,answers,status,slug,origin,content,theme,draft,finished_at&id=eq.' + GUIDE.id); } catch (e) { /* below */ }
+  if (FD.st !== 'wait') return;
+  if (!r || !r[0] || !r[0].content || !r[0].content.site || r[0].status !== 'draft') return fdOff();
+  Object.assign(GUIDE, r[0]); FD.st = 'open';
+  cmInit(); if (!CM.on) return fdOff();
+  history.replaceState(null, '', location.pathname + location.search + '#' + cmStart());
+  setSave('ok', cmSaveText()); acctHouses(); render();
+}
+// Failed, nothing in time, or no address or job: nothing alarming is said; the mark comes off (in the account too, with the
+// next save of the answers) and the host goes on with today's steps.
+function fdOff(){
+  clearTimeout(FD.timer); const was = FD.st; FD.st = 'off';
+  if (A._fd) { delete A._fd; queueSave(); }
+  if (was === 'wait' && route() === 'yours') { history.replaceState(null, '', location.pathname + location.search + '#guide'); render(); }
+}
+
 async function accountBoot(){
   if (!/^\/(index\.html)?$/.test(location.pathname)) return;     // guide previews at /<name> stay as they are
+  fdOn();   // the first draft's test switch, read from the address now (kept, so a trip to Google and back keeps it)
   authLoad();
   const type = await acctHash();
   if (AUTH) { try { await ensureFresh(); } catch (e) { authStore(null); } }
@@ -817,7 +911,10 @@ async function accountBoot(){
   try { if (sessionStorage.getItem('porta-steps')) { sessionStorage.removeItem('porta-steps'); if (!startedHere()) { A._skipStart = true; queueSave(); } } } catch (e) {}
   try { cmInit(); } catch (e) {}
   if (CM.on) await readyLanding();   // just built, with found places not looked at yet: the ready screen first (runtime.js)
-  if (!CM.on && GUIDE && GUIDE.status === 'draft' && !A._researchJob) researchStart();   // the full research, now that the guide has an account
+  if ((!CM.on || CM.fd) && GUIDE && GUIDE.status === 'draft' && !A._researchJob) researchStart();   // the full research, now that the guide has an account (a first draft is a draft too)
+  // The first draft (above): a new house with the switch on, or a reload while its job was on its way (the mark, no content yet).
+  if (!CM.on && fdOn() && fdFits()) fdStart();
+  else if (!CM.on && GUIDE && GUIDE.status === 'draft' && !GUIDE.content && A._fd && A._house === GUIDE.id) fdResume();
   if (!document.querySelector('.logoutTop')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'logoutTop'; b.textContent = 'Log out'; acctBar().appendChild(b); }
   acctHouses();
 }

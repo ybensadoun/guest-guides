@@ -146,6 +146,7 @@ async function researchJob(g){
 // Every 6 s for the first 3 minutes (the quick search takes about one), then every 20 s, until both are settled.
 async function areaWatch(){
   clearTimeout(AREA.timer); let wait = false;
+  if (CM.fd) return;   // the editor on a first draft (account.js fdOpen): the research's results wait for the build, as they do for a draft, and no builder screen is there to show them
   try {
     if (A._research && !AREA.quick) { const r = await sb('/rest/v1/rpc/area_research_status', { method: 'POST', token: SB.key, body: { p_id: A._research } });
       if (r && r.status === 'done' && r.result) AREA.quick = r.result; else if (r && ['queued', 'running'].includes(r.status)) wait = true;
@@ -288,6 +289,11 @@ function yoursText(){
   const left = flowMods().filter(m => statusOf(m).k !== 'done').map(m => WHAT_LEFT[m.id]).filter(Boolean), std = ['look', 'nearby', 'favourites', 'rubbish', 'transport', 'onlyyou'].map(k => WHAT_LEFT[k]), todo = left.join('|') === std.join('|') ? left.slice(0, -1).join(', ') + ' and ' + left[left.length - 1] : '';   // the one sentence translated in four languages; any other mix of steps left gets the plain line
   const say = { reading: 'Opening your listing…', writing: 'Writing your house guide, the rules and the times…' };
   if (!st) return `<small>Your guest guide</small><h1>Not started yet</h1><p>Paste your listing link first.</p><div class="row"><a class="btn primary" href="#start">Paste my link ${ARROW}</a></div>`;
+  // Saved, with the first draft on its way (account.js fdStart, behind its test switch): one calm line that follows the job,
+  // the button waiting as it does while the listing is written; the editor opens here by itself.
+  if (AUTH && fdLine()) return `<small>Your guest guide</small><h1>${esc(name || 'Your guide')}</h1>
+    <p class="yours-st" role="status" aria-live="polite"><span class="spin dark" aria-hidden="true"></span><span>${esc(fdLine())}</span></p>
+    <div class="row"><span class="btn primary" aria-disabled="true">Make it yours ${ARROW}</span></div>`;
   return `<small>Your guest guide</small><h1>${esc(name || 'Your guide')}</h1>
     <p class="yours-st" role="status" aria-live="polite">${st === 'done' ? CHECK : '<span class="spin dark" aria-hidden="true"></span>'}<span>${st === 'done' ? 'Your guide is written.' : esc(say[st])}</span></p>
     <p>${st === 'done' ? (todo ? `We’ve prefilled your guide from your listing! You now just need to ${todo} to make it yours.` : 'Tap around in the phone: this is your first draft.') : 'Your photos and the details of your listing are going into it right now.'}</p>
