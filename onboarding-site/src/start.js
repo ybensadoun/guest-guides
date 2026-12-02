@@ -146,21 +146,21 @@ async function researchJob(g){
 // Every 6 s for the first 3 minutes (the quick search takes about one), then every 20 s, until both are settled.
 async function areaWatch(){
   clearTimeout(AREA.timer); let wait = false;
-  if (CM.fd) return;   // the editor on a first draft (account.js fdOpen): the research's results wait for the build, as they do for a draft, and no builder screen is there to show them
+  // The editor on a first draft (account.js fdOpen): only the full research is followed, for the Attractions deck there
+  // (editor.js fdDeckHTML); the quick one and the builder's own screens (town, beaches, taxis, the drawn phone) are not there.
   try {
-    if (A._research && !AREA.quick) { const r = await sb('/rest/v1/rpc/area_research_status', { method: 'POST', token: SB.key, body: { p_id: A._research } });
+    if (A._research && !AREA.quick && !CM.fd) { const r = await sb('/rest/v1/rpc/area_research_status', { method: 'POST', token: SB.key, body: { p_id: A._research } });
       if (r && r.status === 'done' && r.result) AREA.quick = r.result; else if (r && ['queued', 'running'].includes(r.status)) wait = true;
       if (r && r.result && Array.isArray(r.result.taxis)) AREA.taxis = r.result.taxis;
       if (r && r.result && Array.isArray(r.result.apps)) AREA.apps = r.result.apps; }   // free: also when the paid part was limited or failed
     if (A._researchJob && AUTH && (!AREA.full || AREA.fullOpen)) { const r = ((await sb('/rest/v1/guide_jobs?select=status,result,created_at&id=eq.' + A._researchJob)) || [])[0];
       if (r && r.result) AREA.full = r.result;   // things to do come first, while the rest goes on
       if (r && r.created_at) AREA.fullAt = r.created_at;   // when it began: the deck's time left (swLeftWords)
-      AREA.fullOpen = !!r && ['queued', 'running'].includes(r.status); if (AREA.fullOpen) wait = true; }
+      AREA.fullOpen = !!r && ['queued', 'running'].includes(r.status); AREA.fullSeen = true; if (AREA.fullOpen) wait = true; }
   } catch (e) { wait = true; }   // no connection: try again
   const before = JSON.stringify(AREA.result);
   AREA.result = (AREA.quick || AREA.full) ? { ...(AREA.quick || {}), ...(AREA.full || {}) } : null;
-  townFromResearch(); seaFromResearch(); txRefresh(); axRefresh();
-  if (JSON.stringify(AREA.result) !== before) phoneSoon();
+  if (!CM.fd) { townFromResearch(); seaFromResearch(); txRefresh(); axRefresh(); if (JSON.stringify(AREA.result) !== before) phoneSoon(); }
   moreRefresh();
   if (wait && ++AREA.tries < 150) AREA.timer = setTimeout(areaWatch, AREA.tries < 30 ? 6000 : 20000);
 }
@@ -432,7 +432,9 @@ const gmLink = (words, id) => `https://www.google.com/maps/search/?api=1&query=$
 const swMaps = p => p.maps || (isOurs(p.id) ? '' : gmLink(p.name, p.id));
 // Google's cards without the places the research also found (its card is ours and says more) and, while not decided on,
 // without the places the host added themselves.
-const swList = () => { const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list;
+// On a first draft (the editor, CM.fd) the deck holds the research's cards only: Google's own cards could bring nothing but
+// their id into the guide, and the editor asks Google for no list.
+const swList = () => { if (CM.fd) return swOrder(researchCards()); const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list;
   const cards = researchCards(), S = swipes(), added = Array.isArray(A.favDo) ? placeRows('favDo') : [];
   const twin = p => cards.some(c => (c.gid && String(c.gid) === String(p.id)) || samePlace(c.name, p.name) || samePlace(c.key, p.name)) || (!S[p.id] && added.some(r => (r.gid && String(r.gid) === String(p.id)) || samePlace(r.p, p.name)));
   return swOrder([...cards, ...list.filter(p => !twin(p))]); };
@@ -465,7 +467,8 @@ function swOrder(base){
 // every host is signed in from the first step the research starts at once, and a host reaches Attractions while it runs.
 // Waiting: the research's job is open and its things to do have not come (they come first, the markets go on after
 // them, and then nothing more comes for this step). The one place a thinking state shows: the host is really waiting.
-const swWaiting = () => !!(AUTH && A._researchJob && AREA.fullOpen && !((AREA.full || {}).todo));
+// On a first draft the editor may open before the research was first looked at: it waits until the first answer says otherwise.
+const swWaiting = () => !!(AUTH && A._researchJob && (AREA.fullOpen || (CM.fd && !AREA.fullSeen)) && !((AREA.full || {}).todo));
 // The time left, from when the research began: things to do took 200 s on 25 Nov 2026 and 220 s on 12 Nov, so 4 minutes
 // is their usual time. A number only within it; past it no number that could be wrong (as the build screen, 11 Nov 2026).
 // Nothing when the start is not known.
@@ -481,10 +484,10 @@ function swLeftWords(){
 function moreRefresh(){
   const cards = researchCards(), sig = JSON.stringify([cards.map(p => p.id), !!AREA.fullOpen, swWaiting()]), wsig = cards.map(p => p.name + '|' + p.type + '|' + p.summary).join('\n');
   { const t = document.querySelector('#swipe .sw-left'), w = t && tr(swLeftWords()); if (t && t.textContent !== w) t.textContent = w; }   // the waiting card's time left, in place (its sign keeps turning)
-  if (sig !== SW.rsig) { SW.rsig = sig; SW.wsig = wsig; swArrive(); if (!CM.on) (MODULES.some(m => m.id === route()) ? softRefresh : refreshNav)(); }   // Attractions' status follows (still searching, then its own; runtime.js statusOf)
+  if (sig !== SW.rsig) { SW.rsig = sig; SW.wsig = wsig; swArrive(); if (!CM.on) (MODULES.some(m => m.id === route()) ? softRefresh : refreshNav)(); else if (CM.fd) fdDeckSettled(); }   // Attractions' status follows (still searching, then its own; runtime.js statusOf; the editor's list on a first draft, editor.js)
   else if (wsig !== SW.wsig) { SW.wsig = wsig; const c = document.querySelector('#swipe .sw-card'); if (c && !c.dataset.gone) { if (c.dataset.drag) SW.stale = true; else swCardRefresh(); } }
   const el = document.getElementById('rvMore'); if (el) el.innerHTML = moreNote();
-  const n = researchCards().length; if (n && !AREA.cards && moreLeft() && !['nearby', 'send', 'building'].includes(route())) toast(`${n} more ${n === 1 ? 'place' : 'places'} in Attractions`); AREA.cards = n;
+  const n = researchCards().length; if (n && !AREA.cards && moreLeft() && !['nearby', 'send', 'building'].includes(route()) && !(CM.fd && route() === 'todo')) toast(`${n} more ${n === 1 ? 'place' : 'places'} in Attractions`); AREA.cards = n;
 }
 // Cards arriving while the deck is open: the card in hand stays (and a card held by the finger is left alone), the count's
 // total changes in place and its line says for a few seconds how many came (SW_SAY ms), said once to a screen reader
@@ -574,7 +577,7 @@ function swipeInner(){
     : swWaiting() ? `<div class="sw-empty sw-slot sw-end sw-more" role="status"><span class="sw-endic" aria-hidden="true"><span class="spin dark"></span></span><b>More places are on their way.</b><span class="sw-left" translate="no">${esc(tr(swLeftWords()))}</span><span>You can go on to the next step: they will wait for you here.</span></div>`
     : `<div class="sw-empty sw-slot sw-end"><span class="sw-endic" aria-hidden="true">${CHECK}</span><b>That’s all for ${esc(SW_CATS.find(c => c[0] === SW.cat)[1].toLowerCase())}.</b><span>Missing one? Add it below.</span></div>`;
   swFitSoon();
-  const picks = swOnce(Object.values(S).filter(x => x.d === 'yes' && x.cat === SW.cat).map(swShown));
+  const picks = CM.fd ? [] : swOnce(Object.values(S).filter(x => x.d === 'yes' && x.cat === SW.cat).map(swShown));   // on a first draft the kept places are the step's own list, under the deck (editor.js)
   return `${tabs}${count}${card}
     ${picks.length ? `<div class="sw-picks"><b>Your picks</b>${picks.map(x => { const nm = x.gone ? 'A place you kept' : x.name, link = swMaps(x);
       return `<div class="sw-pick"><span>${esc(nm)}${link ? ` <small><a href="${esc(link)}" target="_blank" rel="noopener" translate="no">Google Maps</a></small>` : ''}</span>
@@ -626,16 +629,17 @@ function swDecide(d, c, asked){
   // where it is (the build finds it among the research by that name), not the rating or photo Google gave it.
   swipes()[id] = { id, d, cat: SW.cat, ...(isOurs(id) ? { name: p.key || p.name, type: p.type, maps: p.maps, lat: p.lat, lng: p.lng, km: p.km, ...(p.gid ? { gid: p.gid } : {}) } : {}) };   // gid: the id Google located it by (ours to keep), so the build and the deck know it from Google's own card
   SW.last = id; log('swipe', d); queueSave();
+  if (CM.fd) fdDeckPut(id, d);   // a first draft: a yes goes into the guide's draft at once too (editor.js)
   const dir = d === 'yes' ? 1 : -1, keys = document.activeElement === c;
   c.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : ''; c.style.setProperty('--' + d, 1);
   c.style.transform = `translateX(${dir * 130}%) rotate(${dir * 14}deg)`; c.style.opacity = '0';
-  setTimeout(() => { refreshSwipe(); if (keys) { const n = document.querySelector('.sw-card'); if (n) n.focus({ preventScroll: true }); } }, 240);
+  setTimeout(() => { if (CM.fd && d === 'yes') render(); else refreshSwipe(); if (keys) { const n = document.querySelector('.sw-card'); if (n) n.focus({ preventScroll: true }); } }, 240);
   softRefresh(); phoneSoon();
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-swcat]'); if (t) { SW.cat = t.dataset.swcat; refreshSwipe(); loadPlaces(SW.cat); return; }
   const b = e.target.closest('[data-sw]'); if (b) return swDecide(b.dataset.sw, document.querySelector('.sw-card'));
-  if (e.target.closest('[data-swlast]')) { delete swipes()[SW.last]; SW.last = null; queueSave(); refreshSwipe(); softRefresh(); phoneSoon(); return; }
+  if (e.target.closest('[data-swlast]')) { const was = swipes()[SW.last]; if (CM.fd && was && was.d === 'yes') fdDeckDrop(SW.last); delete swipes()[SW.last]; SW.last = null; queueSave(); if (CM.fd && was && was.d === 'yes') render(); else refreshSwipe(); softRefresh(); phoneSoon(); return; }
   const u = e.target.closest('[data-swundo]'); if (u) { const s = swipes(); delete s[u.dataset.swundo]; queueSave(); refreshSwipe(); softRefresh(); phoneSoon(); }
 });
 document.addEventListener('keydown', e => {

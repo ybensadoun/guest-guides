@@ -236,7 +236,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5341,7 +5341,7 @@ const fdCtx = async (w, h, lang, o = {}) => {
         Object.assign(job, { guide: b.guide_id, created_at: new Date(Date.now() - (o.oldJob || 0)).toISOString() }); return json(route, [{ id: FD_JOB, status: 'queued' }]); }
       if (u.search.includes('kind=eq.first-draft')) return json(route, job.created_at ? [{ id: FD_JOB, status: job.status, message: job.message, created_at: job.created_at }] : []);
       if (u.search.includes('id=eq.' + FD_JOB)) { calls.push('look'); step(); return json(route, [{ status: job.status, message: job.message }]); }
-      if (u.search.includes('id=eq.' + JOB_ID)) return json(route, [{ status: 'running' }]);
+      if (u.search.includes('id=eq.' + JOB_ID)) { calls.push('research look'); return json(route, [ctx.research || { status: 'running' }]); }   // the area's research: running until a check sets ctx.research
       return json(route, []);
     }
     if (u.pathname.startsWith('/rest/v1/guides')) {
@@ -5466,6 +5466,131 @@ async function gFirstDraft() {
     await p.goto('http://editor.test/?firstdraft=0'); await settle(p, 800);
     ok('first draft, the switch: ?firstdraft=0 turns it off again', (await p.evaluate(() => localStorage.getItem('porta-firstdraft-v1'))) === null);
     ok('first draft, an existing house: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
+
+// ---- A first draft: what the builder has and the editor lacked (2 Dec 2026, editor.js fdDeckHTML and the five after it) ----
+// The research's cards in Attractions (waiting, then the cards when the job is done), a yes and a no, Your area cutting the
+// deck with no request, the ready-made tips, arrival and local tips, reviews, the town; each in the draft AND the answers.
+const FD_PIECES = env.FD_PIECES || join(SHOTS, 'fd-pieces');
+// Lines, labels, fields and buttons inside sel touch nothing else, no word is wider than its box, no sideways scroll.
+const fdClear = (p, sel) => p.evaluate(sel => {
+  const box = document.querySelector(sel); if (!box) return 'not there';
+  const els = [...box.querySelectorAll('summary > span, summary > small, label, .lab, p, b, input:not([type=radio]):not([type=checkbox]), textarea, button, .chip, .tx-row')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; });
+  const R = els.map(e => e.getBoundingClientRect()), hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1;
+  for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) if (!els[i].contains(els[j]) && !els[j].contains(els[i]) && hit(R[i], R[j])) return `overlap: ${els[i].tagName}.${els[i].className} "${els[i].textContent.trim().slice(0, 25)}" / ${els[j].tagName}.${els[j].className} "${els[j].textContent.trim().slice(0, 25)}"`;
+  const cut = els.filter(e => !/INPUT|TEXTAREA/.test(e.tagName) && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible');
+  if (cut.length) return 'cut: ' + cut.map(e => e.textContent.trim().slice(0, 30)).join(' | ');
+  return document.documentElement.scrollWidth > innerWidth ? 'sideways scroll' : '';
+}, sel);
+// The deck's length, from its count line ("2 of 4 · 1 recommended", "All 2 seen · …", in any of the maker's languages).
+const deckLen = p => p.$eval('.fd-deck .sw-count', e => { const n = (e.textContent.split('·')[0].match(/\d+/g) || []).map(Number); return n.length ? n[n.length - 1] : -1; }).catch(() => -1);
+const cardItem = async p => { const nm = await p.$eval('.fd-deck .sw-card h3', e => e.textContent.trim()).catch(() => ''); return AREA_TODO.items.find(it => Object.values(it.name || {}).includes(nm)) || null; };
+async function gFdPieces() {
+  mkdirSync(FD_PIECES, { recursive: true });
+  for (const [lang, w, h] of [['es', 1280, 860], ['es', 360, 780], ['fr', 1280, 860], ['fr', 360, 780]]) {
+    const tag = `first draft pieces, ${lang}, ${w} px`, pic = async (n, sel) => { if (lang !== 'es') return;
+      if (sel && w >= 900) { await p.$eval(sel, e => e.scrollIntoView({ block: 'start' })).catch(() => {}); await settle(p, 200); }
+      await p.screenshot({ path: join(FD_PIECES, `${n}-${w}.png`), fullPage: w < 900 }); };
+    const { ctx, p, errors, rows, calls, patches } = await fdCtx(w, h, lang), reqs = [];
+    p.on('request', r => { const u = r.url(); if (/\/api\/places|start_area_research|area_research_status/.test(u) || (/guide_jobs/.test(u) && r.method() === 'POST')) reqs.push(r.method() + ' ' + u); });
+    await fdSave(p, '?firstdraft=1'); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    const row = Object.values(rows)[0] || {}, D = () => ((row.draft || {}).content || {}), Ans = () => row.answers || {}, F = () => D().files || {};
+    ok(`${tag}: the editor is on the first draft, with the area's research queued`, (await fdState(p)).fd && (row.answers || {})._researchJob === JOB_ID);
+    // 1. the deck: waiting while the research runs, its cards once it is done
+    await go(p, '#todo'); await settle(p, 600);
+    const w0 = await p.evaluate(() => ({ deck: !!document.querySelector('.fd-deck #swipe'), wait: !!document.querySelector('.fd-deck .sw-more'), cards: document.querySelectorAll('.fd-deck .sw-card').length, find: !!document.querySelector('[data-cfind], .cm-find') }));
+    ok(`${tag}: Attractions, while the research runs: the deck with the builder's waiting card, no card, no Find more`, w0.deck && w0.wait && !w0.cards && !w0.find, JSON.stringify(w0));
+    await pic('1-deck-waiting', '.fd-deck');
+    const before = reqs.length;
+    ctx.research = { status: 'done', result: { todo: AREA_TODO }, created_at: new Date().toISOString() };
+    await p.waitForSelector('.fd-deck .sw-card', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+    const names = await deckLen(p), inReach = AREA_TODO.items.filter(it => it.km_from_house <= 30).length;
+    ok(`${tag}: the research done, its cards come into the deck, those within the distance (30 min: ${inReach}), no waiting card`, names === inReach && !!(await p.$('.fd-deck .sw-card')) && !(await p.$('.fd-deck .sw-more')), String(names));
+    const cc = await cardClear(p, '.fd-deck .sw-card'); ok(`${tag}: the deck's card and its buttons: nothing overlapping or cut`, !cc, cc);
+    await pic('2-deck-cards', '.fd-deck');
+    // a yes: the place in the draft (kept by the host) and the swipe in the answers
+    const pid = await p.$eval('.fd-deck .sw-card', e => e.dataset.pid), item = await cardItem(p) || {};
+    const n0 = (F().todo || {}).items ? F().todo.items.length : 0;
+    await p.click('.sw-btns [data-sw="yes"]'); await settle(p, 1500);
+    await until(() => ((Ans().swipes || {})[pid] || {}).d === 'yes' && ((F().todo || {}).items || []).length === n0 + 1, 6000);
+    const kept = ((F().todo || {}).items || []).find(x => x.hostPick && JSON.stringify(x.name) === JSON.stringify(item.name));
+    ok(`${tag}: a yes puts the place in the draft (its name, kept by the host) and the swipe in the answers`, !!kept && ((Ans().swipes || {})[pid] || {}).d === 'yes', `${pid} ${JSON.stringify(kept || null).slice(0, 120)} ${JSON.stringify((Ans().swipes || {})[pid] || null)}`);
+    ok(`${tag}: the kept place is in the step's list at once`, (await p.evaluate(() => document.querySelector('.edz').innerText)).match(new RegExp(Object.values(item.name || { x: '\u0000' }).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'))));
+    // a no: in the answers as the builder keeps it, nothing written to the guide
+    await p.waitForSelector('.fd-deck .sw-card', { timeout: 4000 }).catch(() => {});
+    const pid2 = await p.$eval('.fd-deck .sw-card', e => e.dataset.pid).catch(() => ''), item2 = await cardItem(p) || {}, n1 = ((F().todo || {}).items || []).length;
+    await p.click('.sw-btns [data-sw="no"]').catch(() => {}); await settle(p, 1500); await until(() => ((Ans().swipes || {})[pid2] || {}).d === 'no', 5000);
+    ok(`${tag}: a no is kept in the answers and writes nothing to the draft`, !!pid2 && ((Ans().swipes || {})[pid2] || {}).d === 'no' && ((F().todo || {}).items || []).length === n1 && pid2 !== pid, `${pid2} ${n1}`);
+    // 2. Your area: the distance cuts the deck at once, no request
+    await p.click('.fd-area > summary'); await settle(p, 300);
+    const r0 = reqs.length;
+    await p.click('label.chip:has(input[data-radio="radius"][value="15 min"])'); await settle(p, 1200);
+    const near = await deckLen(p), r15 = AREA_TODO.items.filter(it => it.km_from_house <= 15 || it === item || it === item2).length;   // a card decided stays in the deck whatever the distance (start.js researchCards)
+    await p.click('label.chip:has(input[data-radio="radius"][value="1 hour"])'); await settle(p, 1200);
+    const far = await deckLen(p);
+    await until(() => ((D().site || {}).area || {}).radiusKm === 60 && Ans().radius === '1 hour', 4000);
+    ok(`${tag}: Your area: 15 min leaves the ${r15} nearest or decided, 1 hour all ${AREA_TODO.items.length}, at once and with no request`, near === r15 && far === AREA_TODO.items.length && reqs.length === r0, `${near} / ${far}; ${reqs.slice(r0).join(', ')}`);
+    ok(`${tag}: Your area: the distance in the answers and in the draft's reach`, Ans().radius === '1 hour' && ((D().site || {}).area || {}).radiusKm === 60, `${Ans().radius} ${JSON.stringify((D().site || {}).area)}`);
+    const say0 = await textNow(p, '#fdAreaSay'), ints = await p.$$eval('input[data-multi="interests"]', els => els.map(e => e.value));
+    if (ints.length) { const want = ints.find(x => !(Ans().interests || []).includes(x)); if (want) { await p.click(`label:has(input[data-multi="interests"][value="${want}"])`); await settle(p, 1200);
+      await until(() => (Ans().interests || []).includes(want), 4000);
+      ok(`${tag}: Your area: an interest ticked is in the answers and in the line that sums the area up, no request`, (Ans().interests || []).includes(want) && (await textNow(p, '#fdAreaSay')) !== say0 && (await textNow(p, '#fdAreaSay')).length > say0.length && reqs.length === r0, `${JSON.stringify(Ans().interests)} | ${say0} -> ${await textNow(p, '#fdAreaSay')}`); } }
+    ok(`${tag}: no new search for the whole deck and Your area (only the research's look)`, reqs.slice(before).every(x => /places\?open=/.test(x)), reqs.slice(before).join(', '));
+    const ca = await fdClear(p, '.fd-area'); ok(`${tag}: Your area, open: nothing overlapping or cut`, !ca, ca);
+    await pic('3-your-area', '.fd-area');
+    // 3. the ready-made tips in the House guide
+    await go(p, '#howto'); await settle(p, 600);
+    const tip = await p.$eval('.how-tips [data-howtip]', e => ({ id: e.dataset.howtip, text: e.closest('label').textContent.trim() })).catch(() => null);
+    const tipIn = () => { const t = tip && JSON.parse(JSON.stringify(rows[row.id].draft || {})); return !!t && ((((t.content || {}).files || {}).message || {}).blocks || []).some(b => (b.items || []).some(x => x && Object.values(x).some(s => String(s).trim() === tip.text))); };
+    if (tip) { await p.click(`.how-tips label:has([data-howtip="${tip.id}"])`); await settle(p, 1500); await until(() => (Ans().howTips || []).includes(tip.id) && tipIn(), 5000); }
+    ok(`${tag}: a ticked ready-made tip is in the draft's House guide and in answers.howTips`, !!tip && (Ans().howTips || []).includes(tip.id) && tipIn(), JSON.stringify(tip));
+    if (tip) { await p.click(`.how-tips label:has([data-howtip="${tip.id}"])`); await settle(p, 1500); await until(() => !(Ans().howTips || []).includes(tip.id) && !tipIn(), 5000);
+      ok(`${tag}: untick it and it leaves both`, !(Ans().howTips || []).includes(tip.id) && !tipIn());
+      await p.click(`.how-tips label:has([data-howtip="${tip.id}"])`); await settle(p, 1500); }
+    const ct = await fdClear(p, '.how-tips'); ok(`${tag}: the ready-made tips: nothing overlapping or cut`, !ct, ct);
+    await pic('4-tips', '.how-tips');
+    // 4. arrival and local tips when the listing gave none
+    const has = await p.evaluate(() => [!!document.getElementById('fd_arrival'), !!document.getElementById('fd_localTips')]);
+    ok(`${tag}: the House guide asks for arrival and local tips (the listing gave none)`, has[0] && has[1], JSON.stringify(has));
+    const ck = await fdClear(p, '.fd-known'); ok(`${tag}: arrival and local tips: nothing overlapping or cut`, !ck, ck);
+    await pic('5-arrival', '.fd-known');
+    await p.fill('#fd_arrival', 'Park in front of the gate.\nThe key is in the box.'); await p.fill('#fd_localTips', 'Bread at the corner bakery.'); await settle(p, 1600);
+    await until(() => Ans().arrival === 'Park in front of the gate.\nThe key is in the box.' && ((F().message || {}).blocks || [])[0] && F().message.blocks[0].id === 'arrival', 5000);
+    const bl = (F().message || {}).blocks || [], ai = bl.findIndex(b => b.id === 'arrival'), ti = bl.findIndex(b => b.id === 'tips'), ri = bl.findIndex(b => b.id === 'rules');
+    ok(`${tag}: arrival typed: Getting here first in the draft's House guide, one line a line, and in answers.arrival`, ai === 0 && (bl[0].items || []).length === 2 && (bl[0].items[0] || {})[lang] === 'Park in front of the gate.' && Ans().arrival === 'Park in front of the gate.\nThe key is in the box.', JSON.stringify(bl[0]).slice(0, 200));
+    ok(`${tag}: local tips typed: their own part before the rules in the draft, and in answers.localTips`, ti > 0 && (ri < 0 || ti < ri) && Ans().localTips === 'Bread at the corner bakery.', `${ti} ${ri} ${JSON.stringify(Ans().localTips)}`);
+    // 5. reviews on the house page
+    await go(p, '#housepage'); await settle(p, 600);
+    const r1 = await p.$eval('[data-fdrev]', e => e.getAttribute('aria-checked')).catch(() => null);
+    await p.click('[data-fdrev]'); await settle(p, 1500); await until(() => (Ans().modules || {}).reviews === !(r1 === 'true') && ((D().site || {}).modules || {}).reviews === !(r1 === 'true'), 5000);
+    const off = r1 === 'true';
+    ok(`${tag}: reviews switched ${off ? 'off' : 'on'}: in the answers' sections and the draft's`, (Ans().modules || {}).reviews === !off && ((D().site || {}).modules || {}).reviews === !off && (off ? !F().reviews : (F().reviews || {}).mode === 'live'), `${r1} ${JSON.stringify((Ans().modules || {}).reviews)} ${JSON.stringify(F().reviews || null).slice(0, 80)}`);
+    await p.click('[data-fdrev]'); await settle(p, 1500); await until(() => (Ans().modules || {}).reviews === off, 5000);
+    const rv = F().reviews || {};
+    ok(`${tag}: reviews ${off ? 'on' : 'off'} again: ${off ? 'the reviews file as the build writes it (live, the listing\'s rating and link, no quotes)' : 'gone'}`, (Ans().modules || {}).reviews === off && (!off || (rv.mode === 'live' && rv.rating === 4.9 && Array.isArray(rv.quotes) && !rv.quotes.length && !!rv.url)), JSON.stringify(rv).slice(0, 200));
+    const cr = await fdClear(p, '.fd-rev'); ok(`${tag}: reviews: nothing overlapping or cut`, !cr, cr);
+    await pic('6-reviews', '.fd-rev');
+    // 6. the town and the region in Name and languages
+    await go(p, '#guide'); await settle(p, 600);
+    const t0 = await p.evaluate(() => [document.getElementById('fd_town').value, document.getElementById('fd_region').value]).catch(() => []);
+    ok(`${tag}: Name and languages shows the town and the region from the listing`, t0[0] === A0.town && t0[1] === A0.region, JSON.stringify(t0));
+    await p.fill('#fd_town', 'Querol'); await settle(p, 1600); await until(() => ((D().i18n || {})[lang] || {}).brandSub === `Querol, ${A0.region}` && Ans().town === 'Querol', 5000);
+    ok(`${tag}: a town typed: in the answers and under the guide's name in the draft (town, region), the listing's mark gone from it`, !(await p.$('label[for="fd_town"] .frm')) && Ans().town === 'Querol' && ((D().i18n || {})[lang] || {}).brandSub === `Querol, ${A0.region}`, `${Ans().town} | ${JSON.stringify((D().i18n || {})[lang] && D().i18n[lang].brandSub)}`);
+    const cg = await fdClear(p, '.edz .grid'); ok(`${tag}: Name and languages with the town: nothing overlapping or cut`, !cg, cg);
+    await pic('7-town', '#fd_town');
+    ok(`${tag}: the guide stays a draft, nothing built or queued`, row.status === 'draft' && !calls.some(x => x.startsWith('status')) && calls.filter(x => x.startsWith('job ')).every(x => x === 'job research' || x === 'job first-draft'), calls.filter(x => x !== 'look' && x !== 'research look').join(', '));
+    await everyPage(p, tag);
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- The switch off: an editor with a research job shows none of the six ----
+  { const G = { ...E, answers: { ...E.answers, _researchJob: JOB_ID } }, { ctx, p, errors } = await open(browser, G, 1280, 860);
+    const seen = [];
+    for (const h of ['#todo', '#howto', '#housepage', '#guide']) { await p.goto('http://editor.test/' + h); await p.waitForSelector('.mhead h1', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+      seen.push(...await p.evaluate(h => ['.fd-deck', '.fd-area', '.fd-known', '.fd-rev', '#fd_town', '.how-tips'].filter(s => document.querySelector(s)).map(s => h + ' ' + s), h)); }
+    ok('first draft pieces, the switch off: the editor shows none of them (no deck, Your area, tips, arrival, reviews switch, town)', !seen.length, seen.join(', '));
+    ok('first draft pieces, the switch off: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
 

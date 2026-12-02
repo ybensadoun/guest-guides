@@ -80,7 +80,7 @@ const CSTEPS = [
     paths: ['content/files/quick', 'content/files/home'], body: () => hbStepHTML() },
   { id: 'todo', group: 'area', sec: 'todo', title: 'Attractions', sub: c => cmCount(cmLen('files/todo/items'), 'place', 'places'), icon: 'compass', tc: 'var(--pine)', ti: '#fff', sh: 'var(--sun)', shape: 'circle', lang: true,
     lead: 'Places guests go to visit or to do something: museums, castles, theme parks, karting, beaches, nature. Restaurants and bars go in Eat and drink. Open a place to change its words, links, position and opening hours.',
-    paths: ['content/files/todo'], body: () => cmPlaces('files/todo/items', 'place') },
+    paths: ['content/files/todo'], body: () => (CM.fd ? fdAreaHTML() + fdDeckHTML() : '') + cmPlaces('files/todo/items', 'place') },   // a first draft: Your area and the research's cards first (fdDeckHTML)
   // Eat and drink: always a step, also in a guide built with no restaurant (22 Nov 2026; `absent`, as Rubbish's step): its
   // section is made with its first named place (cmListsLive), never an empty tile for guests.
   { id: 'restaurants', group: 'area', sec: 'restaurants', absent: c => !cmSecRow(c, 'restaurants'), title: 'Eat and drink', sub: c => cmCount(cmLen('files/restaurants/items'), 'place', 'places'), icon: 'heart', tc: 'var(--tomato)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
@@ -751,7 +751,7 @@ function edParseMaps(url) {
 /* --- Step bodies --- */
 function cmGuide(c) {
   const s = c.site || {}, h = (c.files || {}).house || {}, langs = edLangs();
-  return `<div class="grid">${cf('Guide name', 'site/name', s.name, { hint: 'The title of the guide, and the app name on guests’ phones.' })}${CM.fd ? edSlugHTML() : ''}${cf('House name on the cover', 'files/house/name', h.name)}
+  return `<div class="grid">${cf('Guide name', 'site/name', s.name, { hint: 'The title of the guide, and the app name on guests’ phones.' })}${CM.fd ? edSlugHTML() : ''}${cf('House name on the cover', 'files/house/name', h.name)}${CM.fd ? fdPlaceHTML() : ''}
     ${cf('Text under the link when you share it', s.shareDescription != null ? 'site/shareDescription' : 'site/description', s.shareDescription != null ? s.shareDescription : s.description, { long: true, rows: 2 })}
     ${'listing' in h || !(c.files || {})['house-page'] ? cf('Your listing link', 'files/house/listing', h.listing || '', { type: 'url' }) : ''}</div>
     <div class="f full"><span class="lab">Languages</span><p class="hint">The guide opens in the guest’s phone language when it can. The first one is the main language.</p>
@@ -927,7 +927,7 @@ function cmSections(c) {
 }
 function cmHousePage(c) {
   const hp = c.files['house-page'], P = 'files/house-page';
-  return `<div class="grid">${cf('Summary', P + '/summary', hp.summary, { i18n: true })}${cf('Description', P + '/description', hp.description, { long: true, rows: 6, i18n: true })}
+  return `${CM.fd ? fdReviewsHTML() : ''}<div class="grid">${cf('Summary', P + '/summary', hp.summary, { i18n: true })}${cf('Description', P + '/description', hp.description, { long: true, rows: 6, i18n: true })}
     ${cf('Rating (stars)', P + '/rating/stars', (hp.rating || {}).stars, { type: 'number', half: true })}${cf('Number of reviews', P + '/rating/count', (hp.rating || {}).count, { type: 'number', half: true })}
     ${cf('Listing link', P + '/url', hp.url, { type: 'url' })}${cf('Listing photos link', P + '/photosUrl', hp.photosUrl, { type: 'url' })}</div>
     <h3 class="cm-h">Highlights</h3><div class="cm-list">${(hp.highlights || []).map((h, i) => cCard(`${P}/highlights/${i}`, edShown(h.t) || 'New highlight', edShown(h.s), `<div class="grid">${cf('Highlight', `${P}/highlights/${i}/t`, h.t, { i18n: true })}${cf('Detail', `${P}/highlights/${i}/s`, h.s, { i18n: true, long: true, rows: 2 })}</div><div><button class="btn small danger" type="button" data-cdel="${P}/highlights/${i}">Delete this highlight</button></div>`)).join('')}</div>
@@ -965,6 +965,7 @@ function cmHouseGuide(c) {
   const h = (c.files || {}).house || {}, blocks = ((c.files || {}).message || {}).blocks || [];
   return `<div class="grid">${cf('Check-in time', 'files/house/checkin', h.checkin || '', { type: 'time', half: true })}${cf('Check-out time', 'files/house/checkout', h.checkout || '', { type: 'time', half: true })}</div>
     <p class="hint">Guests read these two times on the home page and at the top of the Check-out part. Change them here only.</p>
+    ${CM.fd ? fdKnownHTML(c) + howTipsHTML() + (c.files['house-page'] ? '' : fdReviewsHTML()) : ''}
     ${blocks.some(b => b.id === 'checkout') ? '' : `<div class="cm-row"><button class="btn small" type="button" data-hgcheckout>+ Add a Check-out part</button><span class="hint">What guests do before they leave. The check-out time on the home page opens it.</span></div>`}
     <h3 class="cm-h">Parts of the house guide</h3><p class="hint">Guests see a part once it has a line of text.</p><div class="cm-list">${blocks.map((b, i) => { const P = `files/message/blocks/${i}`, own = INFO.partItems(b, h);
       return cCard(P, edShown(b.title) || b.id, `${cmCount(own.length, 'line', 'lines')} · ${cmCount((b.photos || []).length, 'photo', 'photos')}`,
@@ -1072,7 +1073,7 @@ function edAddTile(icon) {
 function cmPlaces(path, what) {
   const arr = edGet(edC(), edPath(path)) || [], fdl = CM.fd && CM_FD_LINE[path] ? cmFdLine(path) : '', items = arr.map((it, i) => cItem(path, it, i, what)).join('');
   if (PL_SEC[path] && CM.pfLoaded !== true) pfLoad();   // lookups of a place's facts still running, or done while away
-  return `${path === MK_PATH ? heldNote() : ''}${lkList(path, what)}${PL_SEC[path] ? cmUnnamed(path) : ''}${FIND_OF[path] ? cmFindHTML(path) : ''}${arr.length > 8 ? `<div class="f full"><label for="c_filter">Find ${esc(aAn(what))}</label><input id="c_filter" type="text" enterkeyhint="search" autocomplete="off" data-cfilter placeholder="Name or town"></div>` : ''}
+  return `${path === MK_PATH ? heldNote() : ''}${lkList(path, what)}${PL_SEC[path] ? cmUnnamed(path) : ''}${FIND_OF[path] && !(CM.fd && path === FD_TODO) ? cmFindHTML(path) : ''}${arr.length > 8 ? `<div class="f full"><label for="c_filter">Find ${esc(aAn(what))}</label><input id="c_filter" type="text" enterkeyhint="search" autocomplete="off" data-cfilter placeholder="Name or town"></div>` : ''}
     ${fdl}${items || !fdl ? `<div class="cm-list">${items || `<p class="hint">${PL_SEC[path] ? 'Nothing here yet. Guests see this part of the guide once it holds a place.' : 'Nothing here yet.'}</p>`}</div>` : ''}
     <div><button class="btn small primary" type="button" data-addit="${path}">+ Add ${esc(aAn(what))}</button></div>
     <p class="hint">A new ${esc(what)} has no pin yet: find it on Google, or paste its Google Maps link. The distance from the house follows the pin.</p>`;
@@ -1085,6 +1086,140 @@ const CM_FD_LINE = { 'files/markets/markets': 'The markets near your house are a
   'files/events/items': 'The local events during your guests’ stays are added when you finish your guide.',
   contacts: 'The emergency services near your house are added when you finish your guide. 112 is in it already.' };
 const cmFdLine = k => `<p class="cm-fdl">${esc(CM_FD_LINE[k])}</p>`;
+
+/* --- A first draft: what the builder has and the editor lacked (2 Dec 2026, stage 1 of "the phone is the final guide").
+   A host on a first draft never sees the builder's steps, so six of its parts are here, each only on a first draft (CM.fd;
+   dropping that condition later opens it to every guide) and each the builder's own code and words: the Attractions deck
+   with the research's cards, Your area, the ready-made tips, arrival and local tips, the reviews, the town and region.
+   What the host does is written twice, in one handler, so the two never part: into the draft (CM.g.content, saved by
+   cmQueue like every change of the editor, the phone showing it) and into the answers (A, saved by queueSave to the row's
+   answers, account.js acctPush), which the build at Finish still reads until it learns to merge. --- */
+// 1. The deck. The research is queued at save and takes minutes; its things to do become the builder's cards (start.js
+// researchCards, swipeInner, swDecide) at the head of Attractions, with the builder's waiting card until they come. Nothing is
+// searched for it: the research's own job is followed (start.js areaWatch), and the deck asks Google for nothing the builder's
+// deck does not (a card's live photo and whether it is closed, swLiveAsk). A yes is the builder's swipe in the answers and
+// the research's place in the draft (cmPutIn, marked hostPick as the build marks a kept card); a no is kept in the answers as
+// in the builder (the card does not come back, the build leaves it out) and writes nothing to the guide. Undo takes the yes
+// back from both; a kept place deleted from the list below is turned down in the answers too (fdDeckForget).
+const FD_TODO = 'files/todo/items';
+const fdKeyOf = it => 'r:' + plainName(swKey(it));   // a researched card's id (start.js researchCards)
+const fdResearchItem = id => (((AREA.full || {}).todo || {}).items || []).find(it => fdKeyOf(it) === id);
+const fdDeckShown = () => !!A._researchJob && (swWaiting() || researchCards().length > 0);
+function fdDeckHTML() {
+  if (!fdDeckShown()) return '';
+  return `<section class="cm-sub fd-deck" aria-labelledby="fdDeckH"><b id="fdDeckH">Found near you</b><p class="hint">Museums, parks, karting, sights. Swipe right on the ones you recommend.</p>
+    <div class="full sw" id="swipe">${swipeInner()}</div><p class="sr" id="swSay" aria-live="polite" translate="no"></p></section>`;
+}
+function fdDeckPut(id, d) {
+  if (d !== 'yes') return;
+  const it = fdResearchItem(id); if (!it) return;
+  const list = edGet(edC(), edPath(FD_TODO)) || [];
+  if (list.some(x => fdKeyOf(x) === id || cmSamePlace(x, it))) return;
+  const n = cmPutIn(edC(), FD_TODO, it); n.hostPick = true;
+  if (!n.id || edGet(edC(), edPath(FD_TODO)).some(x => x !== n && x.id === n.id)) n.id = String(swKey(it)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'place';   // as the build names a found place (generate-site.py)
+  cmQueue();
+}
+function fdDeckDrop(id) {
+  const a = edGet(edC(), edPath(FD_TODO)), s = swipes()[id] || {}; if (!Array.isArray(a)) return;
+  const i = a.findIndex(x => fdKeyOf(x) === id || (s.gid && x.gid && String(x.gid) === String(s.gid))); if (i < 0) return;
+  a.splice(i, 1); for (const k of [...CM.open]) if (k.startsWith(`${FD_TODO}/${i}`)) CM.open.delete(k);
+  cmQueue();
+}
+function fdDeckForget(it) {
+  let n = 0; const key = fdKeyOf(it);
+  for (const s of Object.values(swipes())) if (s && isOurs(s.id) && s.d === 'yes' && (s.id === key || (it.gid && s.gid && String(s.gid) === String(it.gid)))) { s.d = 'no'; n++; }
+  if (n) queueSave();
+}
+// The research answered (start.js moreRefresh): the steps' marks follow, and the deck comes or goes as a whole.
+function fdDeckSettled() { refreshNav(); if (route() === 'todo' && !!document.getElementById('swipe') !== fdDeckShown()) render(); }
+// 2. Your area (the builder's step, its fields and words): at the head of Attractions, folded to one line that says what it
+// holds, since all it changes at once is that deck (the distance cuts the research's cards, start.js researchCards; no new
+// search). The answers keep the three, as the builder does; the distance is also the draft's reach (site.area.radiusKm, the
+// generator's table, start.js reachNow), which Find more and the events read.
+function fdAreaSay() {
+  const r = v('radius'), say = [r ? r + ' by car' : '', ...(Array.isArray(A.interests) ? A.interests : [])].filter(Boolean);
+  return say.map(x => `<span>${esc(x)}</span>`).join('<span aria-hidden="true"> · </span>');
+}
+function fdAreaHTML() {
+  return `<details class="cm-more fd-area" data-open="fd-area"${CM.open.has('fd-area') ? ' open' : ''}><summary><span>Your area</span> <small id="fdAreaSay">${fdAreaSay()}</small></summary>
+    <p class="hint">${esc((MODULES.find(m => m.id === 'area') || {}).lead || '')}</p><div class="grid">${field('radius')}${field('interests')}${field('guests')}</div></details>`;
+}
+function fdAreaApply() {
+  const s = edC().site = edC().site || {}, km = reachNow();
+  if ((s.area || {}).radiusKm !== km) { s.area = { ...(s.area || {}), radiusKm: km }; cmQueue(); }
+  const say = document.getElementById('fdAreaSay'); if (say) say.innerHTML = fdAreaSay();
+  refreshSwipe(); refreshNav();
+}
+// 3. The ready-made tips (start.js howTipsHTML, the builder's list and words): in the House guide. A tick is the builder's
+// (answers.howTips, start.js) and the tip in the draft, in every language of the guide as tips.json holds it, in the part of
+// its room as the build puts it (generate-site.py), else in "Good to know"; an untick takes it out of both.
+function fdTipSync(id, on) {
+  const tp = INFO_TIPS.find(x => x.id === id), F = edF(); if (!tp || !F.message) return;
+  const L = Object.fromEntries(edLangs().map(l => [l, tp.t[l] || tp.t.en])), same = x => !!x && typeof x === 'object' && edLangs().every(l => x[l] === L[l]);
+  const blocks = F.message.blocks = F.message.blocks || [];
+  for (const b of blocks) if (Array.isArray(b.items)) b.items = b.items.filter(x => !same(x));
+  if (on) { const b = blocks.find(x => x.id === tp.room) || blocks.find(x => x.id === 'other'); if (b) (b.items = b.items || []).push(L); }
+  cmQueue(); render();
+  const box = document.querySelector(`[data-howtip="${CSS.escape(id)}"]`); if (box) box.focus({ preventScroll: true });
+}
+// 4. Arrival and local tips when the listing gave none (the builder's Only you know, its labels and hints): a field for each
+// part the house guide does not have yet. Typing makes the part (as the build makes it, generate-site.py: Getting here first,
+// Local tips before the rules and Check-out), one line a line; the part is then edited like any other. The answers follow
+// the draft's two parts whatever changes them (fdAnswersSync, at every save).
+const fdWords = s => Object.fromEntries(edLangs().map(l => [l, l === 'en' ? s : ((UI_T[s] || {})[l] || s)]));   // the build's English title, in the maker's words until Finish translates it
+const FD_KNOWN = { arrival: ['arrival', 'car', 'blue', 'Getting here'], localTips: ['tips', 'home', 'green', 'Local tips'] };
+function fdKnownHTML(c) {
+  const bl = ((c.files || {}).message || {}).blocks || [], ks = Object.keys(FD_KNOWN).filter(k => !bl.some(b => b.id === FD_KNOWN[k][0]));
+  if (!ks.length) return '';
+  return `<div class="cm-sub fd-known"><b>Only you know</b>${ks.map(k => { const q = Q[k] || {}, hint = k === 'arrival' ? KNOWN_HINT.arrival : q.hint;
+    return `<div class="f full"><label for="fd_${k}">${esc(q.label)}</label>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}<textarea id="fd_${k}" data-fdk="${k}" rows="3" placeholder="${esc(q.ph || '')}">${esc(v(k))}</textarea></div>`; }).join('')}</div>`;
+}
+function fdKnownInput(t) {
+  const k = t.dataset.fdk, [id, icon, tone, title] = FD_KNOWN[k] || [], F = edF(); if (!id || !F.message) return;
+  const lines = String(t.value).split('\n').map(s => s.trim()).filter(Boolean), bl = F.message.blocks = F.message.blocks || [];
+  A[k] = t.value; queueSave();
+  let i = bl.findIndex(b => b.id === id);
+  if (!lines.length) { if (i >= 0 && !(bl[i].photos || []).length) bl.splice(i, 1); else if (i >= 0) delete bl[i].items; return cmQueue(); }
+  if (i < 0) { const b = { id, icon, tone, title: fdWords(title) };
+    if (id === 'arrival') { bl.unshift(b); i = 0; } else { const at = bl.findIndex(x => x.id === 'rules' || x.id === 'checkout'); i = at < 0 ? bl.length : at; bl.splice(i, 0, b); } }
+  bl[i].items = lines.map(L6); cmQueue();
+}
+function fdAnswersSync() {
+  const bl = ((edC().files || {}).message || {}).blocks; if (!Array.isArray(bl)) return;
+  const tidy = x => String(x || '').split('\n').map(s => s.trim()).filter(Boolean).join('\n'); let ch = false;
+  for (const [k, [id]] of Object.entries(FD_KNOWN)) { const b = bl.find(x => x.id === id), t = b ? tidy((b.items || []).map(edShown).join('\n')) : ''; if (tidy(A[k]) !== t) { A[k] = t; ch = true; } }
+  if (ch) queueSave();
+}
+// 5. Ratings and reviews (the builder's optional section and its words): on the house page (in the House guide when the guide
+// has none). On: the answers' switch (modules.reviews, as the builder's Guide sections writes it) and the guide's reviews file
+// as the build writes it (generate-site.py: live, the listing's rating and count, its link, no quotes); off: both go.
+const fdListingSrc = u => (/airbnb/i.test(u) ? 'Airbnb' : /booking\.com/i.test(u) ? 'Booking.com' : /vrbo/i.test(u) ? 'Vrbo' : '');   // the build's three names (generate-site.py LISTING_SRC)
+function fdReviewsHTML() {
+  if (!A.listingUrl && !A.ratingAvg) return '';
+  return `<div class="cm-sub fd-rev">${cSwitch('data-fdrev="1"', 'Ratings and reviews', secOn('reviews'), 'Guests see your rating and your latest reviews as they are on your listing, with a link to read the rest. We do not choose or edit them.')}</div>`;
+}
+function fdReviewsSet(on) {
+  A.modules = { ...Object.fromEntries(SECTIONS.map(s => [s.id, secOn(s.id)])), reviews: on }; queueSave();
+  const s = edC().site = edC().site || {}, F = edF(), hp = F['house-page'] || {}, url = hp.url || cleanLink(A.listingUrl || ''), num = x => { const n = parseFloat(String(x || '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+  s.modules = { ...(s.modules || {}), reviews: on };
+  if (on) F.reviews = { _doc: 'Ratings and reviews. Live from the listing, never curated by hand. rating and count: a snapshot from onboarding. quotes: the listing latest reviews as they are, [{name, date: YYYY-MM, text, lang}]. updated: YYYY-MM-DD last read, or null.',
+    mode: 'live', rating: num(A.ratingAvg), count: Math.trunc(num(A.ratingCount) || 0) || null, source: fdListingSrc(url) || 'the listing', url, quotes: [], updated: null };
+  else delete F.reviews;
+  cmQueue(); render();
+}
+// 6. The town and the region (the builder's two fields and words, filled from the listing or the house's position, with their
+// mark): in Name and languages. They are the answers' (town, region) and the line under the guide's name in every language
+// (i18n brandSub, as the build writes it: the two joined by a comma).
+const fdPlaceLab = (k, l) => `<label for="fd_${k}">${esc(l)}${A._pre && A._pre[k] ? preMark(k) : ''}</label>`;
+const fdPlaceHTML = () => `<div class="f">${fdPlaceLab('town', 'Town or village')}<input id="fd_town" type="text" data-fdplace="town" value="${esc(v('town'))}" placeholder="Where the place is" autocomplete="off"></div>
+  <div class="f">${fdPlaceLab('region', 'Region and country')}<input id="fd_region" type="text" data-fdplace="region" value="${esc(v('region'))}" placeholder="Region, country" autocomplete="off"></div>`;
+function fdPlaceInput(t) {
+  const k = t.dataset.fdplace; A[k] = t.value; if (A._pre && A._pre[k]) { const p = { ...A._pre }; delete p[k]; A._pre = p; } queueSave();
+  const lab = document.querySelector(`label[for="fd_${k}"]`); if (lab) lab.querySelectorAll('.frm').forEach(x => x.remove());   // the host's own words now: the listing's mark goes
+  const sub = [v('town'), v('region')].map(x => String(x).trim()).filter(Boolean).join(', '), I = edC().i18n = edC().i18n || {};
+  for (const l of edLangs()) I[l] = { ...(I[l] || {}), brandSub: sub };
+  cmQueue();
+}
 // Places the build could not name (generate-site.py, "unnamed" beside the file's items: picked on Google or kept in the deck,
 // no words of the host that name them, none in our directory). Never shown to guests, never published nameless: each one
 // waits here, first in its step and under "Needs you", with what is known of it (matched on Google Maps by its id, the
@@ -2131,6 +2266,8 @@ function cmRemember(r) { try { const o = JSON.parse(localStorage.getItem(CM_LAST
 const CM_NEEDS = { wifi: c => { const w = (c.private || {}).wifi || {}; return !w.password || !(w.networks || []).some(n => n.ssid); } ,
   rubbish: c => !(c.files || {}).garbage || rubNoDays(c.files.garbage) };   // not answered yet, or bins at the house with no day ticked
 for (const id of ['todo', 'restaurants', 'nightlife', 'markets', 'events', 'tiles', 'contacts', 'transport', 'housepage']) CM_NEEDS[id] = c => cmNameless(c, id).length > 0 || cmUnnamedOf(c, `files/${id}/items`).length > 0 || cmLooks(c, id).length > 0;   // places waiting for a name (cmUnnamed) and places asked "Is it still open?" (lkHTML) too, without stopping Publish: guests do not see the first and still see the second
+// A first draft: Attractions needs the host while the research's cards wait for them (the deck, fdDeckHTML).
+{ const own = CM_NEEDS.todo; CM_NEEDS.todo = c => own(c) || (CM.fd && !!A._researchJob && moreLeft() > 0); }
 // The places of a step that the monthly check asks about and the host has not answered yet.
 const CM_LOOK = { todo: ['todo', 'items'], restaurants: ['restaurants', 'items'], nightlife: ['nightlife', 'items'], markets: ['markets', 'markets'] };
 const cmLooks = (c, id) => { const k = CM_LOOK[id], a = k && (((c.files || {})[k[0]] || {})[k[1]]); return Array.isArray(a) ? a.filter(lkOpen) : []; };
@@ -2170,7 +2307,7 @@ function cmMarks() {
 
 /* --- Saving the draft, publishing, undoing --- */
 const cmSaveText = () => CM.fd ? 'Saved, only you can see it' : cmDirty() ? (cmLive() ? 'Live, latest changes not published yet' : 'Draft saved, not live yet') : cmLive() ? 'Everything is live' : 'Saved, not published';
-function cmQueue() { cmListsLive(edC()); hbTidy(); setSave('busy', 'Saving…'); clearTimeout(CM.timer); CM.timer = setTimeout(cmSave, 900); cmMarks(); }
+function cmQueue() { cmListsLive(edC()); hbTidy(); if (CM.fd) fdAnswersSync(); setSave('busy', 'Saving…'); clearTimeout(CM.timer); CM.timer = setTimeout(cmSave, 900); cmMarks(); }
 async function cmSave() {
   clearTimeout(CM.timer); CM.timer = null;
   if (CM.saving) { CM.again = true; return CM.saving; }
@@ -2432,6 +2569,8 @@ const inEd = t => CM.on && t.closest && t.closest('.edz');
 document.addEventListener('input', e => {
   const t = e.target; if (!inEd(t)) return;
   if (t.dataset.cslug !== undefined) return edSlugInput(t);   // a first draft's web address
+  if (t.dataset.fdk) return fdKnownInput(t);   // a first draft: arrival or local tips, into the house guide and the answers
+  if (t.dataset.fdplace) return fdPlaceInput(t);   // a first draft: the town or the region
   if (t.dataset.cprice) return plPrice(t);
   if (t.dataset.ckq !== undefined) return kFilter(t);   // a kind grid's search: filters in place, nothing saved, no redraw
   if (t.dataset.p) return edEdit(t);
@@ -2441,6 +2580,9 @@ document.addEventListener('change', e => {
   const t = e.target; if (!CM.on || !t.dataset) return;
   if (t.dataset.cmlang !== undefined) { CM.lang = t.value; return render(); }
   if (!inEd(t)) return;
+  // A first draft: the builder's own handlers wrote the answers (runtime.js, start.js); the draft follows once they are done.
+  if (CM.fd && t.dataset.howtip !== undefined) { const id = t.dataset.howtip, on = t.checked; return setTimeout(() => fdTipSync(id, on)); }
+  if (CM.fd && (t.dataset.radio === 'radius' || t.dataset.multi === 'interests' || t.dataset.multi === 'guests')) return setTimeout(fdAreaApply);
   if (t.dataset.cseas) return plSeasonSet(t);
   if (t.dataset.cweek) { const r = edGet(edC(), edPath(t.dataset.cweek)); if (!r) return; if (+t.value) r.week_of_month = +t.value; else delete r.week_of_month; return cmQueue(); }   // a market's "Which weeks"
   if (t.dataset.unname) return cmUnname(t);   // a place waiting for a name, named
@@ -2476,6 +2618,7 @@ document.addEventListener('click', e => {
   if (d.cunpublish !== undefined) return cmUnpublish(t);
   if (d.cdiscard !== undefined) return cmDiscard(t);
   if (!t.closest('.edz')) return;
+  if (d.fdrev) return fdReviewsSet(!secOn('reviews'));   // a first draft: ratings and reviews on or off
   if (d.cslugopt) { ED_SLUG.typed = d.cslugopt; const i = document.getElementById('c_slug'); if (i) i.value = d.cslugopt; edSlugDraw(); return edSlugTry(); }   // a free address offered
   // A place's fact changed by hand (its kind, the hours or Open 24 hours, Book ahead) is the host's: no source said for it.
   { const own = d.ckind ? [d.ckind, 'kind'] : d.cflag && d.f === 'book' ? [d.cflag, 'book'] : d.cseason && /\/season$/.test(d.cseason) ? [d.cseason, 'season'] : d.callyear ? [d.callyear, 'season'] : d.calways || d.daytog || d.cseason || d.addsch ? [d.calways || d.daytog || d.cseason || d.addsch, 'schedule']
@@ -2577,6 +2720,8 @@ document.addEventListener('click', e => {
     const pl = /^files\/(?:restaurants|nightlife|todo)\/items\/\d+\/schedule\/\d+$/.test(d.cdel) && edGet(edC(), p.slice(0, -2));
     if (pl && Array.isArray(a) && a[p[p.length - 1]]) { const key = pl.id || d.cdel, gone = [...(PL_GONE.get(key) || []), a[p[p.length - 1]]];
       if (a.length > 1) PL_GONE.set(key, gone); else { PL_GONE.delete(key); plSeasonBack(pl, gone, 0); } }
+    const fdGone = CM.fd && /^files\/todo\/items\/\d+$/.test(d.cdel) && Array.isArray(a) && a[p[p.length - 1]];   // a first draft: a kept card is turned down in the answers too
+    if (fdGone) fdDeckForget(fdGone);
     if (Array.isArray(a)) { a.splice(p[p.length - 1], 1); for (const S of [CM.open, CM.chg, CM.kpick]) for (const k of [...S]) if (k.startsWith(d.cdel)) S.delete(k); for (const k of [...CM.kq.keys()]) if (k.startsWith(d.cdel)) CM.kq.delete(k); if (p[0] === 'private') cmWifiQr(); done(); }
   }
 });
@@ -2598,6 +2743,7 @@ function cmInit() {
   const step = new URLSearchParams(location.search).get('step') || CM_OPENED_ON;   // the page's first draw is the builder's, which may send an address it does not know elsewhere
   if (step && cmIsPage(step)) history.replaceState(null, '', location.pathname + '#' + step);
   cmHeld();   // markets the build held back: asked and added by themselves, the editor never waits for them
+  if (fd && A._researchJob) setTimeout(areaWatch);   // a first draft: the research's cards for the Attractions deck (fdDeckHTML)
 }
 (function () {
   const st = document.createElement('style');
