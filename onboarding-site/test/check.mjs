@@ -501,6 +501,17 @@ async function gFirstPage() {
     let slots = 0;   // Google's card asks for its script when a row with a slot opens (gcard.js watchRows): every such row opened
     for (const h of links) { await fr.evaluate(h => { location.hash = h; }, h).catch(() => {}); await p.waitForTimeout(250);
       slots += await fr.evaluate(() => { const s = document.querySelectorAll('#view [data-gcard]'); document.querySelectorAll('#view details.mrow').forEach(d => { if (d.querySelector('[data-gcard]')) d.open = true; }); return s.length; }).catch(() => 0); await p.waitForTimeout(150); }
+    // The sample's places have no position (places/README.md rule 31): on its lists, its Markets page and its house page, every
+    // row opened, no distance, no small map, no choice of distance, no button that leads nowhere (Directions, Google Maps, On
+    // the map); the house page has its photos.
+    const pages = [];
+    if (embed && fr) for (const h of ['#s/restaurants', '#s/todo', '#markets', '#s/house']) {
+      await fr.evaluate(h => { location.hash = h; }, h).catch(() => {}); await p.waitForTimeout(300);
+      if (h === '#markets') { await fr.click('[data-mk="all"]').catch(() => {}); await p.waitForTimeout(300); }   // All: every market, whatever the day
+      pages.push(await fr.evaluate(h => { document.querySelectorAll('#view details.mrow').forEach(d => { d.open = true; });
+        const v = document.querySelector('#view'), txt = v ? v.innerText : '';
+        return { h, rows: v ? v.querySelectorAll('details.mrow').length : 0, km: /\d\s*km\b/.test(txt), map: !!(v && v.querySelector('.secmap, #secmap, #mkmap')), sort: !!(v && v.querySelector('[data-sort]')),
+          go: v ? [...v.querySelectorAll('.actions a')].map(a => a.textContent.trim()) : [], photos: v ? v.querySelectorAll('img').length : 0 }; }, h).catch(e => ({ h, error: String(e) }))); }
     await p.waitForTimeout(800);
     const meta = fr ? await fr.evaluate(() => !!document.querySelector('meta[name="gmaps-key"]')).catch(() => null) : null;
     // the sample's Home, then its Wi-Fi sheet (its made-up network: the sample keeps its Wi-Fi, a real guide's never shows)
@@ -510,13 +521,16 @@ async function gFirstPage() {
       await fr.click('#wifiBtn').catch(() => {}); await p.waitForTimeout(400);
       wifi = await fr.evaluate(() => (document.querySelector('.wsheet') || {}).innerText || '').catch(() => ''); }
     await ctx.close();
-    return { shown: !!fr, links: links.length, slots, google, hosts: [...hosts].sort(), meta, errors, db, home, wifi };
+    return { shown: !!fr, links: links.length, slots, google, hosts: [...hosts].sort(), meta, errors, db, home, wifi, pages };
   };
   { const on = await viewerRun(true), off = await viewerRun(false);
     ok('the sample guide in the phone (/sample?embed): Home and every page opened, no Google script and no Google call, the key taken out of its page', on.shown && on.links >= 3 && !on.slots && !on.google.length && on.meta === false, JSON.stringify({ links: on.links, slots: on.slots, google: on.google }));
     ok('a guide opened as a guest (no ?embed), the control: its rows hold Google\'s card, and opening them asks for Google\'s script', off.links > 3 && off.slots > 0 && off.google.length > 0 && off.meta === true, JSON.stringify({ links: off.links, slots: off.slots, google: off.google.slice(0, 3) }));
     ok('the sample guide in the phone: read from its file, no request to the database; it calls out to nothing but this site and the fonts\' CDN', !on.db.length && on.hosts.includes('editor.test') && on.hosts.every(h => ['editor.test', 'cdn.jsdelivr.net'].includes(h)), JSON.stringify({ hosts: on.hosts, db: on.db }));
-    ok('the sample guide in the phone: The Garden House, its rubbish, house guide and emergencies, nothing naming a place or Ca La Kimberly', /THE GARDEN HOUSE/i.test(on.home) && /Tonight/i.test(on.home) && /House guide/.test(on.home) && /Emergencies/.test(on.home) && !/Kimberly|Tarragona|Catalonia|Catalunya|Spain|Barcelona/i.test(on.home), on.home.replace(/\s+/g, ' ').slice(0, 200));
+    ok('the sample guide in the phone: The Garden House, its rubbish, house guide, emergencies, markets, places to eat and things to do, What\'s on, nothing naming a place or Ca La Kimberly', /THE GARDEN HOUSE/i.test(on.home) && /Tonight/i.test(on.home) && /House guide/.test(on.home) && /Emergencies/.test(on.home) && /Markets/.test(on.home) && /places to eat/i.test(on.home) && /What to do/i.test(on.home) && /What.s on/i.test(on.home) && !/Kimberly|Tarragona|Catalonia|Catalunya|Spain|Barcelona|Vendrell|Bisbal/i.test(on.home) && !/\d\s*km\b/.test(on.home), on.home.replace(/\s+/g, ' ').slice(0, 200));
+    { const lists = on.pages.filter(x => x.h !== '#s/house'), house = on.pages.find(x => x.h === '#s/house') || {};
+      ok('the sample guide in the phone: its lists and markets, every row opened, show no distance, no small map, no choice of distance and no button that leads nowhere', lists.length === 3 && lists.every(x => x.rows >= 2 && !x.km && !x.map && !x.sort && !x.go.length), JSON.stringify(on.pages));
+      ok('the sample guide in the phone: "See the house" opens the house page with its photos', house.photos >= 5, JSON.stringify(house)); }
     ok('the sample guide in the phone: its Wi-Fi sheet opens with its made-up network', /GardenHouse-Guests/.test(on.wifi) && /sample-password/.test(on.wifi), on.wifi.replace(/\s+/g, ' ').slice(0, 120));
     ok('the viewer in the phone: no page errors', !on.errors.length, on.errors.join(' | ')); }
 }

@@ -16,13 +16,15 @@ const timesOn = (m, d) => runsOn(m, d).map(x => (x.m ? t('morning') : `${hhmm(x.
 // tools.badge(iso, cls): What's on's date badge. Nothing (null) when the guide has no markets.
 export function agenda(now = new Date(), { badge }) {
   if (!MODULE_ON('markets')) return null;
+  // A market's row opens it on the map; one with no pin opens the Markets page on its day instead (README rule 21).
+  const at = (m, day) => (m.nomap ? (day ? `#markets/day/${day}` : '#markets/today') : `#map/m/${encodeURIComponent(m.id)}`);
   // Today: the day's markets of the default kinds (data.js), each opening on the map with its status now ("Finished" once
   // it is over for today, data.js statusNow).
-  const mrow = m => `<a href="#map/m/${encodeURIComponent(m.id)}"><span class="dot" style="--cc:var(--c-${m.cat})">${catIcon(m.cat)}</span>
+  const mrow = m => `<a href="${at(m, 0)}"><span class="dot" style="--cc:var(--c-${m.cat})">${catIcon(m.cat)}</span>
      <span class="nm">${esc(title(m))}<small>${esc(t('cat_' + m.cat))}</small>${distHTML(m)}</span>
      ${stHTML(statusNow(m, now))}</a>`;
   // Another day: the same row with that day's hours.
-  const drow = (m, d) => `<a href="#map/m/${encodeURIComponent(m.id)}"><span class="dot" style="--cc:var(--c-${m.cat})">${catIcon(m.cat)}</span>
+  const drow = (m, d, n) => `<a href="${at(m, n)}"><span class="dot" style="--cc:var(--c-${m.cat})">${catIcon(m.cat)}</span>
        <span class="nm">${esc(title(m))}<small>${esc(t('cat_' + m.cat))}</small>${distHTML(m)}</span>
        <span class="st plain">${esc(timesOn(m, d))}</span></a>`;
   const plus = n => { const d = new Date(now); d.setDate(d.getDate() + n); return d; };
@@ -38,7 +40,7 @@ export function agenda(now = new Date(), { badge }) {
       more: n => `<a class="wo-more" href="#markets/today">${esc(t('moreMarkets', { n }))}</a>` },
     // A day's markets go under one row of What's on ("Tuesday", "9 markets · three towns…"): fold, with their towns.
     fold: true,
-    day: (n, d) => { const l = todaysMarkets(d); return { rows: l.map(m => drow(m, d)), where: l.map(m => m.town) }; },
+    day: (n, d) => { const l = todaysMarkets(d); return { rows: l.map(m => drow(m, d, n)), where: l.map(m => m.town) }; },
     count: n => t(n === 1 ? 'nMarket1' : 'nMarkets', { n }),
     later: monthly.map(x => { const iso = x.d.toLocaleDateString('sv'); return { k: iso, recurring: true, html: `<a href="#map/m/${encodeURIComponent(x.m.id)}">${badge(iso, 'dbm')}
      <span class="nm">${esc(title(x.m))}<small>${esc(t('cat_' + x.m.cat))} · ${esc(x.m.town)}</small></span><span class="st plain">${esc(t('inDays', { n: x.days }))}</span></a>` }; }),

@@ -25,8 +25,10 @@ export function widget(now = new Date()) {
   const today = todayPart(feeds);
   // The next days: a module's day as its own rows, or folded under one row for the day ("Tue 6 Oct · 9 markets", which
   // opens on them) when the module asks for it.
+  // The towns of a folded day after its count (" · El Vendrell, Calafell"); places with no town say none (README rule 10).
+  const towns = w => { const l = [...new Set(w.filter(Boolean))].slice(0, 3); return l.length ? ' · ' + esc(l.join(', ')) : ''; };
   const dayRow = (p, d) => `<details class="mrow dayrow"><summary><span class="dbadge dday"><small>${esc(fmtWd(d))}</small><b>${d.getDate()}</b></span>
-     <span class="nm">${esc(shortDay(d))}<small>${esc(p.feed.count(p.rows.length))} · ${esc([...new Set(p.where)].slice(0, 3).join(', '))}${p.rows.length > 3 ? '…' : ''}</small></span>
+     <span class="nm">${esc(shortDay(d))}<small>${esc(p.feed.count(p.rows.length))}${towns(p.where)}${p.rows.length > 3 ? '…' : ''}</small></span>
      <span class="rt"><span class="chev" aria-hidden="true"></span></span></summary>
      <div class="mbody"><div class="mini nested">${p.rows.join('')}</div></div></details>`;
   const soon = soonPart(feeds, plus);

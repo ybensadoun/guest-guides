@@ -7,6 +7,7 @@ import { t } from '../../i18n.js';
 import { esc, ICON, row } from '../../ui.js';
 import { st } from '../../state.js';
 import { sorted, sortRow } from '../../lists.js';
+import { anyPinned } from '../../geo.js';
 import { overviewMap } from '../map/index.js';
 import { sectionFrame } from '../../views/section.js';
 import { pageCard, mapPin } from '../highlights/index.js';
@@ -35,8 +36,11 @@ export function page(V, sec) {
   const now = new Date();
   // A Home highlight shown on top of the page ("highlight" in sections.json), e.g. the bar next door (modules/highlights).
   const hl = pageCard(sec.highlight);
-  const body = all.length ? `${hl}<a class="pl-map secmap" href="#map" data-mapcat="${esc(all[0].cat)}" aria-label="${esc(t('openMap'))}"><div id="secmap"></div><span class="pl-map-cta">${ICON.pin}${esc(t('openMap'))}</span></a>
-      ${gchips}${filters}${sortRow({ small: true })}
+  // The small map and the choice of distance only when some place of the list has a pin (README rule 31): a list of places
+  // with no position (the maker's sample guide's) shows neither an empty map nor a switch that changes nothing.
+  const pinned = anyPinned(all) || (id === 'restaurants' && mapPin('shop').length > 0);
+  const body = all.length ? `${hl}${pinned ? `<a class="pl-map secmap" href="#map" data-mapcat="${esc(all[0].cat)}" aria-label="${esc(t('openMap'))}"><div id="secmap"></div><span class="pl-map-cta">${ICON.pin}${esc(t('openMap'))}</span></a>` : ''}
+      ${gchips}${filters}${anyPinned(all) ? sortRow({ small: true }) : ''}
       ${l.length ? `<div class="mlist">${l.map((m, i) => (i === k3 ? `<h3 class="mgh">${esc(t('f_noHours'))}</h3>` : '') + row(m, { date: now, live: true, gcard: true, words: true })).join('')}</div>` : `<p class="empty">${esc(t('f_noneOpen'))}</p>`}` : `<div class="empty">${esc(t('soon'))}</div>`;
   // The list's map: kept as is when only the status refreshes (the same list, the same filters), redrawn otherwise.
   const oldMap = V.dataset.sec === id ? V.querySelector('#secmap') : null;

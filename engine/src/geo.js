@@ -24,3 +24,10 @@ export const gDir = m => `https://www.google.com/maps/dir/?api=1&destination=${m
 export const gSearch = m => m.gid
   ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nameIn(m))}&query_place_id=${encodeURIComponent(m.gid)}`
   : m.gmaps || m.map || (nameOf(m) && m.town ? `https://www.google.com/maps/search/?api=1&query=${q(m)}` : !m.nomap && typeof m.lat === 'number' ? `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}` : nameOf(m) ? `https://www.google.com/maps/search/?api=1&query=${q(m)}` : '');
+
+// Whether a guest can be led to a place: by its position, its Google id, a link the data holds, or its town. A place with
+// none of them (no position and nothing but a name, as the maker's sample guide's) gets no Directions and no Google Maps
+// button: a search by a name alone leads nowhere (modules/places/README.md rule 31, modules/markets/README.md rule 21).
+export const findable = m => !m.nomap || !!(m.gid || m.gmaps || m.map || m.town);
+// A list where some place has a pin: only then its small map and the choice of distance (the same rules).
+export const anyPinned = list => list.some(m => !m.nomap);

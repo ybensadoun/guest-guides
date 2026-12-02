@@ -8,6 +8,7 @@ import { cap } from '../../schedule.js';
 import { esc, row, chips, ICON } from '../../ui.js';
 import { sorted, sortRow } from '../../lists.js';   // the order and the choice of distance, shared with the host's lists
 import { overviewMap } from '../map/index.js';
+import { anyPinned } from '../../geo.js';
 
 const FILTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
 
@@ -30,8 +31,9 @@ function emptyDay(now, off, sel, vis) {
   return `<div class="emptybox" role="status"><b>${esc(t(hidden ? 'mkOnlyHalls' : off === 0 ? 'mkNoneToday' : 'mkNoneDay'))}</b>${all}${next}</div>`;
 }
 
-// A compact map of the markets in the list; tapping it opens the full map on Markets.
-const mapBox = l => (l.length ? `<a class="pl-map secmap mkmapbox" href="#map" data-mapcat="${esc(l[0].cat)}" aria-label="${esc(t('openMap'))}"><div id="mkmap"></div><span class="pl-map-cta">${ICON.pin}${esc(t('openMap'))}</span></a>` : '');
+// A compact map of the markets in the list that have a pin; tapping it opens the full map on Markets. None with a pin: no
+// map (README rule 21).
+const mapBox = l => (l = l.filter(m => !m.nomap), l.length ? `<a class="pl-map secmap mkmapbox" href="#map" data-mapcat="${esc(l[0].cat)}" aria-label="${esc(t('openMap'))}"><div id="mkmap"></div><span class="pl-map-cta">${ICON.pin}${esc(t('openMap'))}</span></a>` : '');
 
 export function page(V) {
   // Keep expanded rows open across re-renders (filters, the 1-minute status refresh).
@@ -77,7 +79,7 @@ export function page(V) {
     </div>
     <div class="filters" ${st.filtOpen ? '' : 'hidden'}>
       <div class="row">${chips(CATS, st.cats, 'data-cat', c => t('cat_' + c))}</div>
-      ${sortRow()}
+      ${anyPinned(MARKETS) ? sortRow() : ''}
     </div>
     ${body}
     <p class="foot">${esc(t('mkLead'))} ${esc(t('foot'))}</p></div>`;

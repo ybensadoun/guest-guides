@@ -5,7 +5,7 @@ import { hoursText, statusLabel, nextOpenText, runsOn, closedStatus, seasonStatu
 // "Ouvert jusqu'à 14:00" wraps onto two lines instead of squeezing the place name.
 const nwT = x => esc(x).replace(/(\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?)/g, '<span class="nw">$1</span>');
 export const stHTML = s => s ? `<span class="st ${s.cls}${s.over ? ' over' : ''}">${nwT(s.text)}${s.sub ? `<small>${nwT(s.sub)}</small>` : ''}</span>` : '';
-import { kmMe, gDir, gSearch } from './geo.js';
+import { kmMe, gDir, gSearch, findable } from './geo.js';
 import { wantsCard, slotHTML, cardGone } from './gcard.js';
 import FLAGS_FILE from './flags.json';
 // Warnings only: anything else in "flags" (a filter label, a typo) is never shown.
@@ -225,6 +225,19 @@ export function row(m, opts = {}) {
     ? `<div class="when"><span>${esc(t('occasional'))}</span><span class="t">${esc(ht)}</span></div>`
     : `<div class="when">${ht.map(h => `<span>${esc(h.days)} <span class="t">${esc(h.time)}</span></span>`).join('')}${nextLine}</div>`;
   const where = [m.place, [m.town, m.comarca].filter(Boolean).join(' · ')].filter(Boolean);
+  // The buttons: Directions and Google Maps only for a place a guest can be led to (geo.js findable), On the map only with a
+  // pin; a row with no button has no empty line of them (2 Dec 2026, places/README.md rule 31).
+  const go = findable(m);
+  const acts = `${go ? `
+       <a class="btn primary" href="${gDir(m)}" target="_blank" rel="noopener">${ICON.dir}${esc(t('directions'))}</a>` : ''}
+       ${gc || !go ? '' : `<a class="btn" href="${gSearch(m)}" target="_blank" rel="noopener">${ICON.pin}Google Maps</a>`}
+       ${m.nomap ? '' : `<a class="btn" href="#map/m/${encodeURIComponent(m.id)}">${esc(t('onMap'))}</a>`}
+       ${m.phone ? `<a class="btn" href="tel:${m.phone.replace(/\s+/g, '')}">${esc(t('callLabel'))} ${esc(m.phone)}</a>` : ''}
+       ${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(t('website'))}</a>` : ''}
+     ${m.wiki ? `<a class="btn" href="${wikiUrl(m.wiki)}" target="_blank" rel="noopener">Wikipedia</a>` : ''}${gc ? `
+       <a class="btn" data-gbtn hidden href="${gSearch(m)}" target="_blank" rel="noopener">${ICON.pin}Google Maps</a>` : ''}`;
+  const actions = acts.trim() ? `<div class="actions">${acts}
+     </div>` : '';
   return `<details class="mrow${wr ? ' wr' : ''}" style="${itemStyle(m)}" data-id="${esc(m.id)}">
    <summary>
      <span class="dot">${itemIcon(m)}</span>
@@ -239,15 +252,7 @@ export function row(m, opts = {}) {
      ${m.description ? `<div class="note">${esc(tx(m.description))}</div>` : ''}
      ${m.priceNote ? `<p class="hnote pnote">${esc(tx(m.priceNote))}</p>` : ''}
      ${warnings(m).filter(f => !['book', 'check', 'older'].includes(f)).map(f => `<div class="flag">${esc(t('f_' + f))}</div>`).join('')}
-     <div class="actions">
-       <a class="btn primary" href="${gDir(m)}" target="_blank" rel="noopener">${ICON.dir}${esc(t('directions'))}</a>
-       ${gc ? '' : `<a class="btn" href="${gSearch(m)}" target="_blank" rel="noopener">${ICON.pin}Google Maps</a>`}
-       ${m.nomap ? '' : `<a class="btn" href="#map/m/${encodeURIComponent(m.id)}">${esc(t('onMap'))}</a>`}
-       ${m.phone ? `<a class="btn" href="tel:${m.phone.replace(/\s+/g, '')}">${esc(t('callLabel'))} ${esc(m.phone)}</a>` : ''}
-       ${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(t('website'))}</a>` : ''}
-     ${m.wiki ? `<a class="btn" href="${wikiUrl(m.wiki)}" target="_blank" rel="noopener">Wikipedia</a>` : ''}${gc ? `
-       <a class="btn" data-gbtn hidden href="${gSearch(m)}" target="_blank" rel="noopener">${ICON.pin}Google Maps</a>` : ''}
-     </div>
+     ${actions}
    </div></details>`;
 }
 

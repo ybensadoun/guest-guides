@@ -129,11 +129,12 @@ function niceError(e){
   #acct .ac-main>.st-form{max-width:34rem}
 }
 /* The phone's stand-in, until the sample guide has loaded and for good if it cannot: the sample's Home, same pieces, shapes,
-   sizes and colours (its world "country", engine/src/worlds.js), at a phone's width (PHONE_W) scaled to the frame. */
-#acct .ac-stand{--k-ink:#2B2118;--k-blue:#4A6637;--k-red:#A3472B;--k-yellow:#E5C77A;--k-green:#2F5D50;--k-line:#E4DCCB;--k-muted:#5A5048;position:absolute;left:0;top:0;width:390px;padding:46px 14px 24px;transform-origin:0 0;background:#F3EEE3;font-family:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--k-ink);cursor:pointer}
+   sizes and colours (Ca La Kimberly's look, the world "bauhaus" of engine/src/worlds.js: the --k- colours above), at a phone's
+   width (PHONE_W) scaled to the frame. */
+#acct .ac-stand{position:absolute;left:0;top:0;width:390px;padding:46px 14px 24px;transform-origin:0 0;background:#F3EEE3;font-family:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--k-ink);cursor:pointer}
 #acct .ex-col{display:flex;flex-direction:column;gap:14px;min-width:0}
 #acct .ac-stand .ex-tile b{font-size:21px}
-#acct .ac-stand,#acct .ac-phone .phone-scr{background:#F1EADB}
+#acct .ac-stand,#acct .ac-phone .phone-scr{background:#F3EEE3}
 #acct .ac-foot{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--muted);text-align:center;text-wrap:balance}
 #acct .ac-foot a{color:var(--ink);font-weight:600}
 #acct [data-ex]{cursor:pointer}
@@ -143,7 +144,7 @@ function niceError(e){
 #acct .ac-facts div+div{border-left:1.5px solid var(--k-line)}
 #acct .ac-facts small{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--k-muted)}
 #acct .ac-facts b{font-weight:600;font-size:16px;color:var(--k-blue)}
-#acct .ex-scene img{display:block;width:100%;height:150px;object-fit:cover}
+#acct .ex-scene img{display:block;width:100%;height:150px;object-fit:cover;object-position:60% 50%}
 #acct .ex-wrow{display:flex;align-items:center;gap:12px;padding:14px 16px}
 #acct .ex-wt{display:flex;flex-direction:column;min-width:0;flex:1}
 #acct .ex-wt small{font-size:13px;font-weight:600;color:var(--k-muted)}
@@ -253,7 +254,7 @@ const EXI = {
   moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>'
 };
 // The sample's address on this site, in the shared viewer (engine/src/viewer.js: /sample?embed reads the file shipped with it).
-const AC_SAMPLE = '/sample', AC_COVER = '/g-app/sample/cover.svg';
+const AC_SAMPLE = '/sample', AC_COVER = '/g-app/sample/house.jpg';
 function acStandIn(){
   const ar = `<span class="ex-ar" aria-hidden="true">${EXI.arrow}</span>`;
   return `<div class="ac-stand" data-ex aria-hidden="true"><div class="ex-col">
