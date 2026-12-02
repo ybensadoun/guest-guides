@@ -1,0 +1,34 @@
+{
+ "_doc": "The generator's own fixed lines that guests see, in the six languages, read by engine/scripts/generate-site.py (L() and W()) before any translations file: a first draft, in the host's language and with nothing translated yet, says them in that language, and every guide says them in the same words (2 Dec 2026, main conversation; engine/src/modules/info/README.md, rule 19). lines: a line as the generator writes it in English (the house guide's part titles, the builder's names for rooms, the taxi's fallback name and line, the rubbish map's containers). numbered: the lines of 'lines' that may end in a number, the builder's 'Bedroom 2' ('Habitación 2'). templates: lines with a value put in ({src}: the listing site's name; {name}, {place}, {town}: the guide's own names, {town} with its comma or empty). The words are Ca La Kimberly's where it has the same title (content/message.json, house-page.json, engine/src/i18n), else written in its register (tú, tu, du, je). No em-dashes. A host's language outside the six: these are not used.",
+ "lines": {
+  "Living room": {"en": "Living room", "es": "Salón", "fr": "Salon", "ca": "Sala d'estar", "de": "Wohnzimmer", "nl": "Woonkamer"},
+  "Kitchen": {"en": "Kitchen", "es": "Cocina", "fr": "Cuisine", "ca": "Cuina", "de": "Küche", "nl": "Keuken"},
+  "Bedrooms": {"en": "Bedrooms", "es": "Habitaciones", "fr": "Chambres", "ca": "Habitacions", "de": "Schlafzimmer", "nl": "Slaapkamers"},
+  "Bathrooms": {"en": "Bathrooms", "es": "Baños", "fr": "Salles de bain", "ca": "Banys", "de": "Bäder", "nl": "Badkamers"},
+  "Pool": {"en": "Pool", "es": "Piscina", "fr": "Piscine", "ca": "Piscina", "de": "Pool", "nl": "Zwembad"},
+  "Outside": {"en": "Outside", "es": "Exterior", "fr": "Extérieur", "ca": "Exterior", "de": "Draußen", "nl": "Buiten"},
+  "Laundry": {"en": "Laundry", "es": "Lavadero", "fr": "Buanderie", "ca": "Safareig", "de": "Waschraum", "nl": "Wasruimte"},
+  "Office": {"en": "Office", "es": "Despacho", "fr": "Bureau", "ca": "Despatx", "de": "Büro", "nl": "Kantoor"},
+  "Good to know": {"en": "Good to know", "es": "A tener en cuenta", "fr": "Bon à savoir", "ca": "A tenir en compte", "de": "Gut zu wissen", "nl": "Goed om te weten"},
+  "Getting here": {"en": "Getting here", "es": "Cómo llegar", "fr": "Comment venir", "ca": "Com arribar-hi", "de": "Anfahrt", "nl": "Zo kom je er"},
+  "Local tips": {"en": "Local tips", "es": "Consejos locales", "fr": "Conseils locaux", "ca": "Consells locals", "de": "Tipps aus der Gegend", "nl": "Lokale tips"},
+  "House rules": {"en": "House rules", "es": "Normas de la casa", "fr": "Règles de la maison", "ca": "Normes de la casa", "de": "Hausregeln", "nl": "Huisregels"},
+  "Check-in and check-out": {"en": "Check-in and check-out", "es": "Entrada y salida", "fr": "Arrivée et départ", "ca": "Entrada i sortida", "de": "An- und Abreise", "nl": "Aankomst en vertrek"},
+  "Bedroom": {"en": "Bedroom", "es": "Habitación", "fr": "Chambre", "ca": "Habitació", "de": "Schlafzimmer", "nl": "Slaapkamer"},
+  "Bathroom": {"en": "Bathroom", "es": "Baño", "fr": "Salle de bain", "ca": "Bany", "de": "Bad", "nl": "Badkamer"},
+  "Garden": {"en": "Garden", "es": "Jardín", "fr": "Jardin", "ca": "Jardí", "de": "Garten", "nl": "Tuin"},
+  "Terrace": {"en": "Terrace", "es": "Terraza", "fr": "Terrasse", "ca": "Terrassa", "de": "Terrasse", "nl": "Terras"},
+  "View": {"en": "View", "es": "Vistas", "fr": "Vue", "ca": "Vistes", "de": "Aussicht", "nl": "Uitzicht"},
+  "Taxi": {"en": "Taxi", "es": "Taxi", "fr": "Taxi", "ca": "Taxi", "de": "Taxi", "nl": "Taxi"},
+  "The taxi we use and trust.": {"en": "The taxi we use and trust.", "es": "El taxi que usamos y en el que confiamos.", "fr": "Le taxi que nous prenons, en toute confiance.", "ca": "El taxi que fem servir i en qui confiem.", "de": "Das Taxi, das wir nehmen und dem wir vertrauen.", "nl": "De taxi die wij gebruiken en vertrouwen."},
+  "Containers": {"en": "Containers", "es": "Contenedores", "fr": "Conteneurs", "ca": "Contenidors", "de": "Container", "nl": "Containers"},
+  "Photos, rooms and description": {"en": "Photos, rooms and description", "es": "Fotos, estancias y descripción", "fr": "Photos, pièces et description", "ca": "Fotos, estances i descripció", "de": "Fotos, Räume und Beschreibung", "nl": "Foto's, ruimtes en beschrijving"},
+  "{n} reviews": {"en": "{n} reviews", "es": "{n} reseñas", "fr": "{n} avis", "ca": "{n} ressenyes", "de": "{n} Bewertungen", "nl": "{n} beoordelingen"},
+  "All photos": {"en": "All photos", "es": "Todas las fotos", "fr": "Toutes les photos", "ca": "Totes les fotos", "de": "Alle Fotos", "nl": "Alle foto's"}
+ },
+ "numbered": ["Living room", "Kitchen", "Bedroom", "Bathroom", "Pool", "Garden", "Terrace", "Office", "Laundry", "Outside"],
+ "templates": {
+  "All photos on {src}": {"en": "All photos on {src}", "es": "Todas las fotos en {src}", "fr": "Toutes les photos sur {src}", "ca": "Totes les fotos a {src}", "de": "Alle Fotos auf {src}", "nl": "Alle foto's op {src}"},
+  "{name}, guest guide for {place}{town}: house guide, places nearby, map and directions.": {"en": "{name}, guest guide for {place}{town}: house guide, places nearby, map and directions.", "es": "{name}, guía para huéspedes de {place}{town}: guía de la casa, sitios cercanos, mapa y cómo llegar.", "fr": "{name}, guide pour les voyageurs de {place}{town} : guide de la maison, lieux à proximité, carte et itinéraire.", "ca": "{name}, guia per als hostes de {place}{town}: guia de la casa, llocs a prop, mapa i com arribar-hi.", "de": "{name}, Gästeguide für {place}{town}: Hausinfos, Orte in der Nähe, Karte und Route.", "nl": "{name}, gastengids voor {place}{town}: huisgids, plekken in de buurt, kaart en route."}
+ }
+}

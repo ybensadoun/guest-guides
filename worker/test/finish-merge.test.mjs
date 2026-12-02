@@ -133,9 +133,10 @@ test('the host\'s edits are kept, the build brings the rest, the changed texts a
   // a list kept whole: the changed line translated, the other one from the build's own translations
   const rules = F.message.blocks.find(b => b.id === 'rules');
   assert.deepEqual(rules.items.map(x => x.en), ['[en] No fumar dentro de casa', '[en] Nada de fiestas']);
-  // a part both made (Local tips): the host's title translated, its line the build's translation
+  // a part both made (Local tips): the same title in both (the generator's own words, engine/scripts/generator-words.json,
+  // 2 Dec 2026), so the build's, in every language, with nothing to translate; its line the build's translation
   const tips = F.message.blocks.find(b => b.id === 'tips');
-  assert.equal(tips.title.es, 'Consejos locales'); assert.equal(tips.title.en, '[en] Consejos locales');
+  assert.deepEqual(tips.title, { es: 'Consejos locales', en: 'Local tips', fr: 'Conseils locaux' });
   assert.deepEqual(tips.items, [{ es: 'El horno del pueblo abre a las siete', en: '[en] El horno del pueblo abre a las siete', fr: '[fr] El horno del pueblo abre a las siete' }]);
   assert.deepEqual(F.message.blocks.map(b => b.id), NF.message.blocks.map(b => b.id), 'the parts in their order, none twice');
   // what the host did not touch is the build's: the researched markets, events and contacts, the translated titles
@@ -146,7 +147,7 @@ test('the host\'s edits are kept, the build brings the rest, the changed texts a
   for (const l of L) assert.equal(out.content.i18n[l].appName, FX.fresh.content.i18n[l].appName);
   // only the changed texts were asked, once each, into the other languages
   assert.equal(asked.length, 1); assert.deepEqual(asked[0].langs.sort(), ['en', 'fr']); assert.equal(asked[0].src, S);
-  assert.deepEqual(asked[0].texts.sort(), ['Consejos locales', 'El mejor arroz del pueblo.', 'No fumar dentro de casa', 'Una casa muy tranquila, a cinco minutos andando del mar.']);
+  assert.deepEqual(asked[0].texts.sort(), ['El mejor arroz del pueblo.', 'No fumar dentro de casa', 'Una casa muy tranquila, a cinco minutos andando del mar.']);
   assert.ok(!JSON.stringify(out).includes('_fd'));
 });
 
