@@ -32,7 +32,7 @@
 "Geist",
 "Gloock",
 "Google Maps",
-"Guest Guide Maker",
+"Hello House Guide",
 "Instagram",
 "Instrument Serif",
 "Inter",
@@ -232,15 +232,15 @@
 "es": "Cargando…",
 "fr": "Chargement…"
 },
-"Guest Guide Maker · Build your guest guide": {
-"ca": "Guest Guide Maker · Crea la teva guia per als hostes",
-"es": "Guest Guide Maker · Crea tu guía para huéspedes",
-"fr": "Guest Guide Maker · Créez votre guide des voyageurs"
+"Hello House Guide · Build your guest guide": {
+"ca": "Hello House Guide · Crea la teva guia per als hostes",
+"es": "Hello House Guide · Crea tu guía para huéspedes",
+"fr": "Hello House Guide · Créez votre guide des voyageurs"
 },
-"Guest Guide Maker, all steps": {
-"ca": "Guest Guide Maker, tots els passos",
-"es": "Guest Guide Maker, todos los pasos",
-"fr": "Guest Guide Maker, toutes les étapes"
+"Hello House Guide, all steps": {
+"ca": "Hello House Guide, tots els passos",
+"es": "Hello House Guide, todos los pasos",
+"fr": "Hello House Guide, toutes les étapes"
 },
 "Guest guides for holiday homes": {
 "ca": "Guies per als hostes de cases de vacances",
@@ -332,10 +332,10 @@
 "es": "Una guía real: {x}. Explórala.",
 "fr": "Un vrai guide : {x}. Explorez-le."
 },
-"Guides made with Guest Guide Maker": {
-"ca": "Guies fetes amb Guest Guide Maker",
-"es": "Guías hechas con Guest Guide Maker",
-"fr": "Des guides créés avec Guest Guide Maker"
+"Guides made with Hello House Guide": {
+"ca": "Guies fetes amb Hello House Guide",
+"es": "Guías hechas con Hello House Guide",
+"fr": "Des guides créés avec Hello House Guide"
 },
 "Open one and look around as a guest would.": {
 "ca": "Obre’n una i mira-la com ho faria un hoste.",

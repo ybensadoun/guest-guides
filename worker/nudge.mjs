@@ -15,7 +15,7 @@
 //   node worker/nudge.mjs                     dry run: prints who would get what, sends nothing, writes nothing
 //   node worker/nudge.mjs --send              sends and records (the timer)
 //   node worker/nudge.mjs --preview [lang]    the four emails with a made-up house, to REPORT_EMAIL only (ca, es, fr, en)
-// Settings (the worker's env file): RESEND_API_KEY, REPORT_EMAIL, NUDGE_LIVE, BRAND_NAME (default Guest Guide Maker: the name
+// Settings (the worker's env file): RESEND_API_KEY, REPORT_EMAIL, NUDGE_LIVE, BRAND_NAME (default Hello House Guide: the name
 // in the emails and as sender), MAIL_DOMAIN (the sender is then BRAND_NAME <info@MAIL_DOMAIN>, and replies go there too;
 // without it Resend's own sender), NUDGE_FROM and NUDGE_REPLY_TO (to override either), MAKER_URL (default
 // https://porta-guides.netlify.app).
@@ -170,7 +170,7 @@ const shape = i => [`<div style="width:12px;height:12px;border-radius:50%;backgr
 
 // One email: { subject, text, html, lang }. maker: the maker's address; unsub: this account's unsubscribe link; brand: the
 // product's name (BRAND_NAME, one place for the coming name).
-export function compose(type, g, { maker, unsub, brand = 'Guest Guide Maker' }) {
+export function compose(type, g, { maker, unsub, brand = 'Hello House Guide' }) {
   const a = g.answers || {}, l = lang(a), w = W[l];
   const left = stepsLeft(a).map(s => tr(s.title, l)), total = STEPS.length + 1, doneN = STEPS.length - left.length;
   const v = { house: String(a.guideName || '').trim() || w.house, n: left.length, first: left[0] || w.publish, url: `${maker}/g/${g.slug}`, d: doneN, t: total, brand };
@@ -230,7 +230,7 @@ async function main() {
   const LIVE = env.NUDGE_LIVE === '1', maker = (env.MAKER_URL || 'https://porta-guides.netlify.app').replace(/\/$/, '');
   const URL_ = (env.SUPABASE_URL || 'https://dmoxszfwulolqkgxtxcp.supabase.co').replace(/\/$/, ''), KEY = env.SUPABASE_SERVICE_KEY;
   const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
-  const brand = env.BRAND_NAME || 'Guest Guide Maker', domain = (env.MAIL_DOMAIN || '').trim();
+  const brand = env.BRAND_NAME || 'Hello House Guide', domain = (env.MAIL_DOMAIN || '').trim();
   const from = env.NUDGE_FROM || (domain ? `${brand} <info@${domain}>` : `${brand} <onboarding@resend.dev>`);
   const replyTo = env.NUDGE_REPLY_TO || (domain ? `info@${domain}` : '');
   async function email(to, m, unsub) {

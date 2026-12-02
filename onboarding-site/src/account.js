@@ -342,7 +342,7 @@ const OUT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const acPhoneHTML = () => `<figure class="ac-phone"><div class="phone"><div class="phone-scr">${acStandIn()}</div></div><figcaption>An example guide.</figcaption></figure>`;
 function acRefsHTML(){
   if (!SHOWCASE.length) return '';
-  return `<section class="ac-refs" aria-labelledby="acRefs"><h2 id="acRefs">Guides made with Guest Guide Maker</h2><p>Open one and look around as a guest would.</p>
+  return `<section class="ac-refs" aria-labelledby="acRefs"><h2 id="acRefs">Guides made with Hello House Guide</h2><p>Open one and look around as a guest would.</p>
     <div class="ac-reflist">${SHOWCASE.map(g => `<article class="ac-ref"><h3 translate="no">${esc(g.name)}</h3><p translate="no">${esc(showWhere(g))}</p>
       <a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">Open the guide ${OUT_ICON}</a></article>`).join('')}</div></section>`;
 }
@@ -450,7 +450,7 @@ async function gate(mode0, notice, noticeOk, sheet, o = {}){
       const ph = !sheet && el.querySelector('.ac-phone');
       const html = sheet ? `<div class="ac-sheet" role="dialog" aria-modal="true" aria-label="Your account"><button type="button" class="sheet-x ac-x" aria-label="Close">×</button>${card}</div>`
         : `<div class="ac2">
-        <header class="ac-top"><span class="brand"><span class="door" aria-hidden="true"></span><b translate="no">Guest Guide Maker</b></span>${langPick()}<button type="button" class="ac-login${mode === 'login' ? ' off' : ''}" data-m="login">Log in</button></header>
+        <header class="ac-top"><span class="brand"><span class="door" aria-hidden="true"></span><b translate="no">Hello House Guide</b></span>${langPick()}<button type="button" class="ac-login${mode === 'login' ? ' off' : ''}" data-m="login">Log in</button></header>
         <section class="start ac-start" aria-labelledby="acTitle">
           <div class="ac-main"><div class="st-tx"><small>Guest guides for holiday homes</small><h1 id="acTitle">${start ? 'Your guest guide, written for you.' : head}</h1>
             <p>${lead}</p></div>

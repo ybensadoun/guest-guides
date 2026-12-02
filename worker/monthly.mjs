@@ -90,7 +90,7 @@ if (!DRY) {
 }
 if (EMAIL && env.RESEND_API_KEY && env.REPORT_EMAIL) {
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.REPORT_FROM || 'Guest Guide Maker <onboarding@resend.dev>', to: [env.REPORT_EMAIL], subject: `${DRY ? '[test] ' : ''}Monthly check ${today}: ${sum.humans} for you, ${sum.added} events added`, text }) });
+    body: JSON.stringify({ from: env.REPORT_FROM || 'Hello House Guide <onboarding@resend.dev>', to: [env.REPORT_EMAIL], subject: `${DRY ? '[test] ' : ''}Monthly check ${today}: ${sum.humans} for you, ${sum.added} events added`, text }) });
   const d = await r.json().catch(() => ({}));   // Resend's own words go to the log only
   log(r.ok ? 'report emailed' : `report NOT emailed: ${r.status} ${String(d.message || d.name || '').slice(0, 200)}`);
 } else if (EMAIL) log('no email: RESEND_API_KEY or REPORT_EMAIL is not set');

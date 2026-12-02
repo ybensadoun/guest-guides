@@ -1,4 +1,4 @@
-// Photos of deleted houses (29 Oct 2026). A host can delete a house or their whole account (Guest Guide Maker, houses
+// Photos of deleted houses (29 Oct 2026). A host can delete a house or their whole account (Hello House Guide, houses
 // menu), but the database cannot delete files (storage.protect_delete). So the worker removes every guide-assets folder
 // whose house no longer exists: at start, then at most once an hour.
 // Safe by order: folders are listed before the houses, so a house made in between keeps its folder; only folders named

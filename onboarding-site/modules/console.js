@@ -162,7 +162,7 @@ function route() {
   moduleView();
 }
 function overview() {
-  document.title = 'Modules · Guest Guide Maker';
+  document.title = 'Modules · Hello House Guide';
   const cs = countries();
   $('#main').innerHTML = `<section class="intro"><h1>The fourteen modules</h1>
 <p>Each part of a guide, where it works, and how it looks to a host and to a guest. Open one to play with it on a sample house and to leave feedback for its conversation.</p></section>

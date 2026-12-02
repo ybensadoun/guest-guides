@@ -1,4 +1,4 @@
-# Guest Guides: engine and Guest Guide Maker (PRODUCT)
+# Guest Guides: engine and Hello House Guide, the maker (PRODUCT)
 
 Read first: `../CLAUDE.md` (shared rules: publishing, privacy, languages, curation, UX), then `../PROJECTS.md` and `../CHANGES.md`.
 This repo is PUBLIC (ybensadoun/guest-guides). No keys, host data, Wi-Fi or business plans in it. Business backlog: `../BACKLOG.md` (outside the repo).
@@ -8,7 +8,7 @@ This repo is PUBLIC (ybensadoun/guest-guides). No keys, host data, Wi-Fi or busi
 |---|---|---|
 | `engine/` | Shared guide code: Vite + vanilla JS PWA, MapLibre with OpenFreeMap, 6 languages | A change here rebuilds every guide. Never site-specific code. |
 | `sites/<slug>/` | One folder of data per guide | `ca-la-kimberly` is the real guide (its own CLAUDE.md, and the source of truth for the section structure). All others are local tests: never publish (see `sites/README.md`). |
-| `onboarding-site/` | Guest Guide Maker: sign-in, then one set of steps that first collects the answers and, once the guide exists, edits the guide itself (`src/editor.js`, drafts and Publish changes: `docs/plan-single-editor.md`). Live at porta-guides | Hosts see "Guest Guide Maker"; "Porta" is only an internal name. Details in its README. |
+| `onboarding-site/` | Hello House Guide (the maker, called Guest Guide Maker until 2 Dec 2026): sign-in, then one set of steps that first collects the answers and, once the guide exists, edits the guide itself (`src/editor.js`, drafts and Publish changes: `docs/plan-single-editor.md`). Live at hellohouse.guide (porta-guides.netlify.app forwards there) | Hosts see "Hello House Guide"; "Porta" is only an internal name. Details in its README. |
 | `worker/` | Builds guides that hosts publish. Runs on the server (Hetzner `guide-worker`, Docker) since 28 Oct 2026, not on the Mac | See `worker/README.md`. Secrets: `/etc/guide-worker.env` on the server, `worker/.env.local` on the Mac for tests. |
 | `docs/` | Rules and plans | TYPOGRAPHY, CURATION, UX-GUIDELINES, plan-accounts-and-publishing, runbooks, learnings |
 

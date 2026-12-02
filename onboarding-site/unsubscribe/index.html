@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Emails · Guest Guide Maker</title>
+<title>Emails · Hello House Guide</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Jost:wght@400;500;600;700&display=swap">
@@ -37,7 +37,7 @@ button[disabled]{opacity:.6;cursor:default}
 </head>
 <body>
 <main class="wrap">
-  <a class="top" href="/"><span class="door" aria-hidden="true"></span><span translate="no">Guest Guide Maker</span></a>
+  <a class="top" href="/"><span class="door" aria-hidden="true"></span><span translate="no">Hello House Guide</span></a>
   <div class="card">
     <div class="art" aria-hidden="true"><i class="s1"></i><i class="s2"></i></div>
     <div class="head">
@@ -52,10 +52,10 @@ button[disabled]{opacity:.6;cursor:default}
 (function(){
   var SB = { url: 'https://dmoxszfwulolqkgxtxcp.supabase.co', key: 'sb_publishable_4esKE09oxNusDwlEPNdeWg_sUroV5Kr' };   // public values, as in src/account.js
   var W = {
-    en: { h: 'No more reminder emails?', p: 'We email you a few times about the guide you started, and once when it goes live. Your account and your guide stay as they are.', b: 'Stop these emails', done: 'Done. You will not get these emails any more.', bad: 'This link is not valid any more. Write to us if the emails keep coming.', err: 'That did not work. Please try again in a moment.', back: 'Back to Guest Guide Maker' },
-    es: { h: '¿No quieres más recordatorios?', p: 'Te escribimos unas pocas veces sobre la guía que empezaste, y una vez cuando se publica. Tu cuenta y tu guía no cambian.', b: 'No enviar más correos', done: 'Hecho. No recibirás más estos correos.', bad: 'Este enlace ya no es válido. Escríbenos si siguen llegando correos.', err: 'No ha funcionado. Vuelve a intentarlo en un momento.', back: 'Volver a Guest Guide Maker' },
-    ca: { h: 'No vols més recordatoris?', p: 'T’escrivim unes poques vegades sobre la guia que vas començar, i un cop quan es publica. El teu compte i la teva guia no canvien.', b: 'No enviar més correus', done: 'Fet. Ja no rebràs aquests correus.', bad: 'Aquest enllaç ja no és vàlid. Escriu-nos si continuen arribant correus.', err: 'No ha funcionat. Torna-ho a provar d’aquí a un moment.', back: 'Tornar a Guest Guide Maker' },
-    fr: { h: 'Plus de rappels par e-mail ?', p: 'Nous vous écrivons quelques fois au sujet du guide commencé, et une fois quand il est en ligne. Votre compte et votre guide ne changent pas.', b: 'Ne plus recevoir ces e-mails', done: 'C’est fait. Vous ne recevrez plus ces e-mails.', bad: 'Ce lien n’est plus valable. Écrivez-nous si les e-mails continuent.', err: 'Cela n’a pas marché. Réessayez dans un instant.', back: 'Retour à Guest Guide Maker' }
+    en: { h: 'No more reminder emails?', p: 'We email you a few times about the guide you started, and once when it goes live. Your account and your guide stay as they are.', b: 'Stop these emails', done: 'Done. You will not get these emails any more.', bad: 'This link is not valid any more. Write to us if the emails keep coming.', err: 'That did not work. Please try again in a moment.', back: 'Back to Hello House Guide' },
+    es: { h: '¿No quieres más recordatorios?', p: 'Te escribimos unas pocas veces sobre la guía que empezaste, y una vez cuando se publica. Tu cuenta y tu guía no cambian.', b: 'No enviar más correos', done: 'Hecho. No recibirás más estos correos.', bad: 'Este enlace ya no es válido. Escríbenos si siguen llegando correos.', err: 'No ha funcionado. Vuelve a intentarlo en un momento.', back: 'Volver a Hello House Guide' },
+    ca: { h: 'No vols més recordatoris?', p: 'T’escrivim unes poques vegades sobre la guia que vas començar, i un cop quan es publica. El teu compte i la teva guia no canvien.', b: 'No enviar més correus', done: 'Fet. Ja no rebràs aquests correus.', bad: 'Aquest enllaç ja no és vàlid. Escriu-nos si continuen arribant correus.', err: 'No ha funcionat. Torna-ho a provar d’aquí a un moment.', back: 'Tornar a Hello House Guide' },
+    fr: { h: 'Plus de rappels par e-mail ?', p: 'Nous vous écrivons quelques fois au sujet du guide commencé, et une fois quand il est en ligne. Votre compte et votre guide ne changent pas.', b: 'Ne plus recevoir ces e-mails', done: 'C’est fait. Vous ne recevrez plus ces e-mails.', bad: 'Ce lien n’est plus valable. Écrivez-nous si les e-mails continuent.', err: 'Cela n’a pas marché. Réessayez dans un instant.', back: 'Retour à Hello House Guide' }
   };
   var q = new URLSearchParams(location.search), l = W[q.get('lang')] ? q.get('lang') : 'en', w = W[l], t = q.get('t') || '';
   document.documentElement.lang = l;

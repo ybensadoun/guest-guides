@@ -64,7 +64,7 @@ function startHTML(){
   return `<section class="start">
     <div class="st-art" aria-hidden="true"><span class="st-door"><i></i></span><span class="st-moon"></span></div>
     <div class="st-tx">
-      <small>Guest Guide Maker</small>
+      <small>Hello House Guide</small>
       <h1>Your guest guide, written for you.</h1>
       <p>Paste your listing link. In about a minute we write a first version of your whole guide: the house, the rules, the area. You then only check it and make it yours.</p>
     </div>
