@@ -32,6 +32,8 @@ Build what is queued right now and stop: `node worker/guide-worker.mjs --once`
 
 Try one "Find more" search without the queue (safe next to a running worker: it prints the suggestions and writes nothing): `node worker/guide-worker.mjs --find find-todo --slug <slug>` (or `find-markets`, `find-events`; `--out <file>` saves the whole result). With `RESEARCH=api` it shows what the search cost.
 
+Time a guide's first draft (`worker/first-draft.mjs`, 2 Dec 2026, not called by the worker yet: the generator on the listing and the host's answers, no research, no translation, nothing paid): `node worker/first-draft.mjs --slug <slug> --time [--photos <n>] [--upload-scratch]` prints the seconds of each part (photos, taxis at most 10 s, launch desk, ride apps, generator, check, row, upload) and the counts. It writes nothing to the database; `--photos <n>` repeats the listing's photos to n, `--upload-scratch` times the upload into `guide-assets/_timing/<random>/` and removes every object it put there, also on failure (without it the upload is skipped). Tests: `node --test worker/test/first-draft.test.mjs`.
+
 A stop by SIGTERM (a server's update or restart) takes nothing new and lets running jobs and a build finish before the worker exits; a second SIGTERM or `Ctrl+C` stops at once.
 
 ## On a server
