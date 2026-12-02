@@ -371,5 +371,7 @@
   "freq4": "Cada 15 min o menys",
   "moreLines": "i {n} línies més",
   "crTransitH": "Transport públic",
-  "crTransit": "Parades i línies elaborades a partir dels horaris oberts de {by}. Dades del {date}."
+  "crTransit": "Parades i línies elaborades a partir dels horaris oberts de {by}. Dades del {date}.",
+  "crCountH": "Visites",
+  "crCount": "Comptem quines parts d'aquesta guia s'obren, des de quin país i en quin idioma, amb {umami}. No fa servir galetes, no desa res al teu mòbil ni res que digui qui ets."
 }

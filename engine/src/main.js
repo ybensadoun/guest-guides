@@ -19,6 +19,7 @@ import { renderMore } from './views/home.js';
 import { renderCredits } from './views/credits.js';
 import { watchRows, mountOpen } from './gcard.js';
 import { showMap, refreshMapLang, refreshMapStatus, locate, tabOf } from './modules/map/index.js';
+import { seen } from './track.js';
 
 const V = document.getElementById('view');
 const MV = document.getElementById('mapview');
@@ -113,6 +114,7 @@ function route() {
   MV.hidden = !onMap;
   if (onMap) { showMap(MV, r.sel, prev === 'map'); syncTitle(); }
   else render();
+  seen(r);   // which part of the guide is shown, counted without cookies (track.js)
   if (prev !== r.view) {
     if (r.view === 'home' && homeScroll.y) { const y = homeScroll.y; window.scrollTo(0, y); requestAnimationFrame(() => window.scrollTo(0, y)); }
     else window.scrollTo(0, 0);

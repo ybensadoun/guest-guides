@@ -371,5 +371,7 @@
   "freq4": "Elke 15 min of vaker",
   "moreLines": "en nog {n} lijnen",
   "crTransitH": "Openbaar vervoer",
-  "crTransit": "Haltes en lijnen gemaakt uit de open dienstregelingen van {by}. Gegevens van {date}."
+  "crTransit": "Haltes en lijnen gemaakt uit de open dienstregelingen van {by}. Gegevens van {date}.",
+  "crCountH": "Bezoeken",
+  "crCount": "We tellen met {umami} welke delen van deze gids worden geopend, uit welk land en in welke taal. Het gebruikt geen cookies, bewaart niets op je telefoon en niets dat zegt wie je bent."
 }
