@@ -5,7 +5,8 @@
 //   its files; type-only @types packages ship no code and are left out); qrcode-generator (no LICENSE file: the notice of its
 //   source header, the MIT text it points to, the DENSO WAVE trademark line); Workbox (site builds only: the shared viewer
 //   has its own service worker, onboarding-site/g-sw.js); Vite (its preload helper is in our bundle: its own MIT notice,
-//   not the licences of the tools Vite itself bundles for the build); the @fontsource fonts (a site: the fonts it uses; the
+//   not the licences of the tools Vite itself bundles for the build); Unicode CLDR's notice (the table of
+//   engine/src/lang-table.js is made from its data); the @fontsource fonts (a site: the fonts it uses; the
 //   shared viewer: every family installed, it can show any of them).
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, dirname, join, basename } from 'node:path';
@@ -63,6 +64,14 @@ function viteBlock() {
   return block(p.name, p.version, licenceName(p), 'Vite adds a small helper to the guide\'s code (loading its files). Vite\'s own licence:\n\n' + text.split(/^# Licenses of bundled dependencies/m)[0].replace(/^# Vite core license\s*/m, ''));
 }
 
+// Unicode CLDR: the small table the guide's language is chosen with (engine/src/lang-table.js, made from its data files by
+// engine/scripts/lang-table.mjs). Unicode License V3 asks for its notice with the copies or in the documentation: here.
+function cldrBlock() {
+  const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
+  const v = (/"cldr": "([^"]+)"/.exec(readFileSync(join(src, 'lang-table.js'), 'utf8')) || [])[1] || '';
+  return block('Unicode CLDR (data)', v, 'Unicode-3.0', 'The language a guide opens in is chosen with a table made from Unicode CLDR data files (language matching, the languages of each country).\n\n' + readFileSync(join(src, 'lang-table.LICENSE.txt'), 'utf8'));
+}
+
 // The installed @fontsource families, and a font's name as people know it ("dm-serif-display": "DM Serif Display").
 export const fontFamilies = () => existsSync(join(NM, '@fontsource')) ? readdirSync(join(NM, '@fontsource')).filter(f => existsSync(join(NM, '@fontsource', f, 'package.json'))).sort() : [];
 export function fontName(slug) {
@@ -79,6 +88,7 @@ export function licensesText({ fonts = [], workbox = false } = {}) {
     qrcodeBlock(),
     ...(workbox ? WORKBOX.map(n => join(NM, n)).filter(d => existsSync(d)).map(d => pkgBlock(d, 'In the service worker (offline use).')) : []),
     viteBlock(),
+    cldrBlock(),
     ...families.map(f => pkgBlock(join(NM, '@fontsource', f), `The ${fontName(f)} font files.`))
   ];
   return `Licences of the software and fonts in this guide\n\nThe sources of the map, the places, the photos and the texts are named on the guide's page "Sources and credits".\nBelow: each package shipped with the guide, its version and licence, then its licence text as the package gives it.\n\n${parts.join('\n')}`;

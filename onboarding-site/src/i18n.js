@@ -15,8 +15,8 @@ let UIL = (() => {
   const q = new URLSearchParams(location.search).get('lang');
   if (UI_LANGS.some(l => l[0] === q)) { try { localStorage.setItem(UI_KEY, q); } catch (e) {} return q; }
   try { const s = localStorage.getItem(UI_KEY); if (UI_LANGS.some(l => l[0] === s)) return s; } catch (e) {}
-  const n = (navigator.languages || [navigator.language || 'en']).map(x => String(x).slice(0, 2).toLowerCase()).find(x => UI_LANGS.some(l => l[0] === x));
-  return n || 'en';
+  // The phone's languages, then the closest one the maker has, English last: the guide's own rule (LANGPICK, pasted by build.py).
+  return LANGPICK.pickLang(navigator.languages || [navigator.language || 'en'], UI_LANGS.map(l => l[0]));
 })();
 const UI_T = __UI_TABLE__;
 // Patterns: "{n} places" -> a test on the words around the gaps first, then the regular expression. {n}, {m}, {k} hold

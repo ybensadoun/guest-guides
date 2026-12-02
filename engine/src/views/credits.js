@@ -10,7 +10,7 @@ import { hasKey } from '../gcard.js';
 
 const G = typeof window !== 'undefined' ? window.__GUIDE__ : null;   // the shared viewer (/g/<slug>): its fonts come from the CDN, no Workbox
 // Names that stay whole: never hyphenated at a line's end, and the short ones with a space or a hyphen inside on one line.
-const KEEP = ['MapLibre GL JS', 'qrcode-generator', 'Google LLC', 'CC BY 4.0'];
+const KEEP = ['MapLibre GL JS', 'qrcode-generator', 'Google LLC', 'CC BY 4.0', 'Unicode CLDR'];
 const NAMES = [...KEEP, 'Open Database License', 'SIL Open Font License', 'Google Maps', 'OpenStreetMap', 'Komoot', 'Microsoft', 'Foursquare', 'Anthropic', 'Claude', 'Workbox', 'Meta', 'Airbnb', 'Booking.com', 'Vrbo'];
 const NAME_RX = new RegExp(`(?<![\\p{L}-])(${NAMES.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}-])`, 'gu');
 const pn = s => s.replace(NAME_RX, n => `<span class="pn${KEEP.includes(n) ? ' nw' : ''}">${n}</span>`).replace(/© /g, '©\u00A0');
@@ -59,6 +59,7 @@ export function renderCredits(V) {
         <li>${say('crMaplibre')}</li>
         ${fonts.length ? `<li>${say('crFonts', {}, { fonts: fonts.join(', ') })}</li>` : ''}
         <li>${say('crQr')} <span lang="en">${esc(DENSO)}</span></li>
+        <li>${say('crCldr')}</li>
         ${G ? '' : `<li>${say('crWorkbox')}</li>`}
       </ul><p>${ext(licenses, t('crLicenses'))}</p>`)}
   </div>`;

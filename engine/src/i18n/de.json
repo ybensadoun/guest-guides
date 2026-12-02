@@ -355,6 +355,7 @@
   "crMaplibre": "Die Karte wird mit MapLibre GL JS gezeichnet.",
   "crFonts": "Schriften: {fonts}, unter der SIL Open Font License.",
   "crQr": "Der WLAN-QR-Code wird mit qrcode-generator erstellt.",
+  "crCldr": "Die Sprache, in der sich der Führer öffnet, wird mit Daten von Unicode CLDR gewählt.",
   "crWorkbox": "Offline-Nutzung: Workbox.",
   "crLicenses": "Alle Lizenzen",
   "crTrainsH": "Züge",

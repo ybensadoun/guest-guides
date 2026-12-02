@@ -355,6 +355,7 @@
   "crMaplibre": "La carte est dessinée avec MapLibre GL JS.",
   "crFonts": "Polices : {fonts}, sous licence SIL Open Font License.",
   "crQr": "Le code QR du wifi est créé avec qrcode-generator.",
+  "crCldr": "La langue dans laquelle le guide s'ouvre est choisie avec les données Unicode CLDR.",
   "crWorkbox": "Utilisation hors ligne : Workbox.",
   "crLicenses": "Toutes les licences",
   "crTrainsH": "Trains",

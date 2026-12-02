@@ -355,6 +355,7 @@
   "crMaplibre": "De kaart wordt getekend met MapLibre GL JS.",
   "crFonts": "Lettertypen: {fonts}, onder de SIL Open Font License.",
   "crQr": "De wifi-QR-code wordt gemaakt met qrcode-generator.",
+  "crCldr": "De taal waarin de gids opent, wordt gekozen met gegevens van Unicode CLDR.",
   "crWorkbox": "Offline gebruik: Workbox.",
   "crLicenses": "Alle licenties",
   "crTrainsH": "Treinen",

@@ -350,7 +350,18 @@ for _k,_e in _T.items():
         _o[_l]=_typo(_s,_l)
     _out[_k]=_o
 if _bad: raise SystemExit('i18n/ui.json:\n  '+'\n  '.join(_bad[:40])+(f'\n  … {len(_bad)-40} more' if len(_bad)>40 else ''))
+# The language the maker's own pages open in: the guide's own rule (engine/src/lang-pick.js and its table lang-table.js, made
+# from Unicode CLDR), pasted in a scope of its own, one object out: LANGPICK. Never a second copy of the rule.
+_ES2=__import__('os').path.join(_D,'..','..','engine','src')
+_lt=open(__import__('os').path.join(_ES2,'lang-table.js'),encoding='utf-8').read()
+_lp=open(__import__('os').path.join(_ES2,'lang-pick.js'),encoding='utf-8').read()
+_limp="import { LANG_TABLE } from './lang-table.js';\n"
+assert _limp in _lp and 'export function pickLang(' in _lp,'engine/src/lang-pick.js: its import or pickLang not found'
+assert 'export const LANG_TABLE = ' in _lt and not __import__('re').search(r'(?m)^import ',_lt),'engine/src/lang-table.js: not the shape the maker pastes'
+assert not __import__('re').search(r'(?m)^import ',_lp.replace(_limp,'')),'engine/src/lang-pick.js: an import the maker does not paste'
+_LANGPICK='const LANGPICK = (() => {\n'+__import__('re').sub(r'(?m)^export ','',_lt)+__import__('re').sub(r'(?m)^export ','',_lp.replace(_limp,''))+'\nreturn { pickLang };\n})();\n'
 _i18n=open(__import__('os').path.join(_D,'i18n.js'),encoding='utf-8').read().replace('__UI_TABLE__',_json.dumps(_out,ensure_ascii=False,separators=(',',':')))
+_i18n=_LANGPICK+_i18n
 seg1=rep(seg1,"(() => {\n'use strict';\n","(() => {\n'use strict';\n"+_i18n+"\n")
 forms=open(__import__('os').path.join(__import__('os').path.dirname(__file__),'forms.html')).read()
 html=seg1+'\n'+views+'\n'+runtime+'\n})();\n</script>\n'+forms+'</body>\n</html>\n'
