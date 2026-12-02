@@ -468,10 +468,13 @@ async function main() {
   if (PREVIEW) {
     const l = argv[argv.indexOf('--preview') + 1], lg = LANGS.includes(l) ? l : 'en';
     if (!env.REPORT_EMAIL) { console.error('REPORT_EMAIL is not set.'); process.exit(1); }
-    const base = { guideName: 'Casa Sol', sourceLang: lg, _draftAt: 1, slug: 'casa-sol', _seen: ['guide'], interests: ['x'], favEat: ['x'], _done: { look: true } };
+    const base = { guideName: 'Casa Sol', sourceLang: lg, _draftAt: 1, slug: 'ca-la-kimberly', _seen: ['guide'], interests: ['x'], favEat: ['x'], _done: { look: true } };
     const cases = [['welcome', { _dev: 'desktop' }], ['welcome', { _dev: 'phone' }], ['r1', {}], ['r2', {}], ['r3', {}], ['live', {}], ['share', {}]];
+    // The guide buttons of live and share open a real published guide (PREVIEW_SLUG, default ca-la-kimberly), never a
+    // made-up address that lands on the viewer's "being prepared" page.
+    const pslug = env.PREVIEW_SLUG || 'ca-la-kimberly';
     for (const [type, extra] of cases) {
-      const g = { slug: 'casa-sol', status: 'draft', created_at: new Date().toISOString(), answers: { ...base, ...extra } };
+      const g = { slug: pslug, status: 'draft', created_at: new Date().toISOString(), answers: { ...base, ...extra } };
       const m = await compose(type, g, { maker, brand, founder, unsub: k => `${maker}/unsubscribe/?t=preview&k=${k}&lang=${lg}` });
       await email(env.REPORT_EMAIL, { ...m, subject: `[preview ${lg} ${type}${extra._dev ? ' ' + extra._dev : ''}] ${m.subject}` }, `${maker}/unsubscribe/?t=preview&k=all`);
       log('preview sent:', lg, type, m.subject);
