@@ -29,6 +29,7 @@ import { appsJob, refreshApps, appsNear, appsPrompt, readApps, APPS } from './ri
 import { brandsJob, refreshBrands, applyToFiles, brandsList, hsStations, brandsPrompt, readBrands } from './rail-brands.mjs';   // iryo and Ouigo on high speed stations (find-transport, what: brands)
 import { makeTranslate } from './translate.mjs';   // the translation's parts, asked side by side, a cut answer asked again in halves
 import { makeDraftLane, firstDraftJob, storageFor } from './first-draft.mjs';   // job first-draft: a guide from the answers, nothing paid, in a lane of its own
+import { finishOf, finishMerge, finishSave, FINISH_FAILED } from './finish-merge.mjs';   // "Finish my guide" on a first draft: the build merged with the host's draft
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
 const env = { ...process.env };
@@ -202,6 +203,7 @@ async function upload(guideId, localRoot) {
 
 async function build(g) {
   const A = { ...(g.answers || {}) }, id = g.id, tmp = 'w-' + id.slice(0, 8), siteDir = resolve(ROOT, 'sites', tmp), job = resolve(HERE, 'jobs', id);
+  const FD = await finishOf(g, A, { rest, log });   // a first draft being finished (answers._fd): null for every other guide, with no request
   if (!g.slug) throw new Error('This guide has no web address yet.');
   if (!A.lat || !A.lng) throw new Error('We do not know where the house is yet. Add its location in the first step.');
   // A house whose listing gave no position has Google's position of its town (the builder's deck searched it), which may be
@@ -280,6 +282,7 @@ async function build(g) {
   const assetBase = `${URL_}/storage/v1/object/public/guide-assets/${id}/`;
   const row = JSON.parse(run('node', ['engine/scripts/guide-to-row.mjs', tmp, assetBase]).stdout);
   row.content.site.slug = g.slug; row.content.site.storageKey = g.slug;
+  if (FD) Object.assign(row, await finishMerge(FD, row, { siteDir, job, tmp, slug: g.slug, assetBase, run, translate: RESEARCHING ? translate : null, repairSite, log }));
   const n = await upload(id, resolve(siteDir, 'public'));
   // What the research found and the host has not said yes or no to stays out of the guide (Yohann, 30 Oct 2026): it waits
   // as cards in the editor, the ones Find more makes, for the host to keep or skip.
@@ -287,7 +290,8 @@ async function build(g) {
   if (more.length) await rest('/rest/v1/guide_jobs', { method: 'POST', body: { guide_id: id, kind: 'find-todo', status: 'done', message: `${more.length} things to do found`, result: { kind: 'find-todo', items: more, categories: [] }, finished_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }).catch(e => log('  cards for the editor not saved:', e.message));
   const status = AUTO_PUBLISH ? 'published' : 'ready';
   await lastSay;
-  await patch(id, { content: row.content, theme: row.theme, draft: null, status, message: null, finished_at: new Date().toISOString() });   // a new build replaces any unpublished editor changes
+  const body = { content: row.content, theme: row.theme, draft: null, status, message: null, finished_at: new Date().toISOString() };   // a new build replaces any unpublished editor changes
+  if (FD) await finishSave(FD, body, { rest }); else await patch(id, body);   // a first draft: the merge holds them, saved only if its draft did not change meanwhile
   rest('/rest/v1/events', { method: 'POST', body: { user_id: g.owner, guide_id: id, kind: 'guide_built', data: { slug: g.slug, images: n, status } }, headers: { Prefer: 'return=minimal' } }).catch(() => {});
   rmSync(siteDir, { recursive: true, force: true });
   log(`  built ${g.slug}: ${n} images, status ${status}`);
@@ -933,7 +937,7 @@ async function tick() {
     catch (e) {
       log('  FAILED:', e.message);
       await lastSay;
-      await patch(g.id, { status: 'failed', message: String(e.message).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});
+      await patch(g.id, g.fdFinish ? { status: 'draft', message: FINISH_FAILED } : { status: 'failed', message: String(e.message).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});   // a first draft stays one, its draft untouched
       try { rmSync(resolve(ROOT, 'sites', 'w-' + g.id.slice(0, 8)), { recursive: true, force: true }); } catch (e2) {}
     }
   }
