@@ -56,7 +56,7 @@ const row = (await rest(`/rest/v1/guides?select=id,slug,status,origin,updated_at
 const DRAFT = !!(row && row.draft && row.draft.content);   // unpublished changes from the editor
 
 if (cmd === 'pull') {
-  if (!row || !row.content) { console.error(`No guide /g/${slug} in the database.`); process.exit(1); }
+  if (!row || !row.content) { console.error(`No guide /${slug} in the database.`); process.exit(1); }
   const c = row.content, changed = [];
   for (const [name, data] of Object.entries(c.files || {})) if (writeJson(join(SD, 'content', name + '.json'), data)) changed.push('content/' + name);
   for (const [l, data] of Object.entries(c.i18n || {})) if (writeJson(join(SD, 'i18n', l + '.json'), data)) changed.push('i18n/' + l);
@@ -67,7 +67,7 @@ if (cmd === 'pull') {
   if (row.theme && row.theme.css && row.theme.css !== (existsSync(join(SD, 'theme.css')) ? readFileSync(join(SD, 'theme.css'), 'utf8') : '')) { writeFileSync(join(SD, 'theme.css'), row.theme.css); changed.push('theme.css'); }
   const prev = stamp();   // keep the list of images already uploaded, so the next push sends only new or changed ones
   saveStamp({ slug, id: row.id, updated_at: row.updated_at, pulled: new Date().toISOString(), ...(prev.id === row.id && prev.sizes ? { sizes: prev.sizes } : {}) });
-  console.log(changed.length ? `Pulled /g/${slug}: ${changed.join(', ')}` : `Pulled /g/${slug}: the folder already matched.`);
+  console.log(changed.length ? `Pulled /${slug}: ${changed.join(', ')}` : `Pulled /${slug}: the folder already matched.`);
   if (DRAFT) console.log(`Note: the editor also has changes not published yet (saved ${row.draft.savedAt || '?'}). This is the live guide, without them.`);
   process.exit(0);
 }
@@ -75,11 +75,11 @@ if (cmd === 'pull') {
 // push
 const st = stamp();
 if (DRAFT && !process.argv.includes('--drop-draft')) {
-  console.error(`Refused: /g/${slug} has changes in the editor that are not published yet (saved ${row.draft.savedAt || '?'}). Publish or undo them in the editor first, or add --drop-draft to throw them away.`);
+  console.error(`Refused: /${slug} has changes in the editor that are not published yet (saved ${row.draft.savedAt || '?'}). Publish or undo them in the editor first, or add --drop-draft to throw them away.`);
   process.exit(1);
 }
 if (row && !FORCE && st.updated_at !== row.updated_at) {
-  console.error(`Refused: /g/${slug} changed in the database since this folder was last pulled or pushed (${row.updated_at}). Run "npm run guide:pull -- ${site}" first, or add --force to overwrite.`);
+  console.error(`Refused: /${slug} changed in the database since this folder was last pulled or pushed (${row.updated_at}). Run "npm run guide:pull -- ${site}" first, or add --force to overwrite.`);
   process.exit(1);
 }
 const check = spawnSync('node', ['engine/scripts/run.js', 'check', site], { cwd: ROOT, encoding: 'utf8' });
@@ -115,4 +115,4 @@ for (const p of walk(join(SD, 'public'))) {
 }
 const saved = await rest(`/rest/v1/guides?id=eq.${g.id}`, { method: 'PATCH', body: { content: next.content, theme: next.theme, draft: null, status: 'published', message: null, finished_at: new Date().toISOString() }, headers: { Prefer: 'return=representation' } });
 saveStamp({ slug, id: g.id, updated_at: saved[0].updated_at, pushed: new Date().toISOString(), sizes });
-console.log(`Pushed sites/${site} to /g/${slug}: ${Object.keys(next.content.files).length} content files, ${up} images uploaded.`);
+console.log(`Pushed sites/${site} to /${slug}: ${Object.keys(next.content.files).length} content files, ${up} images uploaded.`);

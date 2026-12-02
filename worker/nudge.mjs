@@ -346,7 +346,7 @@ async function qrGif(url) {
 export async function compose(type, g, { maker, unsub = k => `${maker}/unsubscribe/?k=${k}`, brand = 'Hello House Guide', qr = true }) {
   const a = g.answers || {}, l = lang(a), w = W[l];
   const leftSteps = stepsLeft(a), left = leftSteps.map(s => tr(s.title, l)), total = STEPS.length + 1, doneN = STEPS.length - left.length;
-  const v = { house: String(a.guideName || '').trim() || w.house, n: left.length, first: left[0] || w.publish, url: `${maker}/g/${g.slug}`, d: doneN, t: total, brand };
+  const v = { house: String(a.guideName || '').trim() || w.house, n: left.length, first: left[0] || w.publish, url: `${maker}/${g.slug}`, d: doneN, t: total, brand };
   const col = l === 'fr' ? NB + ':' : ':';
   const link = `${maker}/?lang=${l}&e=${type}`;
   const stops = REMINDERS.has(type) ? [[unsub('reminders'), w.stopr], [unsub('all'), w.stopa]] : [[unsub('all'), w.stopa]];

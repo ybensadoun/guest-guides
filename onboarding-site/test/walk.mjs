@@ -61,7 +61,7 @@ export default async function walk(H) {
     await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
       // the listing, read slowly so each stage can be pictured: the page in 6 s, the writing 6 s later
       if (u.host === 'editor.test' && u.pathname === '/api/listing') { const b = JSON.parse(req.postData() || '{}'); return setTimeout(() => json(route, b.stage === 'page' ? H.PAGE : H.WRITE).catch(() => {}), 6000); }
-      if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) return fakeGuide(route);   // the first page's phone: a fake guide
+      if (u.host === 'editor.test' && globalThis.GUIDE_PATH.slugOf(u.pathname)) return fakeGuide(route);   // the first page's phone: a fake guide
       if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin !== SB) return route.continue();
       if (u.pathname === '/auth/v1/settings') return json(route, { external: { google: true, email: true } });
@@ -120,7 +120,7 @@ export default async function walk(H) {
   for (const [w, h] of SIZES) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     await ctx.route('**/*', route => { const u = new URL(route.request().url());
-      if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) return fakeGuide(route);   // the first page's phone: a fake guide
+      if (u.host === 'editor.test' && globalThis.GUIDE_PATH.slugOf(u.pathname)) return fakeGuide(route);   // the first page's phone: a fake guide
       if (u.host === 'editor.test') return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin === SB && u.pathname === '/auth/v1/settings') return json(route, { external: { google: true, email: true } });
       if (u.origin === SB) return json(route, []);
@@ -257,7 +257,7 @@ export default async function walk(H) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     if (lang) await ctx.addInitScript(l => { try { localStorage.setItem('porta-lang-v1', l); } catch (e) {} }, lang);
     await ctx.route('**/*', route => { const u = new URL(route.request().url());
-      if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) return fakeGuide(route);   // the first page's phone: a fake guide
+      if (u.host === 'editor.test' && globalThis.GUIDE_PATH.slugOf(u.pathname)) return fakeGuide(route);   // the first page's phone: a fake guide
       if (u.host === 'editor.test') return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin === SB && u.pathname === '/auth/v1/settings') return json(route, { external: { google: true, email: true } });
       if (u.origin === SB) return json(route, []);

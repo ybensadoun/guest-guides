@@ -65,7 +65,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 /* ---------- The guide's web address: a common part (this site) plus the host's own part ---------- */
 const BASE = location.host || 'porta-guides.netlify.app';
-const GUIDES_AT = BASE + '/g';   // where guests open a guide; BASE alone is the preview on this device
+const GUIDES_AT = BASE;   // where guests open a guide: BASE/<name> (2 Dec 2026; BASE/g/<name> before)
 const cleanSlug = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40);
 const autoSlug = () => cleanSlug(v('guideName') || v('placeName')).replace(/-+$/, '');
 // Is it free? Other hosts' guides are private, so the database answers (slug_check, which also holds the reserved words):
@@ -421,10 +421,10 @@ function readyCard(){
   return `<p class="bask">${all === 1 ? 'We found a place near you that is not in your guide. Keep it if you would send guests there: only what you keep goes in.' : `We found ${all} places near you that are not in your guide. Keep the ones you would send guests to: only those go in.`}</p>${cmFindCard(left[0], all - left.length + 1, all, {})}`;
 }
 function readyHTML(g){
-  const slug = (g && g.slug) || v('slug'), live = (g && g.status) === 'published', link = `/g/${esc(slug)}`;
+  const slug = (g && g.slug) || v('slug'), live = (g && g.status) === 'published', link = `/${esc(slug)}`;
   // Live with changes not published yet (the editor's draft): the same words as the top bar's (editor.js cmSaveText).
   const say = live ? (CM.on && typeof cmDirty === 'function' && cmDirty() ? 'It is live. Your latest changes are not published yet.' : 'It is live. Share this link with your guests.') : 'Have a look. Only you can see it until it is published.';
-  const url = `<div class="burlrow"><p class="burl" translate="no">${esc(location.host)}/g/<wbr>${esc(slug)}</p>${copyBtn(location.origin + '/g/' + slug, 'bcopy')}</div>`;
+  const url = `<div class="burlrow"><p class="burl" translate="no">${esc(location.host)}/<wbr>${esc(slug)}</p>${copyBtn(location.origin + '/' + slug, 'bcopy')}</div>`;
   const open = `<a class="go-next" href="${link}" target="_blank" rel="noopener"><span>Open my guide</span><span class="ar">${ARROW}</span></a>
     ${url}`, quiet = `<a class="btn small bopen" href="${link}" target="_blank" rel="noopener">Open my guide now</a>`;
   const held = `<div id="bheld" role="status">${heldReadyHTML()}</div>`;   // the markets the build held back (editor.js cmHeld): never waited for
@@ -504,21 +504,16 @@ function thanksHTML(){
     <section class="card">
       <div class="msg">Sent ${esc(when)}. Your answers stay on this device, so you can come back, change anything and send again.</div>
       <div class="note"><div><b>This is a generic preview, not the final look and feel.</b> Get in touch with Yohann to activate the final look.</div></div>
-      <div class="note"><div><b>Your preview is ready.</b> It is built from your own answers and photos, on this device, at ${esc(BASE)}/${esc(v('slug'))}. Places, markets and events get researched for the full guide. Use the Feedback button on every screen: that is what helps us most.</div></div>
+      <div class="note"><div><b>Your preview is ready.</b> It is built from your own answers and photos, on this device. Places, markets and events get researched for the full guide. Use the Feedback button on every screen: that is what helps us most.</div></div>
       <div class="row"><button class="btn primary" type="button" id="openPreview">Open my preview ${ARROW}</button></div>
       <div class="foot"><div class="row"><a class="btn" href="#home">See or change my answers</a></div></div></section>`;
-}
-function notHereHTML(path){
-  return `<section class="hero"><small>${esc(BASE)}/${esc(path)}</small><h1>This guide is being prepared</h1>
-    <p>Its host is still setting it up. If it is yours, open it on the device where you filled in your answers.</p>
-    <a class="go-next" href="/"><span>Build a guide for your place</span><span class="ar">${ARROW}</span></a></section>`;
 }
 function feedbackPageHTML(){
   const p = new URLSearchParams(location.search);
   const guide = p.get('guide') || '', round = p.get('round') || '1';
   return `<section class="hero"><small>Round ${esc(round)}</small><h1>How does your guide feel?</h1>
       <p>Open it on your phone, use it like a guest, then tell us what works and what does not.</p>
-      ${guide ? `<a class="go-next" href="/g/${encodeURIComponent(guide)}/" target="_blank" rel="noopener"><span>Open your guide</span><span class="ar">${ARROW}</span></a>` : ''}</section>
+      ${guide ? `<a class="go-next" href="/${encodeURIComponent(guide)}" target="_blank" rel="noopener"><span>Open your guide</span><span class="ar">${ARROW}</span></a>` : ''}</section>
     <form id="fb" class="card">
       <div class="f"><span class="lab" id="l_rate">Overall</span><div class="stars" role="radiogroup" aria-labelledby="l_rate">${[1,2,3,4,5].map(n => `<label><input type="radio" name="rating" value="${n}" required><span>${n}</span></label>`).join('')}</div></div>
       <div class="f"><label for="fb_right">What feels right</label><textarea id="fb_right" name="right" rows="3"></textarea></div>
@@ -563,9 +558,7 @@ function render(){
   clearInterval(buildTimer); clearInterval(BL.timer);
   const ae = document.activeElement, fid = ae && ae.id, sel = ae && ae.selectionStart;
   const m = visible().find(x => x.id === r);
-  const path = decodeURIComponent(location.pathname.replace(/^\/+|\/+$/g, ''));
-  if (path && path !== 'index.html' && CM.on) { location.replace('/g/' + encodeURIComponent(CM.g.slug)); return; }
-  if (path && path !== 'index.html') { if (path === v('slug') || path === 'preview') { renderPreview(); return; } main.innerHTML = notHereHTML(path); return; }
+  if (new URLSearchParams(location.search).has('preview')) { renderPreview(); return; }   // Preview my guide: the answers on this device, full page (the path is the guide's since 2 Dec 2026)
   if (CM.on && r !== 'building' && !cmIsPage(r)) { history.replaceState(null, '', '#' + cmStart()); r = route(); }   // no overview: the editor opens on a step
   if (CM.on && CM.fd && r === 'building' && !CM.finFail && !building(GUIDE)) { history.replaceState(null, '', '#publish'); r = route(); }   // a first draft not being finished: its last page
   // No account, no step (Yohann, 23 Nov 2026: changing anything asks for the account): a step or Review and send opened by
@@ -640,7 +633,7 @@ document.addEventListener('click', async e => {
   else if (b.id === 'send') send(b);
   else if (b.dataset.slug) { SLUG = { for: b.dataset.slug, free: true, options: [] }; set('slug', b.dataset.slug); A._slugTouched = true; slugCheck(); softRefresh(); refreshSend(); }
   else if (b.id === 'fillListing') { const got = applyListing(); const mods = [...new Set(got.map(k => FIELD_MODULE[k]))].map(id => (MODULES.find(m => m.id === id) || {}).title).filter(Boolean); render(); toast(got.length ? `Filled ${got.length} answers in ${mods.join(', ')}. Marked “Review”.` : 'Nothing new found. Try pasting more of the listing.'); }
-  else if (b.id === 'openPreview') { flush(); location.href = '/' + (v('slug') || 'preview'); }
+  else if (b.id === 'openPreview') { flush(); location.href = '/?preview'; }
 });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'fb') return;

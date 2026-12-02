@@ -3,7 +3,7 @@
 // floating back or language button that sits on the page's text or icons before any scroll, plus any page wider than
 // the screen. The measures themselves are in ux-measures.mjs (shared with frame-check.mjs).
 // Needs Playwright (npx playwright) and a built site: node engine/scripts/ux-check.mjs <site> [chromium path]
-// Or a live guide: node engine/scripts/ux-check.mjs <site> --url https://porta-guides.netlify.app/g/<slug> (the site folder gives the languages).
+// Or a live guide: node engine/scripts/ux-check.mjs <site> --url https://hellohouse.guide/<slug> (the site folder gives the languages).
 // Or the site in a colour world (engine/src/worlds.js): WORLD=<id> node engine/scripts/ux-check.mjs <site> builds it in that
 // world into a temporary folder first, as `WORLD=<id> npm run build -- <site>` would (its own dist is not touched).
 import { createServer } from 'http'; import { spawnSync } from 'child_process';

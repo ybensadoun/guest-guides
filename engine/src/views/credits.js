@@ -8,7 +8,7 @@ import { COVER_PHOTO } from '../modules/house/index.js';
 import { SITE_FONTS, FONT_NAMES } from 'virtual:site-credits';
 import { hasKey } from '../gcard.js';
 
-const G = typeof window !== 'undefined' ? window.__GUIDE__ : null;   // the shared viewer (/g/<slug>): its fonts come from the CDN, no Workbox
+const G = typeof window !== 'undefined' ? window.__GUIDE__ : null;   // the shared viewer (/<slug>): its fonts come from the CDN, no Workbox
 // Names that stay whole: never hyphenated at a line's end, and the short ones with a space or a hyphen inside on one line.
 const KEEP = ['MapLibre GL JS', 'qrcode-generator', 'Google LLC', 'CC BY 4.0', 'Unicode CLDR'];
 const NAMES = [...KEEP, 'Open Database License', 'SIL Open Font License', 'Google Maps', 'OpenStreetMap', 'Komoot', 'Microsoft', 'Foursquare', 'Anthropic', 'Claude', 'Workbox', 'Meta', 'Airbnb', 'Booking.com', 'Vrbo'];

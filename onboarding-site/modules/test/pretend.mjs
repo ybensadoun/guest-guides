@@ -61,8 +61,11 @@ export function site(route) {
   if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/.netlify/')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":false}' });
   let f = join(SITE, decodeURIComponent(u.pathname));
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
-  if (u.pathname.startsWith('/g/')) f = join(SITE, 'g-app/viewer.html');              // netlify.toml: the shared viewer
-  else if (!existsSync(f)) { if (extname(f)) return route.fulfill({ status: 404, body: '' }); f = join(SITE, 'index.html'); }   // and the catch-all: the maker
+  // netlify.toml: a file that exists first; the old /g/<name> forwards to /<name>; any other one segment is a guide's (the
+  // shared viewer); nothing else (no catch-all to the maker since 2 Dec 2026).
+  const old = u.pathname.match(/^\/g\/([^/]+)/);
+  if (old) return route.fulfill({ status: 301, headers: { location: '/' + old[1] + u.search } });
+  if (!existsSync(f)) { if (!/^\/[^/]+\/?$/.test(u.pathname)) return route.fulfill({ status: 404, body: '' }); f = join(SITE, 'g-app/viewer.html'); }
   let body = readFileSync(f); if (f.endsWith('viewer.html')) body = String(body).replace(/__GOOGLE_MAPS_BROWSER_KEY__/g, '');
   return route.fulfill({ status: 200, contentType: TYPES[extname(f)] || 'application/octet-stream', body });
 }

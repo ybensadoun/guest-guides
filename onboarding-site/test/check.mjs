@@ -26,7 +26,7 @@
 import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { execSync, fork } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -44,6 +44,10 @@ let kept = null; if (!CHILD && !env.SUPABASE_SERVICE_KEY) { try { kept = JSON.pa
   if (!kept) { console.error('No SUPABASE_SERVICE_KEY here (worker/.env.local) and no kept copy of the guides: run the check once in the main checkout, which keeps one in ' + KEPT + '.'); process.exit(1); }
   console.log(`no key here: the guides are read from the copy kept on ${kept.at} (${Object.keys(kept.rows).join(', ')})`); }
 const { chromium } = createRequire(join(ROOT, 'package.json'))('playwright');
+// A guide's address, as the site tells it (onboarding-site/guide-path.js, the one rule; netlify.toml sends /<slug> to the
+// shared viewer since 2 Dec 2026): what the checks answer with a guide, never with the maker.
+await import(pathToFileURL(join(ROOT, 'onboarding-site/guide-path.js')).href);
+const atGuide = path => !!globalThis.GUIDE_PATH.slugOf(path);
 const SB = 'https://dmoxszfwulolqkgxtxcp.supabase.co', HTML = readFileSync(env.CHECK_HTML ? resolve(env.CHECK_HTML) : join(ROOT, 'onboarding-site/index.html'), 'utf8');
 const TOWNS = readFileSync(join(ROOT, 'onboarding-site/towns-es.json'), 'utf8');   // the towns the maker offers (GeoNames), served as the site serves it
 const STATIONS = readFileSync(join(ROOT, 'onboarding-site/stations-es.json'), 'utf8');   // Spain's train stations (Renfe's timetables), the same
@@ -87,7 +91,7 @@ const pngOf = C => { const W = 4, rows = [];
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.from(rows))), chunk('IEND', Buffer.alloc(0))]); };
 const PNG4 = pngOf([[29, 79, 160], [213, 43, 30], [245, 196, 0], [14, 124, 70]]);
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-// The shared viewer in the first page's phone (account.js acPhoneLoad, /g/<slug>?embed): a fake guide page, never the live
+// The shared viewer in the first page's phone (account.js acPhoneLoad, /<slug>?embed): a fake guide page, never the live
 // site. answer: 'shown' (the viewer says the guide is there), 'none' (it is not: not published, offline), 'silent' (nothing).
 const fakeGuide = (route, answer = 'shown') => route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><body style="margin:0;font:18px sans-serif;background:#dfe8f0"><div id="view" style="padding:60px 24px">The guide itself</div><div style="height:3000px"></div>${answer === 'silent' ? '' : `<script>parent.postMessage({ guideEmbed: '${answer}' }, location.origin)</script>`}` });
 // The database on a web address: what slug_check answers (the real function is checked against real rows, not here).
@@ -106,7 +110,7 @@ async function open(browser, G, w, h, stored = {}, listing = null, more = {}) { 
   await ctx.route('**/*', route => {
     const req = route.request(), u = new URL(req.url());
     if (u.host === 'editor.test' && u.pathname === '/api/listing' && listing) return listing(route, JSON.parse(req.postData() || '{}'));
-    if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) { ctx.viewer = (ctx.viewer || 0) + 1; return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><body style="margin:0;font:18px sans-serif"><div id="view" style="padding:24px">The guide itself</div><div style="height:3000px"></div>' }); }
+    if (u.host === 'editor.test' && atGuide(u.pathname)) { ctx.viewer = (ctx.viewer || 0) + 1; return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><body style="margin:0;font:18px sans-serif"><div id="view" style="padding:24px">The guide itself</div><div style="height:3000px"></div>' }); }
     if (u.host === 'editor.test' && req.method() === 'POST' && u.pathname === '/' && ctx.formsDown) return route.fulfill({ status: 500, body: '' });
     if (u.host === 'editor.test' && u.pathname === '/stations-es.json') { ctx.stations = (ctx.stations || 0) + 1; return ctx.stationsDown ? route.fulfill({ status: 503, body: '' }) : route.fulfill({ status: 200, contentType: 'application/json', body: STATIONS }); }
     if (u.host === 'editor.test' && u.pathname === '/towns-es.json') { ctx.towns = (ctx.towns || 0) + 1; return ctx.townsDown ? route.fulfill({ status: 503, body: '' }) : route.fulfill({ status: 200, contentType: 'application/json', body: TOWNS }); }
@@ -236,7 +240,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -307,7 +311,7 @@ async function gFirstPage() {
     await ctx.addInitScript(() => { if (window.top !== window) return; new MutationObserver((_, o) => { if (!document.getElementById('acUrl')) return; o.disconnect();
       window.__first = { stand: !!document.querySelector('#acct .ac-phone .ac-stand'), on: !!document.querySelector('#acct .ac-phone.on'), field: true }; }).observe(document, { childList: true, subtree: true }); });
     await ctx.route('**/*', route => { const u = new URL(route.request().url());
-      if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) { ctx.frames.push(u.pathname + u.search); return fakeGuide(route, frame); }
+      if (u.host === 'editor.test' && atGuide(u.pathname)) { ctx.frames.push(u.pathname + u.search); return fakeGuide(route, frame); }
       if (u.host === 'editor.test' && u.pathname === '/api/listing') return;   // the listing being read: it never answers here
       if (u.host === 'editor.test') return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin === SB && u.pathname === '/auth/v1/settings') return json(route, { external: { google: googleOn, email: true } });
@@ -343,7 +347,7 @@ async function gFirstPage() {
     ok(`signed out, ${tag}: the phone's example is Ca La Kimberly's home (tiles, cards) with today's lines`, ex.tiles === 6 && ex.cards === 4 && /\d+ today/.test(ex.text) && /Tonight/i.test(ex.text) && /(Open|Closed)/.test(ex.text), `${ex.tiles} tiles, ${ex.cards} cards`);
     ok(`signed out, ${tag}: no word wider than its box in the example`, !ex.wide, ex.wide + ' too wide');
     const fr = await p.evaluate(() => { const f = document.querySelector('#acct .ac-phone iframe'); return { on: !!document.querySelector('#acct .ac-phone.on'), src: f && f.getAttribute('src'), cap: document.querySelector('#acct .ac-phone figcaption').textContent, w: f && f.getBoundingClientRect().width, scr: document.querySelector('#acct .phone-scr').clientWidth, stand: !!document.querySelector('#acct .ac-stand') && getComputedStyle(document.querySelector('#acct .ac-stand')).display !== 'none' }; });
-    ok(`signed out, ${tag}: the real guide replaces the example once the viewer says it is there (in a frame at the phone's width, its caption)`, fr.on && !fr.stand && fr.src === '/g/ca-la-kimberly?embed&lang=en' && Math.abs(fr.w - fr.scr) < 1.5 && fr.cap === 'A real guide: Ca La Kimberly. Tap around.', JSON.stringify(fr));
+    ok(`signed out, ${tag}: the real guide replaces the example once the viewer says it is there (in a frame at the phone's width, its caption)`, fr.on && !fr.stand && fr.src === '/ca-la-kimberly?embed&lang=en' && Math.abs(fr.w - fr.scr) < 1.5 && fr.cap === 'A real guide: Ca La Kimberly. Tap around.', JSON.stringify(fr));
     const focus = await p.evaluate(() => (document.activeElement || {}).id || '');
     ok(`signed out, ${tag}: ${w >= 900 ? 'the field has the focus' : 'no keyboard opened (the field not focused)'}`, w >= 900 ? focus === 'acUrl' : focus !== 'acUrl', focus);
     ok(`signed out, ${tag}: no page errors`, !errors.length, errors.join(' | '));
@@ -374,7 +378,7 @@ async function gFirstPage() {
     const place = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), ph = r('#acct .ac-phone .phone'), main = r('#acct .ac-main'), card = r('#acct .ac-start'), link = r('#acct .ac-steps');
       return { beside: ph.left >= main.right + 24 && ph.top >= card.top + 16 && ph.bottom <= card.bottom - 16 && ph.right <= card.right - 16, under: ph.top >= link.bottom && ph.top < innerHeight - 40 && ph.left >= card.left + 16 && ph.right <= card.right - 16, w: Math.round(ph.width), top: Math.round(ph.top) }; });
     ok(`first page, ${tag}: the phone ${w >= 900 ? 'beside the box, inside the card' : 'under the quiet link, its top in the first screen'}`, w >= 900 ? place.beside : place.under, JSON.stringify(place));
-    ok(`first page, ${tag}: the phone's guide in the maker's language`, ctx.frames.length === 1 && ctx.frames[0] === `/g/ca-la-kimberly?embed&lang=${lang}`, ctx.frames.join(', '));
+    ok(`first page, ${tag}: the phone's guide in the maker's language`, ctx.frames.length === 1 && ctx.frames[0] === `/ca-la-kimberly?embed&lang=${lang}`, ctx.frames.join(', '));
     if (lang !== 'en') await p.screenshot({ path: join(SHOTS, `first-${lang}-${w}.png`) });
     // Log in: only the card's left side changes; the card, the phone (the same frame, not loaded again) stay where they were
     const top0 = await p.evaluate(() => { document.querySelector('#acct .ac-phone').dataset.kept = '1'; return document.querySelector('#acct .start').getBoundingClientRect().top + document.getElementById('acct').scrollTop; }), ph0 = await R(p, '#acct .ac-phone .phone');
@@ -472,10 +476,10 @@ async function gFirstPage() {
   const viewerRun = async embed => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } }), hosts = new Set(), google = [];
     await ctx.route('**/*', route => { const u = new URL(route.request().url());
-      let inGuide = false; try { inGuide = route.request().frame().url().includes('/g/'); } catch (e) { /* a worker's request */ }
+      let inGuide = false; try { inGuide = atGuide(new URL(route.request().frame().url()).pathname); } catch (e) { /* a worker's request */ }
       if (inGuide) hosts.add(u.host);   // what the guide asks for, not the maker's own page
       if (/maps\.googleapis|maps\.gstatic|maps\.google|places\.googleapis/.test(u.host)) { google.push(u.host + u.pathname); return route.abort(); }
-      if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', 'AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123') });
+      if (u.host === 'editor.test' && atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', 'AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123') });
       if (u.host === 'editor.test' && u.pathname.startsWith('/g-app/')) { const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: MIME[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); }
       if (u.host === 'editor.test') return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin === SB && u.pathname === '/rest/v1/rpc/get_published_guide') return json(route, { content: E.content, theme: E.theme });
@@ -486,8 +490,8 @@ async function gFirstPage() {
       return route.abort(); });
     const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
     let fr = null;
-    if (embed) { await p.goto('http://editor.test/'); await p.waitForSelector('#acct .ac-phone.on iframe', { timeout: 15000 }).catch(() => {}); fr = p.frames().find(f => f.url().includes('/g/')); }
-    else { await p.goto('http://editor.test/g/ca-la-kimberly'); await p.waitForSelector('#view a[href^="#s/"]', { timeout: 15000 }).catch(() => {}); fr = p.mainFrame(); }
+    if (embed) { await p.goto('http://editor.test/'); await p.waitForSelector('#acct .ac-phone.on iframe', { timeout: 15000 }).catch(() => {}); fr = p.frames().find(f => f !== p.mainFrame() && atGuide(new URL(f.url()).pathname)); }
+    else { await p.goto('http://editor.test/ca-la-kimberly'); await p.waitForSelector('#view a[href^="#s/"]', { timeout: 15000 }).catch(() => {}); fr = p.mainFrame(); }
     const links = fr ? await fr.evaluate(() => [...new Set([...document.querySelectorAll('a[href^="#s/"]')].map(a => a.getAttribute('href')))]).catch(() => []) : [];
     let slots = 0;   // Google's card asks for its script when a row with a slot opens (gcard.js watchRows): every such row opened
     for (const h of links) { await fr.evaluate(h => { location.hash = h; }, h).catch(() => {}); await p.waitForTimeout(250);
@@ -516,7 +520,7 @@ async function gFirstPage() {
     if (existing) rows[existing.id] = { ...existing, owner: uid };
     await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
       if (u.host === 'editor.test' && u.pathname === '/api/listing') return listing(route, JSON.parse(req.postData() || '{}'));
-      if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) return fakeGuide(route);
+      if (u.host === 'editor.test' && atGuide(u.pathname)) return fakeGuide(route);
       if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin !== SB) return route.continue();
       if (u.pathname === '/auth/v1/settings') return json(route, { external: { google: true, email: true } });
@@ -592,7 +596,7 @@ async function gNoAccount() {
     await ctx.addInitScript(() => addEventListener('pagehide', () => { try { const r = sessionStorage.getItem('porta-return'); if (r != null) localStorage.setItem('chk-return', r); } catch (e) {} }));
     await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
       if (u.host === 'editor.test' && u.pathname === '/api/listing') return listing(route, JSON.parse(req.postData() || '{}'));
-      if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) return fakeGuide(route);
+      if (u.host === 'editor.test' && atGuide(u.pathname)) return fakeGuide(route);
       if (u.host === 'editor.test' && req.method() === 'POST' && u.pathname === '/') { calls.push('form ' + (new URLSearchParams(req.postData() || '').get('form-name') || 'file')); return route.fulfill({ status: 200, body: '' }); }
       if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin !== SB) return route.continue();
@@ -1404,7 +1408,7 @@ async function gWebAddress() {
     const { ctx, p, errors, rows } = await visitor(360, 780, null, [name, 'casa-cogida']);
     await signUpNow(p); await go(p, '#send'); await settle(p, 700);
     ok('web address: a taken name moves to a free one by itself, no error, and says why', (await p.inputValue('#f_slug')) === moved && (await note()).includes(`${name} was taken, so we chose this one`) && !(await p.$('.slugopt')), await p.inputValue('#f_slug').catch(() => ''));
-    ok('web address: it shows where guests really open it, with /g/', (await note()).includes(`editor.test/g/${moved}`), await note());
+    ok('web address: it shows where guests really open it, the site and the name (no /g/ since 2 Dec 2026)', (await note()).includes(`editor.test/${moved}`) && !(await note()).includes('/g/'), await note());
     await p.fill('#f_slug', 'casa-cogida'); ok('web address: "Checking" while the database answers', /Checking/.test(await note()), await note());
     await settle(p, 700);
     const opts = await p.$$eval('.slugopt', els => els.map(e => e.textContent));
@@ -1416,7 +1420,7 @@ async function gWebAddress() {
     await p.fill('#f_slug', 'casa-cogida-'); await settle(p, 100);
     ok('web address: a dash at the end still says so, no question to the database', /Cannot end with a dash/.test(await note()));
     await p.fill('#f_slug', 'casa-cogida'); await settle(p, 700); await p.click('.slugopt >> nth=1'); await settle(p, 150);
-    ok('web address: tapping a suggestion uses it', (await p.inputValue('#f_slug')) === 'casa-cogida-3' && (await note()).includes('editor.test/g/casa-cogida-3') && !/A free web address/.test(await p.textContent('.foot .todo').catch(() => '')), await note());
+    ok('web address: tapping a suggestion uses it', (await p.inputValue('#f_slug')) === 'casa-cogida-3' && (await note()).includes('editor.test/casa-cogida-3') && !/A free web address/.test(await p.textContent('.foot .todo').catch(() => '')), await note());
     await go(p, '#guide'); await settle(p, 100);
     ok('web address: the same field in Name and languages', (await p.inputValue('#f_slug').catch(() => '')) === 'casa-cogida-3');
     await go(p, '#send'); await settle(p, 3000);
@@ -1757,7 +1761,7 @@ async function gBuilder() {
     // The full-page preview before the build (his photo): the list of things to do names the places.
     { const { ctx, p, errors } = await open(browser, { ...B, answers }, 1280, 860, { 'porta-lang-v1': 'ca' }), asked = []; await fake(ctx, asked);
       await p.goto('http://editor.test/#nearby'); await ready(p); await settle(p, 1500);   // the house's answers reach this device first, as for a host who was in the builder
-      await p.goto('http://editor.test/preview'); await settle(p, 900);
+      await p.goto('http://editor.test/?preview'); await settle(p, 900);
       await p.click('[data-pv="todo"]').catch(() => {}); await settle(p, 2600);
       const body = ((await p.textContent('body').catch(() => '')) || '').replace(/\s+/g, ' ');
       ok('a picked place\'s name, the full-page preview in Catalan: things to do are named (the kept card, the picked row), each with "Google Maps", none says "Un lloc que has guardat"', /Castell de Tamarit/.test(body) && /Cala Fonda/.test(body) && /Una cala meravellosa/.test(body) && !/Un lloc que has guardat/.test(body) && (body.match(/Google Maps/g) || []).length >= 2, body.slice(0, 200));
@@ -2986,9 +2990,9 @@ async function gWow() {
     ok('desktop: the drawn cover shows in the phone at once', !!(await inPhone(p, d => d.querySelector('.pv-cover.pv-art svg'))) && (await p.$eval('#lk_drawn', e => e.getAttribute('aria-pressed'))) === 'true');
     ok('desktop wow: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
-  { const slug = B.answers.slug || 'my-house';   // "Preview my guide" saves the answers on the device first, then opens /<address>
+  { const slug = B.answers.slug || 'my-house';   // "Preview my guide" saves the answers on the device first, then opens /?preview (the guide's address is the guide's)
     const { ctx, p, errors } = await open(browser, B, 360, 780, { 'porta-onboarding-v1': JSON.stringify({ sid: 'test', A: { ...B.answers, slug } }) });
-    await p.goto('http://editor.test/' + slug); await p.waitForSelector('.pv-shell', { timeout: 15000 }).catch(() => {});
+    await p.goto('http://editor.test/?preview'); await p.waitForSelector('.pv-shell', { timeout: 15000 }).catch(() => {});
     ok('full-page preview (Preview my guide) still opens', !!(await p.$('.pv-shell .pv-in')) && !/Get in touch with Yohann/.test(await p.textContent('body')));
     ok('full-page preview: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
@@ -3063,7 +3067,7 @@ async function gEditor() {
       return json(route, q.get('id') ? { ok: true, place: { id: 'g-ull', lat: 41.28, lng: 1.48, km: 3 } } : q.get('suggest') ? { ok: true, places: [{ id: 'g-ull', name: 'Restaurant Ull de Llebre', where: 'La Bisbal del Penedès, Spain', km: 3 }] } : { ok: true, enabled: true }); });
     await p.goto('http://editor.test/#guide'); await ready(p); await settle(p, 500);
     const src = () => p.$eval('#cmPhoneFrame', f => f.getAttribute('src')).catch(() => '');
-    ok('editor, desktop: the phone sits next to the step and shows the guide itself, with the changes', await p.$eval('.side-phone', e => getComputedStyle(e).display !== 'none').catch(() => false) && /\/g\/[^?]+\?preview#home$/.test(await src()), await src());
+    ok('editor, desktop: the phone sits next to the step and shows the guide itself, with the changes', await p.$eval('.side-phone', e => getComputedStyle(e).display !== 'none').catch(() => false) && /^https?:\/\/[^/]+\/[^/?]+\?preview#home$/.test(await src()), await src());
     const sec = await p.evaluate(() => ['todo', 'rubbish', 'contacts', 'transport', 'events'].find(id => document.querySelector(`.rail a.si[href="#${id}"]`)));
     await go(p, '#' + sec); await settle(p, 400);
     ok('editor, desktop: a section step shows that section in the phone', new RegExp('#s/').test(await src()), `${sec}: ${await src()}`);
@@ -3766,7 +3770,7 @@ async function gMarketEvent() {
       const G4 = { ...E, content: c4 };
       // The page of the last commit, for the heights and the event card before
       let before = null; try { before = execSync('git show HEAD:onboarding-site/index.html', { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { /* no git here */ }
-      const asBefore = async (w, h, fn) => { const { ctx, p } = await open(browser, E, w, h); await ctx.route(u => u.host === 'editor.test' && !u.pathname.startsWith('/api/') && !u.pathname.startsWith('/g/'), r => r.fulfill({ status: 200, contentType: 'text/html', body: before })); const x = await fn(p); await ctx.close(); return x; };
+      const asBefore = async (w, h, fn) => { const { ctx, p } = await open(browser, E, w, h); await ctx.route(u => u.host === 'editor.test' && !u.pathname.startsWith('/api/') && !atGuide(u.pathname), r => r.fulfill({ status: 200, contentType: 'text/html', body: before })); const x = await fn(p); await ctx.close(); return x; };
       const marketH = async p => { await p.goto('http://editor.test/#markets'); await ready(p); await p.click(card(MP) + ' > summary').catch(() => {}); await settle(p, 250); return height(p, card(MP)); };
       const evCard = async p => { await p.goto('http://editor.test/#events'); await ready(p); await settle(p, 300); await p.click(card(FP) + ' > summary').catch(() => {}); await settle(p, 250);
         return p.evaluate(sel => { const c = document.querySelector(sel); if (!c) return { card: 'none', find: 'none' }; const x = c.cloneNode(true); x.querySelectorAll('summary > i.pl-ic').forEach(e => e.remove()); const k = x.querySelector('.pl-kindrow'); if (k) k.parentElement.remove();
@@ -5324,7 +5328,7 @@ const fdCtx = async (w, h, lang, o = {}) => {
   await ctx.addInitScript(([lang, seed, session]) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); if (lang) localStorage.setItem('porta-lang-v1', lang); if (seed) localStorage.setItem('porta-onboarding-v1', seed); if (session) localStorage.setItem('porta-auth-v1', session); }, [lang, o.seed || null, session]);
   await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
     if (u.host === 'editor.test' && u.pathname === '/api/listing') return listing(route, JSON.parse(req.postData() || '{}'));
-    if (u.host === 'editor.test' && u.pathname.startsWith('/g/')) { views.push(u.pathname + u.search); return fakeGuide(route); }
+    if (u.host === 'editor.test' && atGuide(u.pathname)) { views.push(u.pathname + u.search); return fakeGuide(route); }
     if (u.host === 'editor.test' && req.method() === 'POST' && u.pathname === '/') { calls.push('form ' + (new URLSearchParams(req.postData() || '').get('form-name') || 'file')); return route.fulfill({ status: 200, body: '' }); }
     if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
     if (u.origin !== SB) return route.continue();
@@ -5389,7 +5393,7 @@ async function gFirstDraft() {
     const row = rows[jobs[0] && jobs[0].body.guide_id] || {}, s1 = await fdState(p);
     ok(`first draft, ${tag}: done, the editor opens on the draft, on the first step that needs the host (Wi-Fi)`, s1.on && s1.fd && s1.hash === '#wifi' && s1.step, JSON.stringify(s1));
     if (w >= 1240) { const src = await p.$eval('#cmPhoneFrame', f => f.getAttribute('src')).catch(() => '');
-      ok(`first draft, ${tag}: the phone is the real guide, the viewer at the guide's address with its draft`, src.includes(`/g/${row.slug}?preview`) && views.some(v => v === `/g/${row.slug}?preview`), src); }
+      ok(`first draft, ${tag}: the phone is the real guide, the viewer at the guide's address with its draft`, src.includes(`/${row.slug}?preview`) && views.some(v => v === `/${row.slug}?preview`), src); }
     ok(`first draft, ${tag}: the research of the area starts as today`, calls.includes('job research'), calls.join(', '));
     await pic('2-first-step');
     const words = await p.evaluate(() => [document.querySelector('.rail nav, #navbar') && document.querySelector('.rail nav').innerText, document.getElementById('navbar').innerText, document.getElementById('saveState').innerText, (document.getElementById('cmPill') || {}).textContent].join(' | '));
@@ -5406,7 +5410,7 @@ async function gFirstDraft() {
     ok(`first draft, ${tag}: a taken address is refused, with free ones to tap, and the row keeps its own`, row.slug === slug0 && !patches.some(b => b.slug === 'taken-place') && !!(await p.$('#cmSlugNote [data-cslugopt]')) && (lang !== 'en' || /Already taken/.test(tk)), tk);
     await p.fill('#c_slug', 'my-new-place'); await settle(p, 1500);
     ok(`first draft, ${tag}: a free address is saved to the row and the answers`, row.slug === 'my-new-place' && (row.answers || {}).slug === 'my-new-place' || (row.slug === 'my-new-place' && await until(() => (rows[row.id].answers || {}).slug === 'my-new-place', 3000)), `${row.slug} / ${(row.answers || {}).slug}`);
-    if (w >= 1240) ok(`first draft, ${tag}: the phone follows the new address`, (await p.$eval('#cmPhoneFrame', f => f.getAttribute('src')).catch(() => '')).includes('/g/my-new-place?preview'));
+    if (w >= 1240) ok(`first draft, ${tag}: the phone follows the new address`, (await p.$eval('#cmPhoneFrame', f => f.getAttribute('src')).catch(() => '')).includes('/my-new-place?preview') && !(await p.$eval('#cmPhoneFrame', f => f.getAttribute('src')).catch(() => '')).includes('/g/'));
     let cl = await rowClash(p, '#c_slug', []); cl = await p.evaluate(() => { const b = document.querySelector('.slugbox'), n = document.getElementById('cmSlugNote'); if (!b || !n) return ['no field']; const r = b.getBoundingClientRect(), q = n.getBoundingClientRect(); return [...(r.bottom > q.top + 1 ? ['note under the field'] : []), ...(document.documentElement.scrollWidth > innerWidth ? ['sideways scroll'] : [])]; });
     ok(`first draft, ${tag}: the address field and its note apart, no sideways scroll`, !cl.length, cl.join('; '));
     // Home page, Markets, Events, Contacts, Finish
@@ -5673,7 +5677,7 @@ async function gFdFinish() {
     Object.assign(row, { status: 'ready', message: null, content: built, theme: JSON.parse(JSON.stringify(E.theme || {})), draft: null, answers: done, finished_at: new Date().toISOString() });
     await p.waitForSelector('#bstate a.go-next', { timeout: 15000 }).catch(() => {}); await settle(p, 1200);
     const s = await p.evaluate(() => ({ mark: (JSON.parse(localStorage.getItem('porta-onboarding-v1') || '{}').A || {})._fd, link: (document.querySelector('#bstate a.go-next') || { getAttribute: () => '' }).getAttribute('href'), h1: (document.querySelector('#bstate h1') || {}).textContent }));
-    ok(`${tag}: built: the ready screen with Open my guide at its address; the mark gone on this device and in the row`, !s.mark && s.link === `/g/${row.slug}` && !('_fd' in row.answers), JSON.stringify(s));
+    ok(`${tag}: built: the ready screen with Open my guide at its address; the mark gone on this device and in the row`, !s.mark && s.link === `/${row.slug}` && !('_fd' in row.answers), JSON.stringify(s));
     const rc = await buildClear(p); ok(`${tag}: the ready screen: nothing overlapping, no sideways scroll`, !rc, rc);
     await pic('3-ready');
     await go(p, '#guide'); await p.waitForSelector('.mhead h1', { timeout: 8000 }).catch(() => {}); await settle(p, 1500);
@@ -5695,6 +5699,84 @@ async function gFdFinish() {
     ok('finish, the switch off: a language ticked or unticked saves the draft only, never the answers', !!chip && sent.some(b => b.includes('"draft"')) && !sent.some(b => b.includes('"answers"')), `${chip} ${sent.map(b => b.slice(0, 40)).join(' | ')}`);
     ok('finish, the switch off: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
+}
+
+// ---- A guide's own address, hellohouse.guide/<slug> (2 Dec 2026; /g/<slug> before) ----
+// The site as Netlify serves it (onboarding-site/netlify.toml, mirrored by a small server on this computer: a file that exists
+// first, /g/<name> forwarded to /<name>, any other single segment the shared viewer, nothing else), with the real viewer
+// (g-app/), the real service worker (g-sw.js, guide-path.js) and the real maker. 127.0.0.1, so the browser lets a service
+// worker run. Its own browser, which can reach nothing but this computer (a request the checks do not answer, the service
+// worker's own included, finds no host); the database's answers are the kept guide's, as everywhere here.
+async function gGuideAddress() {
+  const { createServer } = await import('node:http');
+  const SITE = join(ROOT, 'onboarding-site'), TYPE = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.txt': 'text/plain', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  const VIEWER = readFileSync(join(SITE, 'g-app/viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '');
+  const srv = createServer((req, res) => {
+    const u = new URL(req.url, 'http://x'), send = (code, type, body, h = {}) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-cache', ...h }); res.end(body); };
+    let path = ''; try { path = decodeURIComponent(u.pathname); } catch (e) { return send(400, 'text/plain', ''); }
+    if (path.includes('..')) return send(404, 'text/plain', '');
+    let f = join(SITE, path); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
+    if (f === join(SITE, 'index.html')) return send(200, 'text/html', HTML);
+    if (existsSync(f) && statSync(f).isFile()) return send(200, TYPE[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', f.endsWith('viewer.html') ? VIEWER : readFileSync(f));
+    const old = u.pathname.match(/^\/g\/([^/]+)/); if (old) return send(301, 'text/plain', '', { location: '/' + old[1] + u.search });
+    if (/^\/[^/]+\/?$/.test(u.pathname)) return send(200, 'text/html', VIEWER);
+    send(404, 'text/plain', 'Not found');
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const O = `http://127.0.0.1:${srv.address().port}`;
+  const own = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
+  const ctx = await own.newContext({ viewport: { width: 360, height: 780 } });
+  await ctx.route(u => u.origin === SB, route => { const u = new URL(route.request().url());
+    if (u.pathname === '/rest/v1/rpc/get_published_guide') return json(route, JSON.parse(route.request().postData() || '{}').p_slug === E.slug ? { content: E.content, theme: E.theme } : null);
+    if (u.pathname.startsWith('/storage/')) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG4 });
+    if (u.pathname === '/auth/v1/settings') return json(route, { external: { google: false, email: true } });
+    return json(route, []); });
+  await ctx.route(u => u.hostname === 'cdn.jsdelivr.net', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+  const drawn = q => q.waitForSelector('#view a[href^="#s/"]', { timeout: 15000 }).then(() => true).catch(() => false);
+  const said = q => q.evaluate(() => (document.querySelector('#view h2') || {}).textContent || '').catch(() => '');
+  try {
+    await p.goto(O + '/' + E.slug); const home = await drawn(p);
+    ok(`guide address: ${E.slug} opens at /${E.slug}, the shared viewer drawing it`, home && new URL(p.url()).pathname === '/' + E.slug, p.url());
+    // Its worker: one, its scope the guide's own address; the copies asked for a moment later (the viewer's keep, 2.5 s).
+    let scopes = []; for (let i = 0; i < 40 && !scopes.length; i++) { await p.waitForTimeout(200); scopes = await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).filter(r => r.active).map(r => r.scope)); }
+    ok('guide address: the service worker is registered for this guide only (scope /<slug>, never /)', scopes.length === 1 && scopes[0] === `${O}/${E.slug}`, scopes.join(', '));
+    const man = await p.evaluate(async () => { const l = document.querySelector('link[rel="manifest"]'); return l ? await (await fetch(l.href)).json() : null; });
+    ok('guide address: the install manifest starts at the guide\'s address and keeps to it', !!man && man.start_url === `${O}/${E.slug}` && man.scope === `${O}/${E.slug}`, JSON.stringify(man && { s: man.start_url, sc: man.scope }));
+    await p.waitForTimeout(3500);
+    const again = await p.reload(); await drawn(p);
+    ok('guide address: the guide\'s page, opened again, is answered by its worker', !!again && again.fromServiceWorker(), again ? again.url() : 'no response');
+    // The maker, in the same browser that now holds the guide's worker: not in its scope, nothing of it goes through it.
+    for (const path of ['/', '/index.html', '/?preview', '/privacy/', '/?step=look#look']) {
+      const m = await ctx.newPage(), through = []; m.on('response', r => { if (r.fromServiceWorker()) through.push(r.url()); });
+      await m.goto(O + path); await m.waitForTimeout(1200);
+      const ctl = await m.evaluate(async () => ({ controller: !!navigator.serviceWorker.controller, reg: !!(await navigator.serviceWorker.getRegistration(location.href)) }));
+      ok(`guide address: ${path} is untouched by the guide's worker (no controller, no registration, no request through it)`, !ctl.controller && !ctl.reg && !through.length, JSON.stringify({ ...ctl, through: through.slice(0, 3) }));
+      await m.close();
+    }
+    { const m = await ctx.newPage(); await m.goto(O + '/'); await m.waitForSelector('#acUrl, .mhead h1', { timeout: 15000 }).catch(() => {});
+      ok('guide address: the maker still opens at /', !!(await m.$('#acUrl, .mhead h1')) && !(await m.$('#view a[href^="#s/"]')), await m.title()); await m.close(); }
+    // The old address forwards, question and all; the viewer opens the guide there.
+    { const m = await ctx.newPage(); await m.goto(O + `/g/${E.slug}?lang=fr`); const d = await drawn(m);
+      ok('guide address: the old /g/<slug>?lang=fr arrives at /<slug>?lang=fr with the guide', d && new URL(m.url()).pathname === '/' + E.slug && new URL(m.url()).search === '?lang=fr', m.url()); await m.close(); }
+    // Names that are no guide: the viewer's own page, never the maker (its old preview at /<name> is gone).
+    for (const [path, want] of [['/login', /being prepared/], ['/my-house', /being prepared/], ['/robots.txt', /Guide not found/], ['/ab', /Guide not found/]]) {
+      const m = await ctx.newPage(); await m.goto(O + path); await m.waitForFunction(() => /\S/.test((document.querySelector('#view h2') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+      const t = await said(m), maker = !!(await m.$('#acUrl, .mhead, .pv-shell'));
+      ok(`guide address: ${path} is the viewer's "${String(want).slice(1, -1)}", not the maker nor its old preview`, want.test(t) && !maker, t || '(nothing)'); await m.close();
+    }
+    // A phone that holds the worker of before (scope /g/): it updates to this one, which takes itself off; the guide's stays.
+    { const m = await ctx.newPage(); await m.goto(O + '/privacy/');
+      const reg = await m.evaluate(() => navigator.serviceWorker.register('/g-sw.js', { scope: '/g/' }).then(r => r.scope, e => 'error ' + e)); await m.waitForTimeout(2000);
+      const sc = await m.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => r.scope));
+      ok('guide address: a worker with the old scope /g/ takes itself off; the guide\'s own stays', reg === `${O}/g/` && !sc.some(x => x.endsWith('/g/')) && sc.includes(`${O}/${E.slug}`), `${reg}; now ${sc.join(', ')}`); await m.close(); }
+    { const r = await p.request.get(O + '/a/b'); ok('guide address: two segments that are no file: not found (no catch-all to the maker)', r.status() === 404, String(r.status())); }
+    // Offline: the guide opens from its worker and the copy kept on the phone.
+    await ctx.setOffline(true); await p.reload().catch(() => {}); const off = await drawn(p);
+    ok('guide address: offline, the guide still opens at /<slug>', off && new URL(p.url()).pathname === '/' + E.slug, await said(p));
+    await ctx.setOffline(false);
+    ok('guide address: no page errors', !errors.length, errors.join(' | '));
+  } finally { await ctx.close(); await own.close(); srv.close(); }
 }
 
 if (CHILD) {

@@ -1,11 +1,12 @@
-// The shared guide viewer: opens /g/<name>, loads that guide from the database, then starts the normal guide app.
+// The shared guide viewer: opens hellohouse.guide/<name>, loads that guide from the database, then starts the normal guide app.
 // Same app as a built guide; only the data source differs (see site-data.js).
 import './styles/app.css';
 import './styles/map.css';
 import { WORLDS, worldOf, worldCss } from './worlds.js';
 
 // A guide's own address (ca-la-kimberly.netlify.app) is the same viewer built for one guide, served from the root:
-// GUIDE_SLUG=<slug> at build time (engine/vite.viewer.config.js). Otherwise the guide comes from the path /g/<slug>.
+// GUIDE_SLUG=<slug> at build time (engine/vite.viewer.config.js). Otherwise the guide comes from the path: /<slug> since
+// 2 Dec 2026 (onboarding-site/netlify.toml), or /g/<slug> in a copy kept on a phone from before (the server forwards it).
 const FIXED = import.meta.env.VITE_GUIDE_SLUG || '';
 const DB = { url: 'https://dmoxszfwulolqkgxtxcp.supabase.co', key: 'sb_publishable_4esKE09oxNusDwlEPNdeWg_sUroV5Kr' };   // public values
 const V = () => document.getElementById('view');
@@ -46,8 +47,8 @@ const notShown = (title, text) => { say(title, text); tell(false); };
 const PREVIEW = new URLSearchParams(location.search).has('preview');
 // ?world=<id>: the guide in that colour world (src/worlds.js) for this visit only, how an owner looks at his guide in each
 // world on his phone and how the maker's picker shows them. Nothing is stored: the copy kept for offline use is the guide
-// as it is, and the address's world is read again on every start (offline too: the service worker answers any /g/ address
-// with the same page). An unknown id is ignored.
+// as it is, and the address's world is read again on every start (offline too: the service worker answers the guide's
+// address with the same page). An unknown id is ignored.
 const ASKED = new URLSearchParams(location.search).get('world');
 async function fetchGuide(slug) {
   let tok = null;
@@ -90,14 +91,17 @@ const ICON_FILE = { favicon: 'favicon.png', apple: 'apple-touch-icon.png', i192:
 function goOffline(site, files, base, slug, paper, icons = {}) {
   const icon = k => { const v = icons[k]; return v ? (/^https?:/.test(v) ? v : base + v) : base + ICON_FILE[k]; };
   try {
-    const man = { name: site.name, short_name: String(site.name).slice(0, 14), start_url: FIXED ? `${location.origin}/` : `${location.origin}/g/${slug}`, scope: FIXED ? `${location.origin}/` : `${location.origin}/g/`, display: 'standalone', background_color: paper, theme_color: paper,
+    const man = { name: site.name, short_name: String(site.name).slice(0, 14), start_url: FIXED ? `${location.origin}/` : `${location.origin}/${slug}`, scope: FIXED ? `${location.origin}/` : `${location.origin}/${slug}`, display: 'standalone', background_color: paper, theme_color: paper,
       icons: [{ src: icon('i192'), sizes: '192x192', type: 'image/png' }, { src: icon('i512'), sizes: '512x512', type: 'image/png' }, { src: icon('maskable'), sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
     let l = document.querySelector('link[rel="manifest"]'); if (!l) { l = document.createElement('link'); l.rel = 'manifest'; document.head.appendChild(l); }
     l.href = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' }));
     let ai = document.querySelector('link[rel="apple-touch-icon"]'); if (!ai) { ai = document.createElement('link'); ai.rel = 'apple-touch-icon'; document.head.appendChild(ai); } ai.href = icon('apple');
   } catch (e) { /* the guide works without these */ }
   if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register(FIXED ? '/sw.js' : '/g-sw.js', { scope: FIXED ? '/' : '/g/' }).then(() => navigator.serviceWorker.ready).then(reg => {
+  // One worker per guide, its scope the guide's address (onboarding-site/g-sw.js): the maker at / is never in it. The worker
+  // of before 2 Dec 2026 (scope /g/) is taken off; the copies it kept stay, shared with this one.
+  if (!FIXED) navigator.serviceWorker.getRegistration('/g/').then(r => r && new URL(r.scope).pathname === '/g/' && r.unregister()).catch(() => {});
+  navigator.serviceWorker.register(FIXED ? '/sw.js' : '/g-sw.js', { scope: FIXED ? '/' : '/' + slug }).then(() => navigator.serviceWorker.ready).then(reg => {
     // Ask the worker to keep everything this guide uses: the app files, fonts, and every photo of the guide.
     setTimeout(() => {
       const urls = new Set(performance.getEntriesByType('resource').map(r => r.name));
@@ -111,9 +115,12 @@ function goOffline(site, files, base, slug, paper, icons = {}) {
 }
 
 (async () => {
-  const m = FIXED ? [null, FIXED] : location.pathname.match(/^\/g\/([^/]+)/);
+  // The guide's name: the path's one segment, a slug's shape (onboarding-site/guide-path.js has the full rule, with the
+  // reserved names, which the database never gives a guide). Anything else is not a guide: said here, nothing asked.
+  const m = FIXED ? [null, FIXED] : location.pathname.match(/^\/(?:g\/)?([A-Za-z0-9-]+)\/?$/);
   if (!m) return notShown('Guide not found', 'This address is not a guide.');
   const slug = decodeURIComponent(m[1]).toLowerCase();
+  if (!FIXED && !/^(?=.{3,40}$)[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return notShown('Guide not found', 'This address is not a guide.');
   say('Loading your guide…', 'One moment.');
   let row;
   try { row = await fetchGuide(slug); if (row && row.preview) { /* a preview is never the copy kept for offline use */ } else if (row) saveCopy(slug, row); else dropCopy(slug); }

@@ -5612,11 +5612,6 @@
 "es": "Caldera, piscina, tele…",
 "fr": "Chaudière, piscine, télé…"
 },
-"Build a guide for your place": {
-"ca": "Crea una guia per al teu allotjament",
-"es": "Crea una guía para tu alojamiento",
-"fr": "Créez un guide pour votre logement"
-},
 "Building": {
 "ca": "En construcció",
 "es": "En construcción",
@@ -6062,25 +6057,15 @@
 "es": "Cómo entrar",
 "fr": "Comment entrer"
 },
-"It is built from your own answers and photos, on this device, at": {
-"ca": "Està fet amb les teves respostes i fotos, en aquest dispositiu, a",
-"es": "Está hecha con tus respuestas y fotos, en este dispositivo, en",
-"fr": "Il est fait à partir de vos réponses et photos, sur cet appareil, à"
+"It is built from your own answers and photos, on this device. Places, markets and events get researched for the full guide. Use the Feedback button on every screen: that is what helps us most.": {
+"ca": "Està feta amb les teves respostes i fotos, en aquest dispositiu. Per a la guia completa busquem llocs, mercats i esdeveniments. Fes servir el botó Comentari de cada pantalla: és el que més ens ajuda.",
+"es": "Está hecha con tus respuestas y fotos, en este dispositivo. Para la guía completa buscamos lugares, mercados y eventos. Usa el botón Comentario de cada pantalla: es lo que más nos ayuda.",
+"fr": "Il est fait à partir de vos réponses et photos, sur cet appareil. Pour le guide complet, nous cherchons des lieux, des marchés et des événements. Utilisez le bouton Commentaire de chaque écran : c’est ce qui nous aide le plus."
 },
 "It is ready, publish it": {
 "ca": "Està a punt, publica-la",
 "es": "Está lista, publícala",
 "fr": "Il est prêt, publiez-le"
-},
-"Its host is still setting it up. If it is yours, open it on the device where you filled in your answers.": {
-"ca": "El seu amfitrió encara l’està preparant. Si és teva, obre-la al dispositiu on vas omplir les respostes.",
-"es": "Su anfitrión aún la está preparando. Si es tuya, ábrela en el dispositivo donde rellenaste tus respuestas.",
-"fr": "Son hôte est encore en train de le préparer. S’il est à vous, ouvrez-le sur l’appareil où vous avez rempli vos réponses."
-},
-"This guide is being prepared": {
-"ca": "Aquesta guia s’està preparant",
-"es": "Esta guía se está preparando",
-"fr": "Ce guide est en préparation"
 },
 "Kept private. It just shapes our research.": {
 "ca": "Es manté privat. Només orienta la nostra recerca.",

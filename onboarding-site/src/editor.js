@@ -36,8 +36,8 @@ const cmDirty = () => !cmSameShown(cmW(), CM.live);
 const cmLive = () => CM.g.status === 'published';
 const cmOnSec = id => ((edC().site || {}).modules || {})[id] !== false;
 const cmSecRow = (c, id) => ((((c.files || {}).sections || {}).sections) || []).find(x => x.id === id);   // a section's row in the guide, if it has one
-const cmLiveUrl = () => { const n = (edC().site || {}).netlify; return n && n.project ? `https://${n.project}.netlify.app` : `${location.origin}/g/${CM.g.slug}`; };
-const cmPreviewUrl = () => `${location.origin}/g/${encodeURIComponent(CM.g.slug)}?preview`;
+const cmLiveUrl = () => { const n = (edC().site || {}).netlify; return n && n.project ? `https://${n.project}.netlify.app` : `${location.origin}/${CM.g.slug}`; };
+const cmPreviewUrl = () => `${location.origin}/${encodeURIComponent(CM.g.slug)}?preview`;
 const cmId = p => 'c_' + p.replace(/[^a-zA-Z0-9]+/g, '_');
 const cmCount = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const aAn = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
@@ -2216,7 +2216,7 @@ function cmPublishHTML() {
 // A first draft's last page (account.js fdStart, behind its test switch): in Publish's place, one main action, Finish my guide
 // (cmFinish), what finishing adds and about how long it takes. Entries with words but no name are listed first, as on Publish.
 function cmFinishHTML() {
-  const url = `${location.origin}/g/${CM.g.slug}`, dirty = cmDirty(), miss = cmNameless(edC());
+  const url = `${location.origin}/${CM.g.slug}`, dirty = cmDirty(), miss = cmNameless(edC());
   return `<div class="split has-phone">${railHTML('publish')}<div class="col">
     <section class="mhead" style="--tc:var(--ink);--ti:var(--paper);--sh:var(--sun)"><h1>Finish my guide</h1>
       <p>This is your guide as it is now. Only you can see it until it is finished.</p></section>
@@ -2266,7 +2266,7 @@ async function cmFinish(btn) {
 }
 const cmIsPage = r => r === 'publish' || cmSteps().some(m => m.id === r);
 /* The phone next to every step (from 1240 px wide), as in the builder. Here it is the guide itself: the shared viewer with
-   the changes not published yet (/g/<slug>?preview), on the screen the step changes; it reloads after each saved change,
+   the changes not published yet (/<slug>?preview), on the screen the step changes; it reloads after each saved change,
    where it was. Yohann, 29 Oct 2026: "we should always see the preview". */
 const cmScreen = r => { const m = cmSteps().find(x => x.id === r); return !m || !m.sec || m.sec === 'quick' || (m.absent && m.absent(edC())) ? 'home' : m.sec === 'markets' ? 'markets' : 's/' + m.sec; };
 const cmPhoneHTML = r => `<aside class="side-phone" aria-label="Your guide, as guests will see it"><div class="phone"><div class="phone-scr" id="cmPhone" data-screen="${esc(cmScreen(r))}"><p class="phone-msg" id="cmPhoneMsg" hidden></p></div></div><p>Your guide with your changes, as guests will see it</p></aside>`;

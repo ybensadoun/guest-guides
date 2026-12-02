@@ -26,14 +26,37 @@
   status = 302
   force = true
 
-# Guides loaded from the database: /g/<name> opens the shared viewer (built into g-app/).
+# Guides at hellohouse.guide/<name> (2 Dec 2026, Yohann: "Why is there this slash g slash?"). What the rules below rely on:
+# Netlify serves a file that exists before any rule that is not forced (shadowing), so the maker's page (/ and /index.html),
+# its own pages (/privacy/, /unsubscribe/, /modules/: a folder's index.html, with or without the last slash), the shared
+# viewer's files (/g-app/...), the service worker (/g-sw.js), guide-path.js and the data files (/countries.json, ...) are
+# served as they are, whatever the rules say; the functions (/api/...) are routed by their own path (config.path), before
+# the rules. None of these rules is forced, except the old host's forward above.
+
+# The old addresses: /g/<name> and anything under it forward for good to /<name>. Netlify passes the question (?preview,
+# ?lang=...) on by itself; the part after # never reaches the server and the browser keeps it. Before the guides' rule below,
+# which would otherwise take /g for a name.
 [[redirects]]
-  from = "/g/*"
-  to = "/g-app/viewer.html"
+  from = "/g/:slug/*"
+  to = "/:slug"
+  status = 301
+
+[[redirects]]
+  from = "/g/:slug"
+  to = "/:slug"
+  status = 301
+
+# The maker: / is index.html (a file, so served anyway; said here so the next rule never reads / as a name).
+[[redirects]]
+  from = "/"
+  to = "/index.html"
   status = 200
 
-# Every guide address (/villa-mar) opens the app, which shows that host's preview.
+# Every other address of one segment (/villa-mar) is a guide's: the shared viewer (built into g-app/) opens it. A name that
+# is no guide (a reserved word, a typo, a file that does not exist such as /robots.txt) gets the viewer's own "Guide not found"
+# or "being prepared" page, never the maker. Which names are guides: guide-path.js. Addresses of two segments or more that
+# are no file get Netlify's "Page not found": the maker no longer answers every address (its old preview at /<name> is gone).
 [[redirects]]
-  from = "/*"
-  to = "/index.html"
+  from = "/:slug"
+  to = "/g-app/viewer.html"
   status = 200
