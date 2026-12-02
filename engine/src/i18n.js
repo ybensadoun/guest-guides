@@ -2,6 +2,7 @@
 // A site can override any string in sites/<site>/i18n/<lang>.json (house name, area, welcome line...).
 // The languages offered, and their order, come from the site's site.json.
 import { SITE, SITE_I18N } from './site-data.js';
+import { pickLang } from './lang-pick.js';
 const files = import.meta.glob('./i18n/*.json', { eager: true, import: 'default' });
 const code = p => p.match(/(\w+)\.json$/)[1];
 const O = SITE_I18N;
@@ -33,11 +34,7 @@ function detect() {
     const s = localStorage.getItem(KEY) || localStorage.getItem('cg-lang');
     if (LANGS.includes(s)) return s;
   } catch (e) { /* storage blocked */ }
-  for (const l of navigator.languages || [navigator.language || 'en']) {
-    const c = String(l).slice(0, 2).toLowerCase();
-    if (LANGS.includes(c)) return c;
-  }
-  return LANGS.includes('en') ? 'en' : LANGS[0];
+  return pickLang(navigator.languages || [navigator.language || 'en'], LANGS);   // the phone's languages, then a close one, then English (lang-pick.js)
 }
 
 export let lang = detect();
