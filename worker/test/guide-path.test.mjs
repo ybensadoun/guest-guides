@@ -35,6 +35,8 @@ const NOT = [
   '/ca-la-kimberly/x/', '//ca-la-kimberly', '/%E0%A4%A', '/casa%C3%B1',
   // the maker's phone shows a guide: looked at only, kept nowhere
   '/ca-la-kimberly?embed', '/ca-la-kimberly?embed&lang=fr',
+  // the first page's sample guide (engine/src/viewer.js, 2 Dec 2026): a reserved name, never a guide's page
+  '/sample', '/sample?embed&lang=en',
 ];
 
 test('guide-path: a guide\'s page, and everything that is not one', () => {

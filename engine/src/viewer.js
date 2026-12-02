@@ -12,12 +12,17 @@ const DB = { url: 'https://dmoxszfwulolqkgxtxcp.supabase.co', key: 'sb_publishab
 const V = () => document.getElementById('view');
 
 // ?embed: the guide inside another page of this same site (the maker's first page shows a real guide in a phone, 21 Nov
-// 2026). It is only looked at: it reads no session (the published guide only), shows no Wi-Fi, asks Google nothing (a public
+// 2026). It is only looked at: it reads no session (the published guide only), shows no Wi-Fi (but the sample's made-up one, below), asks Google nothing (a public
 // marketing page: every visitor would cost calls, and Google's content is not ours to show there), keeps nothing (a storage in
 // memory stands in for the browser's, no copy for offline use, no service worker, no install manifest), and moves between
 // its screens without adding to the page's history (its own back arrow goes back inside it; the browser's back button stays
 // the page's). It tells the page holding it whether the guide is shown ({ guideEmbed: 'shown' | 'none' }).
 const EMBED = new URLSearchParams(location.search).has('embed') && window.parent !== window;
+// /sample?embed: the sample guide of the maker's first page (Yohann, 2 Dec 2026: "Make it super generic"), a made-up house
+// with no place in it, read from a file shipped with this viewer (sample/guide.json, made by engine/scripts/sample-guide.mjs),
+// never from the database. Its Wi-Fi is made up, so its sheet works. "sample" is a reserved name (onboarding-site/guide-path.js):
+// no guide can have it, and opened on its own (not in a frame) it is no guide.
+const SAMPLE = 'sample';
 const tell = shown => { if (EMBED) try { window.parent.postMessage({ guideEmbed: shown ? 'shown' : 'none' }, location.origin); } catch (e) { /* nothing listens */ } };
 if (EMBED) {
   // No paid or third-party call a guest's visit would make: no Google key, so no Google script and no open-now line (gcard.js).
@@ -50,7 +55,18 @@ const PREVIEW = new URLSearchParams(location.search).has('preview');
 // as it is, and the address's world is read again on every start (offline too: the service worker answers the guide's
 // address with the same page). An unknown id is ignored.
 const ASKED = new URLSearchParams(location.search).get('world');
+async function fetchSample() {
+  const r = await fetch(import.meta.env.BASE_URL + 'sample/guide.json');
+  if (!r.ok) throw new Error('http_' + r.status);
+  const j = await r.json();
+  if (!j || !j.content || !j.content.site) return null;
+  // Its name in the language the frame asks for (the maker's), as the file holds it (site.names).
+  const names = j.content.site.names || {}, lang = new URLSearchParams(location.search).get('lang');
+  if (names[lang]) j.content.site.name = names[lang];
+  return { content: j.content, theme: j.theme, status: 'published', sample: true };
+}
 async function fetchGuide(slug) {
+  if (slug === SAMPLE && !FIXED) return fetchSample();
   let tok = null;
   if (!EMBED) try { tok = (JSON.parse(localStorage.getItem('porta-auth-v1') || 'null') || {}).access_token; } catch (e) { /* storage blocked */ }
   if (tok) {   // the host looking at their own guide: a guide not published yet, or with ?preview the changes not published yet
@@ -121,9 +137,10 @@ function goOffline(site, files, base, slug, paper, icons = {}) {
   if (!m) return notShown('Guide not found', 'This address is not a guide.');
   const slug = decodeURIComponent(m[1]).toLowerCase();
   if (!FIXED && !/^(?=.{3,40}$)[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return notShown('Guide not found', 'This address is not a guide.');
+  if (!FIXED && slug === SAMPLE && !EMBED) return notShown('Guide not found', 'This address is not a guide.');
   say('Loading your guide…', 'One moment.');
   let row;
-  try { row = await fetchGuide(slug); if (row && row.preview) { /* a preview is never the copy kept for offline use */ } else if (row) saveCopy(slug, row); else dropCopy(slug); }
+  try { row = await fetchGuide(slug); if ((row && row.preview) || slug === SAMPLE) { /* a preview, or the sample, is never the copy kept for offline use */ } else if (row) saveCopy(slug, row); else dropCopy(slug); }
   catch (e) { row = loadCopy(slug); if (!row) return notShown('No connection', 'We could not reach the guide. Check your internet and reload the page.'); }
   if (!row) return notShown('This guide is being prepared', 'Its host is still setting it up. Please check back soon.');
 
@@ -137,7 +154,7 @@ function goOffline(site, files, base, slug, paper, icons = {}) {
   // The fonts this guide shows: the world's (else the base look's, Bauhaus's), then the guide's own (loaded from the CDN
   // below, named on the credits page).
   const fonts = [...new Set([...(world || WORLDS.bauhaus).fonts, ...(th.fonts || (site.theme || {}).fonts || [])])];
-  window.__GUIDE__ = { site, files, private: EMBED ? {} : c.private || {}, i18n: c.i18n || {}, fonts };
+  window.__GUIDE__ = { site, files, private: EMBED && !row.sample ? {} : c.private || {}, i18n: c.i18n || {}, fonts };
   window.__VENDOR_BASE = import.meta.env.BASE_URL + 'vendor/maplibre/';
 
   document.title = site.name;

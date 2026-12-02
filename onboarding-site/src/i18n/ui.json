@@ -16,7 +16,6 @@
 "Booking.com",
 "Bricolage Grotesque",
 "Cabify",
-"Casa Sol",
 "Català",
 "Cormorant Garamond",
 "DM Sans",
@@ -43,7 +42,6 @@
 "Onest",
 "Ouigo",
 "Outfit",
-"Pizzeria del Sol",
 "Português",
 "QR",
 "R2 Sud",
@@ -247,6 +245,31 @@
 "es": "Guías para huéspedes de casas vacacionales",
 "fr": "Guides des voyageurs pour locations de vacances"
 },
+"Answer far fewer guest messages.": {
+"ca": "Molts menys missatges.",
+"es": "Muchos menos mensajes.",
+"fr": "Bien moins de messages."
+},
+"Wi-Fi, check-in, where to eat: all in the guide.": {
+"ca": "Wifi, arribada, on menjar: tot és a la guia.",
+"es": "Wi-Fi, llegada, dónde comer: todo en la guía.",
+"fr": "Wi-Fi, arrivée, restos : tout y est."
+},
+"Written for you from your listing.": {
+"ca": "Escrita per a tu a partir del teu anunci.",
+"es": "Escrita para ti a partir de tu anuncio.",
+"fr": "Écrit d’après votre annonce."
+},
+"In your guests’ language.": {
+"ca": "En la llengua dels teus hostes.",
+"es": "En el idioma de tus huéspedes.",
+"fr": "Dans la langue de vos voyageurs."
+},
+"A sample guide. Tap around.": {
+"ca": "Una guia d’exemple. Toca-la.",
+"es": "Una guía de ejemplo. Tócala.",
+"fr": "Un exemple de guide. Touchez pour explorer."
+},
 "see the map": {
 "ca": "mireu el mapa",
 "es": "mira el mapa",
@@ -326,26 +349,6 @@
 "ca": "Una guia d’exemple.",
 "es": "Una guía de ejemplo.",
 "fr": "Un exemple de guide."
-},
-"A real guide: {x}. Tap around.": {
-"ca": "Una guia real: {x}. Explora-la.",
-"es": "Una guía real: {x}. Explórala.",
-"fr": "Un vrai guide : {x}. Explorez-le."
-},
-"Guides made with Hello House Guide": {
-"ca": "Guies fetes amb Hello House Guide",
-"es": "Guías hechas con Hello House Guide",
-"fr": "Des guides créés avec Hello House Guide"
-},
-"Open one and look around as a guest would.": {
-"ca": "Obre’n una i mira-la com ho faria un hoste.",
-"es": "Abre una y mírala como lo haría un huésped.",
-"fr": "Ouvrez-en un et parcourez-le comme un voyageur."
-},
-"Open the guide": {
-"ca": "Obre la guia",
-"es": "Abrir la guía",
-"fr": "Ouvrir le guide"
 },
 "Paste your Airbnb link: in about a minute you see your whole guide, with the house, the rules, the Wi-\u2060Fi and the best of the area, in your guests' languages. Then you make it yours.": {
 "ca": "Enganxa l’enllaç d’Airbnb: en un minut veuràs tota la guia, amb la casa, les normes, el wifi i el millor de la zona, en els idiomes dels teus hostes. Després la fas teva.",

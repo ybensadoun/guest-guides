@@ -98,13 +98,20 @@ function niceError(e){
 #acct .ac-consent~form{margin-top:16px}
 #acct .ac-x{position:absolute;top:14px;right:14px;z-index:1;width:44px;height:44px;background:var(--sunk)}   /* .sheet-x, the app's close button, on white */
 /* The first screen (Yohann, 21 Nov 2026: "one screen, one job"): in the navy card the words, the box with the link alone
-   and one quiet link, beside a phone with a real guide in it. No arch, no moon. From 900 px two columns, the phone at the
+   and one quiet link, beside a phone with the sample guide in it (2 Dec 2026). No arch, no moon. From 900 px two columns, the phone at the
    right, as on the screens that follow (theme2.css .yours); narrower, one column, the phone last, its top in the first
    screen so that it invites the scroll. Log in and the data note left the box (the header, the page's foot). */
 #acct .ac-start{padding:26px 18px 24px;gap:22px;grid-template-columns:minmax(0,1fr)}
 #acct .ac-main{display:flex;flex-direction:column;min-width:0}
 #acct .ac-main>.st-form{margin-top:22px}
 #acct .ac-start .st-tx small{min-height:0;padding-right:0}
+#acct .ac-start .st-tx h1{max-width:15ch;text-wrap:balance}
+/* The three selling points (2 Dec 2026): one short line each, a tick in the lamp's colour, in the card's light text */
+#acct .ac-pts{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px}
+#acct .ac-pts li{display:flex;align-items:flex-start;gap:10px;font-size:16px;line-height:1.4;color:rgba(244,241,234,.92)}
+#acct .ac-pts svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--lamp2)}
+#acct .ac-pts span{min-width:0}
+@media (max-width:599px){#acct .ac-pts{gap:4px;margin-top:2px}#acct .ac-pts li{font-size:15px;line-height:1.35;gap:8px}#acct .ac-pts svg{width:16px;height:16px}#acct .ac-main>.st-form{margin-top:18px}}   /* on a phone the phone's top stays in the first screen */
 #acct .ac-steps{margin:12px 0 0}
 #acct .ac-steps button{min-height:44px;padding:0;border:0;background:none;font:inherit;font-size:15px;line-height:1.35;color:rgba(244,241,234,.82);text-decoration:underline;text-underline-offset:3px;text-align:left;cursor:pointer}
 #acct .ac-steps button:hover{color:#F4F1EA}
@@ -121,21 +128,12 @@ function niceError(e){
   #acct .ac-start{grid-template-columns:minmax(0,1fr) auto;column-gap:56px;align-items:center;padding:32px 40px 28px}
   #acct .ac-main>.st-form{max-width:34rem}
 }
-/* The phone's stand-in, until the real guide has loaded and for good if it cannot: Ca La Kimberly's home drawn for an
-   example house, same pieces, shapes and sizes (acToday, acStandIn), at a phone's width (PHONE_W) scaled to the frame. */
-#acct .ac-stand{position:absolute;left:0;top:0;width:390px;padding:46px 14px 24px;transform-origin:0 0;background:#F3EEE3;font-family:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--k-ink);cursor:pointer}
+/* The phone's stand-in, until the sample guide has loaded and for good if it cannot: the sample's Home, same pieces, shapes,
+   sizes and colours (its world "country", engine/src/worlds.js), at a phone's width (PHONE_W) scaled to the frame. */
+#acct .ac-stand{--k-ink:#2B2118;--k-blue:#4A6637;--k-red:#A3472B;--k-yellow:#E5C77A;--k-green:#2F5D50;--k-line:#E4DCCB;--k-muted:#5A5048;position:absolute;left:0;top:0;width:390px;padding:46px 14px 24px;transform-origin:0 0;background:#F3EEE3;font-family:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--k-ink);cursor:pointer}
 #acct .ex-col{display:flex;flex-direction:column;gap:14px;min-width:0}
 #acct .ac-stand .ex-tile b{font-size:21px}
-/* Guides made with the maker (his "references at the bottom"): one card per showcase guide, words and a button (no
-   pictures: a real guide's photos are never committed). One card or three, centred. */
-#acct .ac-refs{margin-top:22px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
-#acct .ac-refs h2{font-size:clamp(28px,6vw,36px);line-height:1.08}
-#acct .ac-refs>p{margin:0;font-size:16px;line-height:1.45;color:var(--muted)}
-#acct .ac-reflist{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;width:100%;margin-top:14px}
-#acct .ac-ref{flex:1 1 260px;max-width:340px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:22px 22px 20px;border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);text-align:left}
-#acct .ac-ref h3{font-size:26px;line-height:1.1}
-#acct .ac-ref p{margin:0 0 16px;font-size:15px;color:var(--muted)}
-#acct .ac-ref .btn{margin-top:auto;min-height:44px}
+#acct .ac-stand,#acct .ac-phone .phone-scr{background:#F1EADB}
 #acct .ac-foot{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--muted);text-align:center;text-wrap:balance}
 #acct .ac-foot a{color:var(--ink);font-weight:600}
 #acct [data-ex]{cursor:pointer}
@@ -145,11 +143,8 @@ function niceError(e){
 #acct .ac-facts div+div{border-left:1.5px solid var(--k-line)}
 #acct .ac-facts small{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--k-muted)}
 #acct .ac-facts b{font-weight:600;font-size:16px;color:var(--k-blue)}
-#acct .ex-scene svg{display:block;width:100%;height:150px}
+#acct .ex-scene img{display:block;width:100%;height:150px;object-fit:cover}
 #acct .ex-wrow{display:flex;align-items:center;gap:12px;padding:14px 16px}
-#acct .ex-logo{width:46px;height:46px;border-radius:12px;flex:none;background:var(--k-blue);position:relative;overflow:hidden}
-#acct .ex-logo::before{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:var(--k-yellow);right:-6px;top:-6px}
-#acct .ex-logo::after{content:"";position:absolute;width:24px;height:24px;border-radius:0 24px 0 0;background:var(--k-red);left:0;bottom:0}
 #acct .ex-wt{display:flex;flex-direction:column;min-width:0;flex:1}
 #acct .ex-wt small{font-size:13px;font-weight:600;color:var(--k-muted)}
 #acct .ex-wt b{font-size:22px;line-height:1.1;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
@@ -175,32 +170,9 @@ function niceError(e){
 #acct .ex-pill{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;margin-top:10px;max-width:calc(100% - 64px);padding:6px 16px 6px 6px;border-radius:999px;background:rgba(255,255,255,.18);font-size:15px;font-weight:600;line-height:1.25}
 #acct .ex-pill i{width:30px;height:30px;border-radius:50%;background:#fff;color:var(--k-red);display:grid;place-items:center;flex:none}
 #acct .ex-pill i svg{width:17px;height:17px}
-#acct .ex-y{background:var(--k-yellow);color:var(--k-ink)}#acct .ex-y .ex-ar,#acct .ex-o .ex-ar{background:var(--k-ink);color:#fff}
+#acct .ex-y{background:var(--k-yellow);color:var(--k-ink)}#acct .ex-y .ex-ar{background:var(--k-ink);color:#fff}
 #acct .ex-y::before{width:64px;height:64px;border-radius:50%;background:var(--k-ink);top:-16px;right:-16px}
 #acct .ex-r{background:var(--k-red)}#acct .ex-r::before{width:0;height:0;border-left:26px solid transparent;border-right:26px solid transparent;border-top:46px solid var(--k-ink);top:0;right:10px}
-#acct .ex-k{background:var(--k-ink)}#acct .ex-k::before{width:78px;height:78px;border-radius:50%;background:var(--k-red);top:-18px;right:-18px}
-#acct .ex-o{background:var(--k-orange);color:var(--k-ink)}#acct .ex-o::before{width:64px;height:64px;border-radius:50%;background:var(--k-yellow);top:-16px;right:-16px}
-#acct .ex-g{background:var(--k-green)}#acct .ex-g::before{width:0;height:0;border-left:24px solid transparent;border-right:24px solid transparent;border-top:40px solid var(--k-yellow);top:0;right:12px}
-#acct .ex-mosaic{grid-template-rows:auto auto}#acct .ex-tall{grid-row:span 2}
-#acct .ex-card{background:#fff;border:2px solid var(--k-ink);border-radius:18px;padding:14px;color:var(--k-ink);min-width:0}
-#acct .ex-card b{display:block;font-size:19px;line-height:1.2;font-weight:700}
-#acct .ex-card .ex-tx>span{display:block;font-size:14px;line-height:1.35;color:#3a3a3a}
-#acct .ex-line{display:flex;gap:14px;align-items:flex-start}
-#acct .ex-sq{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;flex:none;color:#fff;background:var(--k-red)}
-#acct .ex-sq svg{width:26px;height:26px}
-#acct .ex-sq.g{background:var(--k-green)}#acct .ex-sq.y{background:var(--k-yellow);color:var(--k-ink)}
-#acct .ex-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#acct .ex-pair .ex-card{display:flex;flex-direction:column;gap:8px}
-#acct .ex-pair .ex-sq{width:36px;height:36px;border-radius:10px}#acct .ex-pair .ex-sq svg{width:21px;height:21px}
-#acct .ex-card .ex-st{margin-top:3px;font-size:14px;font-weight:600;color:#3a3a3a}
-#acct .ex-st em,#acct .ex-when em{font-style:normal;font-weight:700}
-#acct .ex-open{color:var(--k-green)}#acct .ex-closed{color:var(--k-red)}
-#acct .ex-map{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;padding:16px 66px 18px 18px}
-#acct .ex-map::before{content:"";position:absolute;width:66px;height:66px;border-radius:50%;background:var(--k-blue);right:-32px;top:50%;margin-top:-33px}
-#acct .ex-map::after{content:"";position:absolute;left:0;bottom:0;width:58px;height:6px;background:var(--k-red)}
-#acct .ex-map .ex-ic svg{width:30px;height:30px}
-#acct .ex-map .ex-tx{flex:1;min-width:0}#acct .ex-map b{font-size:21px}#acct .ex-map .ex-tx>span{font-weight:700;color:var(--k-ink)}
-#acct .ex-map .ex-go{color:#fff}
 /* Account row: inside the page header (acctBar), in the page flow, so it never sits on the step bar. On a phone it is the
    header's second line (the houses menu left, Log out right); from 900 px it joins the header's one row: the logo, the
    houses menu beside it, then at the right the save state, the language and Log out (or Log in). */
@@ -263,103 +235,59 @@ async function googleOn(){
   return window.__googleOn;
 }
 (function(){ if (document.getElementById('jostFont')) return; const l = document.createElement('link'); l.id = 'jostFont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap'; document.head.appendChild(l); })();
-// The phone's stand-in (Yohann, 29 Oct 2026: "keep it like Ca La Kimberly, with the fake live info, the Ca La look"; since
-// 21 Nov 2026 only in the phone, until the real guide is there): Ca La Kimberly's home for an example house, Casa Sol, with
-// only what the guides really show, worked out on the visitor's clock: tonight's bin, open or closed with the next
-// opening, how many markets today. Every name is made up and nothing is looked up.
-function acToday(){
-  const d = new Date(), wd = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();
-  const tm = x => { const [h, m] = x.split(':').map(Number); return h * 60 + m; };
-  // Open or closed, the way the guides say it: "Open until 15:00 · Reopens at 18:00", "Closed · Opens at 19:00".
-  const hours = (spans, after) => {
-    for (let i = 0; i < spans.length; i++) {
-      const [a, b] = spans[i];
-      if (mins < tm(a)) return { open: false, head: 'Closed', rest: (i ? 'Reopens at ' : 'Opens at ') + a };
-      if (mins < tm(b)) return { open: true, head: 'Open until ' + b, rest: spans[i + 1] ? 'Reopens at ' + spans[i + 1][0] : '' };
-    }
-    return { open: false, head: 'Closed', rest: after };
-  };
-  return {
-    bin: ['Organic waste', 'Organic waste', 'Paper and cardboard', 'Plastic and cans', 'Glass', 'Organic waste', 'General waste'][wd],
-    shop: hours([['8:00', '15:00'], ['18:00', '22:00']], 'Opens tomorrow 8:00'),
-    pizza: hours([['19:00', '23:30']], 'Opens tomorrow 19:00'),
-    today: [3, 4, 5, 4, 7, 5, 6][wd]
-  };
+// The phone's stand-in (Yohann, 29 Oct 2026: "keep it like Ca La Kimberly, with the fake live info"; since 21 Nov 2026
+// only in the phone, until the guide is there): the sample guide's Home drawn at once (2 Dec 2026, Yohann: "Make it super
+// generic"), the same house, cover, colours and tiles as the sample (engine/scripts/sample-guide.mjs), with tonight's bin
+// worked out on the visitor's clock as the sample's plan has it. Nothing is looked up.
+// The sample's name in the maker's four languages, as the sample file has it (NAME in sample-guide.mjs; a check compares them).
+const AC_SAMPLE_NAME = { en: 'The Garden House', es: 'La Casa del Jardín', fr: 'La Maison du Jardin', ca: 'La Casa del Jardí' };
+function acTonight(){   // the sample's plan: what goes out this evening, for tomorrow morning
+  return ['Organic waste', 'Organic waste', 'Plastic and cans', 'Organic waste', 'Paper and cardboard', 'Organic waste', 'Plastic and cans'][(new Date().getDay() + 1) % 7];
 }
 const acSvg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const EXI = {
-  arrow: acSvg('<path d="M5 12h14M13 6l6 6-6 6"/>', 2.4), down: acSvg('<path d="m6 9 6 6 6-6"/>'), up: acSvg('<path d="m6 15 6-6 6 6"/>'),
+  arrow: acSvg('<path d="M5 12h14M13 6l6 6-6 6"/>', 2.4),
   house: acSvg('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M12 13.5v4M12 10.6v.1"/>'),
   phone: acSvg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
   bin: acSvg('<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/>'),
-  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>',
-  cup: acSvg('<path d="M4 9h12v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5V6M12 3.5V6M3 21h14"/>'),
-  pizza: acSvg('<path d="M12 21 3.5 6.5C8.5 3.5 15.5 3.5 20.5 6.5z"/><path d="M5.5 9.5c4-2 9-2 13 0"/><circle cx="10" cy="12" r="1"/><circle cx="14" cy="14.5" r="1"/>'),
-  taxi: acSvg('<path d="M5 16v-4l2-5h10l2 5v4M4 12h16v5H4zM10 4h4v3h-4zM7 17v2M17 17v2"/>'),
-  store: acSvg('<path d="M4 10 5.5 4h13L20 10"/><path d="M4 10a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8h13v-8M10 20v-5h4v5"/>'),
-  fork: acSvg('<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2.5 2-3 6-3 8.5S15.5 14 17 14"/>'),
-  star: acSvg('<path d="M12 3.5 14.6 9l6 .7-4.5 4.1 1.2 5.9L12 16.8l-5.3 2.9 1.2-5.9-4.5-4.1 6-.7z"/>'),
-  map: acSvg('<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20"/>')
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>'
 };
-const AC_SCENE = '<svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="150" fill="#1D4FA0"/><circle cx="318" cy="44" r="26" fill="#F5C400"/><path d="M0 104C80 90 160 92 240 102S360 96 400 98V150H0z" fill="#0E7C46"/><path d="M150 74h76v46h-76z" fill="#fff"/><path d="M142 76l46-30 46 30z" fill="#D52B1E"/><path d="M160 88h13v13h-13zM199 96h13v24h-13z" fill="#121212"/><path d="M0 128C100 118 220 120 400 124V150H0z" fill="#F3EEE3"/></svg>';
+// The sample's address on this site, in the shared viewer (engine/src/viewer.js: /sample?embed reads the file shipped with it).
+const AC_SAMPLE = '/sample', AC_COVER = '/g-app/sample/cover.svg';
 function acStandIn(){
-  const L = acToday(), ar = `<span class="ex-ar" aria-hidden="true">${EXI.arrow}</span>`;
-  const st = h => `<span class="ex-st"><em class="${h.open ? 'ex-open' : 'ex-closed'}">${esc(h.head)}</em>${h.rest ? ' · ' + esc(h.rest) : ''}</span>`;
-  const card = (cls, sq, title, lines, extra = '') => `<div class="ex-card${cls}">${sq}<span class="ex-tx"><b>${title}</b>${lines.map(x => `<span>${x}</span>`).join('')}${extra}</span></div>`;
+  const ar = `<span class="ex-ar" aria-hidden="true">${EXI.arrow}</span>`;
   return `<div class="ac-stand" data-ex aria-hidden="true"><div class="ex-col">
-          <div class="ex-welcome"><div class="ex-scene">${AC_SCENE}</div>
-            <div class="ex-wrow"><span class="ex-logo"></span><span class="ex-wt"><small>Welcome to</small><b>Casa Sol</b><span>See the house</span></span><span class="ex-go">${EXI.arrow}</span></div>
+          <div class="ex-welcome"><div class="ex-scene"><img src="${AC_COVER}" alt=""></div>
+            <div class="ex-wrow"><span class="ex-wt"><small>Welcome to</small><b translate="no">${esc(AC_SAMPLE_NAME[UIL] || AC_SAMPLE_NAME.en)}</b><span>See the house</span></span><span class="ex-go">${EXI.arrow}</span></div>
             <div class="ac-facts"><div><small>Wi-Fi</small><b>Tap to connect</b></div><div><small>Check-out</small><b>Before 11:00</b></div></div></div>
           <p class="ex-sg">At the house</p>
           <div class="ex-grid">
-            <div class="ex-tile ex-bins"><div class="ex-top"><b>Rubbish and recycling</b>${ar}</div><span class="ex-tag">${EXI.moon}Tonight</span><span class="ex-pill"><i>${EXI.bin}</i>${esc(L.bin)}</span></div>
+            <div class="ex-tile ex-bins"><div class="ex-top"><b>Rubbish and recycling</b>${ar}</div><span class="ex-tag">${EXI.moon}Tonight</span><span class="ex-pill"><i>${EXI.bin}</i>${esc(acTonight())}</span></div>
             <div class="ex-tile ex-y"><span class="ex-ic">${EXI.house}</span><b>House guide</b>${ar}</div>
             <div class="ex-tile ex-r"><span class="ex-ic">${EXI.phone}</span><b>Emergencies</b>${ar}</div>
           </div>
-          <p class="ex-sg">Around the house</p>
-          ${card(' ex-line', `<span class="ex-sq g">${EXI.cup}</span>`, 'Local bar &amp; shop', ['Bar, snacks &amp; convenience shop', '2 min walk from the house'], st(L.shop))}
-          <div class="ex-pair">
-            ${card('', `<span class="ex-sq">${EXI.pizza}</span>`, 'Pizza delivery', ['Pizzeria del Sol', '30 min delivery'], st(L.pizza))}
-            ${card('', `<span class="ex-sq y">${EXI.taxi}</span>`, 'Taxi &amp; train', ['Taxi in 20 min, 24/7', '2 train stations'])}
-          </div>
-          <div class="ex-grid ex-mosaic">
-            <div class="ex-tile ex-k ex-tall"><span class="ex-ic">${EXI.store}</span><b>Markets</b><small>${L.today} today</small>${ar}</div>
-            <div class="ex-tile ex-o"><span class="ex-ic">${EXI.fork}</span><b>Our favourite places to eat</b>${ar}</div>
-            <div class="ex-tile ex-g"><span class="ex-ic">${EXI.star}</span><b>What to do</b>${ar}</div>
-          </div>
-          <div class="ex-card ex-map"><span class="ex-ic">${EXI.map}</span><span class="ex-tx"><b>Map of all spots</b><span>64 places</span></span><span class="ex-go">${EXI.arrow}</span></div>
         </div></div>`;
 }
-// Guides made with the maker, shown on the first page: the phone holds the first one, live, and the page's foot lists
-// them all (Yohann, 21 Nov 2026: "references at the bottom [...] Ca La Kimberly is the one"). Data only: no guide is a
-// special case anywhere else in the code. where: in the maker's four languages; url: the guide's own address.
-const SHOWCASE = [
-  { slug: 'ca-la-kimberly', name: 'Ca La Kimberly', where: { en: 'Catalonia, Spain', es: 'Cataluña, España', fr: 'Catalogne, Espagne', ca: 'Catalunya, Espanya' }, url: 'https://ca-la-kimberly.netlify.app/' }
-];
-const showWhere = g => g.where[UIL] || g.where.en;
-const OUT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
-// The phone: the drawn example at once, the first showcase guide over it once it has loaded (acPhoneLoad).
+// The three selling points under the first page's title (Yohann, 2 Dec 2026: "as a host, you're going to have to answer
+// much less messages. And that should be clear"), each one short line with a tick.
+const AC_TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const AC_POINTS = `<ul class="ac-pts">${['Wi-Fi, check-in, where to eat: all in the guide.', 'Written for you from your listing.', 'In your guests’ language.'].map(x => `<li>${AC_TICK}<span>${x}</span></li>`).join('')}</ul>`;
+// The phone: the drawn stand-in at once, the sample guide over it once it has loaded (acPhoneLoad).
 const acPhoneHTML = () => `<figure class="ac-phone"><div class="phone"><div class="phone-scr">${acStandIn()}</div></div><figcaption>An example guide.</figcaption></figure>`;
-function acRefsHTML(){
-  if (!SHOWCASE.length) return '';
-  return `<section class="ac-refs" aria-labelledby="acRefs"><h2 id="acRefs">Guides made with Hello House Guide</h2><p>Open one and look around as a guest would.</p>
-    <div class="ac-reflist">${SHOWCASE.map(g => `<article class="ac-ref"><h3 translate="no">${esc(g.name)}</h3><p translate="no">${esc(showWhere(g))}</p>
-      <a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">Open the guide ${OUT_ICON}</a></article>`).join('')}</div></section>`;
-}
-// The phone on the first page: the drawn example at once; once the page has painted (on a phone, once the phone comes near
-// the screen) the first showcase guide is loaded behind it from the shared viewer on this same site, in a frame at a
-// phone's width scaled to the phone (/<slug>?embed: looked at only, it keeps nothing and leaves this page's history
-// alone, engine/src/viewer.js). It is shown when the viewer says the guide is there; if it says no (not published, an
-// error, offline) or nothing within 8 s, the frame goes and the example stays for good, so the phone is never empty.
+// The phone on the first page: the drawn stand-in at once; once the page has painted (on a phone, once the phone comes near
+// the screen) the sample guide is loaded behind it from the shared viewer on this same site, in a frame at a phone's width
+// scaled to the phone (/sample?embed: looked at only, read from a file, never from the database; it keeps nothing and leaves
+// this page's history alone, engine/src/viewer.js). It is shown when the viewer says the guide is there; if it says no (an
+// error, offline) or nothing within 8 s, the frame goes and the stand-in stays for good, so the phone is never empty.
 function acPhoneLoad(el){
-  const g = SHOWCASE[0], fig = () => el.querySelector('.ac-phone');
+  const fig = () => el.querySelector('.ac-phone');
   let f = null, timer = 0, state = '';   // '', 'loading', 'on', 'off'
   const fit = () => { const s = fig() && fig().querySelector('.phone-scr'), st = s && s.querySelector('.ac-stand'); if (st && s.clientWidth) st.style.transform = `scale(${s.clientWidth / PHONE_W})`; };
   const scr = fig() && fig().querySelector('.phone-scr');
   if (scr && typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(scr);
   fit();
-  if (!g || !scr) return { fit, relang(){} };
-  const src = () => `/${encodeURIComponent(g.slug)}?embed&lang=${encodeURIComponent(UIL)}`;
+  if (!scr) return { fit, relang(){} };
+  const src = () => `${AC_SAMPLE}?embed&lang=${encodeURIComponent(UIL)}`;
   const caption = t => { const c = fig() && fig().querySelector('figcaption'); if (c) c.textContent = t; };
   const fail = () => { state = 'off'; clearTimeout(timer); if (f) { f.remove(); f = null; } const x = fig(); if (x) x.classList.remove('on'); caption('An example guide.'); };
   const onMsg = e => {
@@ -367,14 +295,14 @@ function acPhoneLoad(el){
     if (!f || e.source !== f.contentWindow || e.origin !== location.origin || !e.data || !e.data.guideEmbed) return;
     clearTimeout(timer);
     if (e.data.guideEmbed !== 'shown') return fail();
-    state = 'on'; fig().classList.add('on'); caption(`A real guide: ${g.name}. Tap around.`);
+    state = 'on'; fig().classList.add('on'); caption('A sample guide. Tap around.');
   };
   addEventListener('message', onMsg);
   const wait = () => { clearTimeout(timer); timer = setTimeout(() => { if (state === 'loading') fail(); }, 8000); };
   const load = () => {
     if (state || !el.isConnected || !fig()) return;
     state = 'loading';
-    f = document.createElement('iframe'); f.title = `A real guide: ${g.name}. Tap around.`; f.addEventListener('error', fail);
+    f = document.createElement('iframe'); f.title = 'A sample guide. Tap around.'; f.addEventListener('error', fail);
     fig().querySelector('.phone-scr').appendChild(f); if (typeof phoneWatch === 'function') phoneWatch(f);
     f.src = src(); wait();
   };
@@ -445,20 +373,19 @@ async function gate(mode0, notice, noticeOk, sheet, o = {}){
         ${up ? '<p class="small">By creating an account you agree that we store your answers and photos to build your guide, and that we email you a few reminders about it, which you can stop at any time. <a href="/privacy/" target="_blank" rel="noopener">How we handle your data</a></p>' : ''}</section>`;
       el.className = page ? 'ac-over' : sheet ? 'only' : ''; el.style.alignItems = '';
       // The page: the app's header (Log in beside the language, its room kept while the page is Log in), then the navy card
-      // with this mode's words and the panel beside the phone, then the guides made with the maker. The phone is drawn
+      // with this mode's words and the panel beside the phone, then the data note. The phone is drawn
       // once: a new mode changes everything around it and never moves it (a frame moved in the page loads again).
       const ph = !sheet && el.querySelector('.ac-phone');
       const html = sheet ? `<div class="ac-sheet" role="dialog" aria-modal="true" aria-label="Your account"><button type="button" class="sheet-x ac-x" aria-label="Close">×</button>${card}</div>`
         : `<div class="ac2">
         <header class="ac-top"><span class="brand"><span class="door" aria-hidden="true"></span><b translate="no">Hello House Guide</b></span>${langPick()}<button type="button" class="ac-login${mode === 'login' ? ' off' : ''}" data-m="login">Log in</button></header>
         <section class="start ac-start" aria-labelledby="acTitle">
-          <div class="ac-main"><div class="st-tx"><small>Guest guides for holiday homes</small><h1 id="acTitle">${start ? 'Your guest guide, written for you.' : head}</h1>
-            <p>${lead}</p></div>
+          <div class="ac-main"><div class="st-tx"><small>Guest guides for holiday homes</small><h1 id="acTitle">${start ? 'Answer far fewer guest messages.' : head}</h1>
+            <p>${lead}</p>${start ? AC_POINTS : ''}</div>
           ${card}
           ${start ? '<p class="ac-steps"><button type="button" id="acSteps">No listing link? Fill it in step by step</button></p>' : ''}</div>
           ${ph ? '' : acPhoneHTML()}
         </section>
-        ${acRefsHTML()}
         ${start ? '<p class="ac-foot">Your answers stay on this device until you create your account. <a href="/privacy/" target="_blank" rel="noopener">How we handle your data</a></p>' : ''}</div>`;
       if (!ph) el.innerHTML = html;
       else {
@@ -518,11 +445,11 @@ async function gate(mode0, notice, noticeOk, sheet, o = {}){
     // A tap on the drawn example: to the box, its field ready (the real guide, once there, is the guide's own to tap).
     el.addEventListener('click', e => { if (!e.target.closest('.ac-stand')) return; const c = el.querySelector('.ac-card'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => { const i = c.querySelector('input'); if (i) i.focus({ preventScroll: true }); }, 450); });
     const phone = acPhoneLoad(el);
-    // The stand-in follows the visitor's clock (tonight's bin, open or closed); another language: the guides' places in it,
-    // and the real guide loaded again in it.
+    // The stand-in follows the visitor's clock (tonight's bin); another language: the house's name in it, and the sample
+    // guide loaded again in it.
     let shown = acStandIn();
     const stand = () => { const x = el.querySelector('.ac-stand'), h = acStandIn(); if (x && h !== shown) { shown = h; x.outerHTML = h; phone.fit(); } };
-    const relang = () => { if (!el.isConnected) return removeEventListener('porta-lang', relang); stand(); const r = el.querySelector('.ac-refs'); if (r) r.outerHTML = acRefsHTML(); phone.relang(); };
+    const relang = () => { if (!el.isConnected) return removeEventListener('porta-lang', relang); stand(); phone.relang(); };
     addEventListener('porta-lang', relang);
     const live = setInterval(() => { if (!el.isConnected) return clearInterval(live); stand(); }, 30000);
   });

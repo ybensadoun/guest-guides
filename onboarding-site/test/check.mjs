@@ -48,6 +48,8 @@ const { chromium } = createRequire(join(ROOT, 'package.json'))('playwright');
 // shared viewer since 2 Dec 2026): what the checks answer with a guide, never with the maker.
 await import(pathToFileURL(join(ROOT, 'onboarding-site/guide-path.js')).href);
 const atGuide = path => !!globalThis.GUIDE_PATH.slugOf(path);
+// The first page's phone: the sample guide in the shared viewer at /sample (a reserved name, so no guide's address).
+const atSample = path => path === '/sample';
 const SB = 'https://dmoxszfwulolqkgxtxcp.supabase.co', HTML = readFileSync(env.CHECK_HTML ? resolve(env.CHECK_HTML) : join(ROOT, 'onboarding-site/index.html'), 'utf8');
 const TOWNS = readFileSync(join(ROOT, 'onboarding-site/towns-es.json'), 'utf8');   // the towns the maker offers (GeoNames), served as the site serves it
 const STATIONS = readFileSync(join(ROOT, 'onboarding-site/stations-es.json'), 'utf8');   // Spain's train stations (Renfe's timetables), the same
@@ -110,6 +112,7 @@ async function open(browser, G, w, h, stored = {}, listing = null, more = {}) { 
   await ctx.route('**/*', route => {
     const req = route.request(), u = new URL(req.url());
     if (u.host === 'editor.test' && u.pathname === '/api/listing' && listing) return listing(route, JSON.parse(req.postData() || '{}'));
+    if (u.host === 'editor.test' && atSample(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><body>The sample guide</body>' });
     if (u.host === 'editor.test' && atGuide(u.pathname)) { ctx.viewer = (ctx.viewer || 0) + 1; return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><body style="margin:0;font:18px sans-serif"><div id="view" style="padding:24px">The guide itself</div><div style="height:3000px"></div>' }); }
     if (u.host === 'editor.test' && req.method() === 'POST' && u.pathname === '/' && ctx.formsDown) return route.fulfill({ status: 500, body: '' });
     if (u.host === 'editor.test' && u.pathname === '/stations-es.json') { ctx.stations = (ctx.stations || 0) + 1; return ctx.stationsDown ? route.fulfill({ status: 503, body: '' }) : route.fulfill({ status: 200, contentType: 'application/json', body: STATIONS }); }
@@ -252,7 +255,7 @@ function groupList() {
     const box = e => e ? [e.getBoundingClientRect()] : [];
     const moon = card.querySelector('.st-moon'), mr = moon && moon.getBoundingClientRect();
     const moonBox = mr ? [new DOMRect(mr.left - 11, mr.top, mr.width + 11, mr.height + 7)] : [];   // its crescent is a shadow 10 px left, 6 px down
-    const parts = [['eyebrow', words(card.querySelector('.st-tx small'))], ['title', words(card.querySelector('.st-tx h1'))], ['text', words(card.querySelector('.st-tx p'))],
+    const parts = [['eyebrow', words(card.querySelector('.st-tx small'))], ['title', words(card.querySelector('.st-tx h1'))], ['text', words(card.querySelector('.st-tx p'))], ['points', [...card.querySelectorAll('.ac-pts li')].flatMap(li => [...words(li.querySelector('span')), ...box(li.querySelector('svg'))])],
       ['panel', box(card.querySelector('.st-form'))], ['moon', moonBox], ['door', [...box(card.querySelector('.st-door')), ...box(card.querySelector('.st-door i'))]],
       ['link', words(card.querySelector('.ac-steps button'))], ['phone', box(card.querySelector('.ac-phone .phone'))], ['caption', words(card.querySelector('.ac-phone figcaption'))]];
     const hit = (a, b, m = 0) => a.right + m > b.left && b.right + m > a.left && a.bottom + m > b.top && b.bottom + m > a.top;
@@ -311,7 +314,8 @@ async function gFirstPage() {
     await ctx.addInitScript(() => { if (window.top !== window) return; new MutationObserver((_, o) => { if (!document.getElementById('acUrl')) return; o.disconnect();
       window.__first = { stand: !!document.querySelector('#acct .ac-phone .ac-stand'), on: !!document.querySelector('#acct .ac-phone.on'), field: true }; }).observe(document, { childList: true, subtree: true }); });
     await ctx.route('**/*', route => { const u = new URL(route.request().url());
-      if (u.host === 'editor.test' && atGuide(u.pathname)) { ctx.frames.push(u.pathname + u.search); return fakeGuide(route, frame); }
+      if (u.host === 'editor.test' && (atGuide(u.pathname) || atSample(u.pathname))) { ctx.frames.push(u.pathname + u.search); return fakeGuide(route, frame); }
+      if (u.host === 'editor.test' && u.pathname.startsWith('/g-app/sample/')) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
       if (u.host === 'editor.test' && u.pathname === '/api/listing') return;   // the listing being read: it never answers here
       if (u.host === 'editor.test') return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin === SB && u.pathname === '/auth/v1/settings') return json(route, { external: { google: googleOn, email: true } });
@@ -344,10 +348,10 @@ async function gFirstPage() {
     const clash = await tileClash(p); ok(`signed out, ${tag}: no tile text under its corner shape in the phone's example`, !clash.length, clash.join('; '));
     const ex = await unscaled(p, st => ({ tiles: st.querySelectorAll('.ex-tile').length, cards: st.querySelectorAll('.ex-card').length, text: st.innerText.replace(/\s+/g, ' '),
       wide: [...st.querySelectorAll('b, small, .ex-tx > span, .ex-pill')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length }));
-    ok(`signed out, ${tag}: the phone's example is Ca La Kimberly's home (tiles, cards) with today's lines`, ex.tiles === 6 && ex.cards === 4 && /\d+ today/.test(ex.text) && /Tonight/i.test(ex.text) && /(Open|Closed)/.test(ex.text), `${ex.tiles} tiles, ${ex.cards} cards`);
+    ok(`signed out, ${tag}: the phone's stand-in is the sample guide's Home (The Garden House, its three tiles at the house, tonight's bin), nothing around the house`, ex.tiles === 3 && ex.cards === 0 && /The Garden House/i.test(ex.text) && /Tonight/i.test(ex.text) && !/Kimberly|Casa Sol|Pizzeria/i.test(ex.text), `${ex.tiles} tiles, ${ex.cards} cards: ${ex.text.slice(0, 120)}`);
     ok(`signed out, ${tag}: no word wider than its box in the example`, !ex.wide, ex.wide + ' too wide');
     const fr = await p.evaluate(() => { const f = document.querySelector('#acct .ac-phone iframe'); return { on: !!document.querySelector('#acct .ac-phone.on'), src: f && f.getAttribute('src'), cap: document.querySelector('#acct .ac-phone figcaption').textContent, w: f && f.getBoundingClientRect().width, scr: document.querySelector('#acct .phone-scr').clientWidth, stand: !!document.querySelector('#acct .ac-stand') && getComputedStyle(document.querySelector('#acct .ac-stand')).display !== 'none' }; });
-    ok(`signed out, ${tag}: the real guide replaces the example once the viewer says it is there (in a frame at the phone's width, its caption)`, fr.on && !fr.stand && fr.src === '/ca-la-kimberly?embed&lang=en' && Math.abs(fr.w - fr.scr) < 1.5 && fr.cap === 'A real guide: Ca La Kimberly. Tap around.', JSON.stringify(fr));
+    ok(`signed out, ${tag}: the sample guide replaces the stand-in once the viewer says it is there (in a frame at the phone's width, its caption)`, fr.on && !fr.stand && fr.src === '/sample?embed&lang=en' && Math.abs(fr.w - fr.scr) < 1.5 && fr.cap === 'A sample guide. Tap around.', JSON.stringify(fr));
     const focus = await p.evaluate(() => (document.activeElement || {}).id || '');
     ok(`signed out, ${tag}: ${w >= 900 ? 'the field has the focus' : 'no keyboard opened (the field not focused)'}`, w >= 900 ? focus === 'acUrl' : focus !== 'acUrl', focus);
     ok(`signed out, ${tag}: no page errors`, !errors.length, errors.join(' | '));
@@ -355,9 +359,21 @@ async function gFirstPage() {
     await ctx.close();
   }
   // ---- The first page and Log in at 360 and 1280 px, in English, French and Catalan ----
-  for (const lang of ['en', 'fr', 'ca']) for (const [w, h] of [[360, 780], [1280, 860]]) {
+  // The words of the first page (Yohann, 2 Dec 2026: fewer guest messages, the selling point), in the maker's four languages.
+  const WORDS = {
+    en: ['Answer far fewer guest messages.', 'Wi-Fi, check-in, where to eat: all in the guide.', 'Written for you from your listing.', 'In your guests’ language.'],
+    es: ['Muchos menos mensajes.', 'Wi-Fi, llegada, dónde comer: todo en la guía.', 'Escrita para ti a partir de tu anuncio.', 'En el idioma de tus huéspedes.'],
+    fr: ['Bien moins de messages.', 'Wi-Fi, arrivée, restos\u00a0: tout y est.', 'Écrit d’après votre annonce.', 'Dans la langue de vos voyageurs.'],
+    ca: ['Molts menys missatges.', 'Wifi, arribada, on menjar: tot és a la guia.', 'Escrita per a tu a partir del teu anunci.', 'En la llengua dels teus hostes.'] };
+  for (const lang of ['en', 'fr', 'ca', 'es']) for (const [w, h] of [[360, 780], [1280, 860]]) {
     const tag = `${lang}, ${w} px`, { ctx, p, errors } = await signedOut(w, h, true, lang);
     await p.evaluate(() => document.fonts.ready); await settle(p, 300);
+    const said = await p.evaluate(() => { const h1 = document.querySelector('#acct .ac-start h1'), lh = parseFloat(getComputedStyle(h1).lineHeight) || parseFloat(getComputedStyle(h1).fontSize);
+      return { title: h1.textContent.trim(), lines: Math.round(h1.getBoundingClientRect().height / lh), points: [...document.querySelectorAll('#acct .ac-pts li')].map(li => li.textContent.trim()),
+        ticks: [...document.querySelectorAll('#acct .ac-pts li')].every(li => !!li.querySelector('svg')), kimberly: /kimberly/i.test(document.getElementById('acct').innerText) }; });
+    ok(`first page, ${tag}: the title says fewer guest messages, on at most two lines`, said.title === WORDS[lang][0] && said.lines <= 2, JSON.stringify({ title: said.title, lines: said.lines }));
+    ok(`first page, ${tag}: the three selling points under it, each with its tick`, JSON.stringify(said.points) === JSON.stringify(WORDS[lang].slice(1)) && said.ticks, said.points.join(' | '));
+    ok(`first page, ${tag}: nothing on the page names Ca La Kimberly`, !said.kimberly);
     let c = await startClear(p, '#acct .start');
     ok(`first page, ${tag}: in the navy card nothing overlaps or is cut (words, box, quiet link, phone, caption), every placeholder fits`, !c.length, c.join('; '));
     let l = await makerLook(p, w < 600);
@@ -378,7 +394,7 @@ async function gFirstPage() {
     const place = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), ph = r('#acct .ac-phone .phone'), main = r('#acct .ac-main'), card = r('#acct .ac-start'), link = r('#acct .ac-steps');
       return { beside: ph.left >= main.right + 24 && ph.top >= card.top + 16 && ph.bottom <= card.bottom - 16 && ph.right <= card.right - 16, under: ph.top >= link.bottom && ph.top < innerHeight - 40 && ph.left >= card.left + 16 && ph.right <= card.right - 16, w: Math.round(ph.width), top: Math.round(ph.top) }; });
     ok(`first page, ${tag}: the phone ${w >= 900 ? 'beside the box, inside the card' : 'under the quiet link, its top in the first screen'}`, w >= 900 ? place.beside : place.under, JSON.stringify(place));
-    ok(`first page, ${tag}: the phone's guide in the maker's language`, ctx.frames.length === 1 && ctx.frames[0] === `/ca-la-kimberly?embed&lang=${lang}`, ctx.frames.join(', '));
+    ok(`first page, ${tag}: the phone's sample guide in the maker's language`, ctx.frames.length === 1 && ctx.frames[0] === `/sample?embed&lang=${lang}`, ctx.frames.join(', '));
     if (lang !== 'en') await p.screenshot({ path: join(SHOTS, `first-${lang}-${w}.png`) });
     // Log in: only the card's left side changes; the card, the phone (the same frame, not loaded again) stay where they were
     const top0 = await p.evaluate(() => { document.querySelector('#acct .ac-phone').dataset.kept = '1'; return document.querySelector('#acct .start').getBoundingClientRect().top + document.getElementById('acct').scrollTop; }), ph0 = await R(p, '#acct .ac-phone .phone');
@@ -447,24 +463,12 @@ async function gFirstPage() {
     ok(`${w} px, after the button: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
-  // ---- Guides made with the maker, and the data note, at the page's foot: one card today, three must fit as well ----
+  // ---- The page's foot: the data note alone (2 Dec 2026: no guide of a real house on the first page) ----
   for (const [w, h] of [[360, 780], [1280, 860]]) {
     const { ctx, p, errors } = await signedOut(w, h, false);
-    const one = await p.evaluate(() => { const s = document.querySelector('#acct .ac-refs'), a = s && s.querySelector('.ac-ref a'), foot = document.querySelector('#acct .ac-foot'), box = document.querySelector('#acct .st-form');
-      return { h2: s && s.querySelector('h2').textContent, n: s ? s.querySelectorAll('.ac-ref').length : 0, name: s && s.querySelector('.ac-ref h3').textContent, href: a && a.getAttribute('href'), blank: a && a.target === '_blank' && /noopener/.test(a.rel),
-        foot: !!foot && !box.contains(foot) && !!foot.querySelector('a[href="/privacy/"]') && foot.getBoundingClientRect().top > s.getBoundingClientRect().bottom }; });
-    ok(`foot, ${w} px: "Guides made with Hello House Guide", one card (Ca La Kimberly, Open the guide in a new tab), the data note under it`, one.h2 === 'Guides made with Hello House Guide' && one.n === 1 && one.name === 'Ca La Kimberly' && one.href === 'https://ca-la-kimberly.netlify.app/' && one.blank && one.foot, JSON.stringify(one));
-    const fit = () => p.evaluate(() => { const cards = [...document.querySelectorAll('#acct .ac-ref')].map(e => e.getBoundingClientRect()), list = document.querySelector('#acct .ac-reflist').getBoundingClientRect(), bad = [];
-      cards.forEach((a, i) => { if (a.left < list.left - 0.5 || a.right > list.right + 0.5) bad.push('card ' + i + ' outside'); cards.slice(i + 1).forEach((b, j) => { if (a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1) bad.push(`cards ${i} and ${i + j + 1} overlap`); }); });
-      for (const e of document.querySelectorAll('#acct .ac-ref *')) if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && e.tagName !== 'svg' && !e.closest('svg')) bad.push('cut: ' + e.textContent.trim().slice(0, 20));
-      if (document.getElementById('acct').scrollWidth > innerWidth) bad.push('sideways scroll');
-      return bad; });
-    const b1 = await fit();
-    await p.evaluate(() => { const a = document.querySelector('#acct .ac-ref'); for (const n of ['A house with a longer name than most', 'Mas de la Costa']) { const c = a.cloneNode(true); c.querySelector('h3').textContent = n; a.parentNode.appendChild(c); } });
-    await settle(p, 200); const b3 = await fit();
-    ok(`foot, ${w} px: the cards fit with one guide and with three (nothing overlaps, nothing cut, no sideways scroll)`, !b1.length && !b3.length, [...b1, ...b3].join('; '));
-    await p.evaluate(() => document.querySelector('#acct .ac-refs').scrollIntoView({ block: 'center' })); await settle(p, 200);
-    await p.screenshot({ path: join(SHOTS, `first-refs-3-${w}.png`) });
+    const one = await p.evaluate(() => { const foot = document.querySelector('#acct .ac-foot'), box = document.querySelector('#acct .st-form');
+      return { refs: !!document.querySelector('#acct .ac-refs'), foot: !!foot && !box.contains(foot) && !!foot.querySelector('a[href="/privacy/"]'), out: [...document.querySelectorAll('#acct a[target="_blank"]')].map(a => a.getAttribute('href')).filter(x => x !== '/privacy/') }; });
+    ok(`foot, ${w} px: no list of real guides, the data note under the card, no link out but the privacy page`, !one.refs && one.foot && !one.out.length, JSON.stringify(one));
     ok(`foot, ${w} px: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
@@ -474,13 +478,14 @@ async function gFirstPage() {
   // answered here (the guide from the kept copy, a blank picture, an empty font sheet), nothing reaches the network. ----
   const GAPP = join(ROOT, 'onboarding-site/g-app'), MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.txt': 'text/plain' };
   const viewerRun = async embed => {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } }), hosts = new Set(), google = [];
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } }), hosts = new Set(), google = [], db = [];
     await ctx.route('**/*', route => { const u = new URL(route.request().url());
-      let inGuide = false; try { inGuide = atGuide(new URL(route.request().frame().url()).pathname); } catch (e) { /* a worker's request */ }
+      let inGuide = false; try { const fp = new URL(route.request().frame().url()).pathname; inGuide = atGuide(fp) || atSample(fp); } catch (e) { /* a worker's request */ }
       if (inGuide) hosts.add(u.host);   // what the guide asks for, not the maker's own page
       if (/maps\.googleapis|maps\.gstatic|maps\.google|places\.googleapis/.test(u.host)) { google.push(u.host + u.pathname); return route.abort(); }
-      if (u.host === 'editor.test' && atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', 'AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123') });
+      if (u.host === 'editor.test' && (atGuide(u.pathname) || atSample(u.pathname))) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', 'AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123') });
       if (u.host === 'editor.test' && u.pathname.startsWith('/g-app/')) { const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: MIME[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); }
+      if (inGuide && u.origin === SB) db.push(u.pathname);   // the phone's guide asking the database: never for the sample
       if (u.host === 'editor.test') return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin === SB && u.pathname === '/rest/v1/rpc/get_published_guide') return json(route, { content: E.content, theme: E.theme });
       if (u.origin === SB && u.pathname === '/auth/v1/settings') return json(route, { external: { google: false } });
@@ -490,7 +495,7 @@ async function gFirstPage() {
       return route.abort(); });
     const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
     let fr = null;
-    if (embed) { await p.goto('http://editor.test/'); await p.waitForSelector('#acct .ac-phone.on iframe', { timeout: 15000 }).catch(() => {}); fr = p.frames().find(f => f !== p.mainFrame() && atGuide(new URL(f.url()).pathname)); }
+    if (embed) { await p.goto('http://editor.test/'); await p.waitForSelector('#acct .ac-phone.on iframe', { timeout: 15000 }).catch(() => {}); fr = p.frames().find(f => f !== p.mainFrame() && atSample(new URL(f.url()).pathname)); }
     else { await p.goto('http://editor.test/ca-la-kimberly'); await p.waitForSelector('#view a[href^="#s/"]', { timeout: 15000 }).catch(() => {}); fr = p.mainFrame(); }
     const links = fr ? await fr.evaluate(() => [...new Set([...document.querySelectorAll('a[href^="#s/"]')].map(a => a.getAttribute('href')))]).catch(() => []) : [];
     let slots = 0;   // Google's card asks for its script when a row with a slot opens (gcard.js watchRows): every such row opened
@@ -498,13 +503,21 @@ async function gFirstPage() {
       slots += await fr.evaluate(() => { const s = document.querySelectorAll('#view [data-gcard]'); document.querySelectorAll('#view details.mrow').forEach(d => { if (d.querySelector('[data-gcard]')) d.open = true; }); return s.length; }).catch(() => 0); await p.waitForTimeout(150); }
     await p.waitForTimeout(800);
     const meta = fr ? await fr.evaluate(() => !!document.querySelector('meta[name="gmaps-key"]')).catch(() => null) : null;
+    // the sample's Home, then its Wi-Fi sheet (its made-up network: the sample keeps its Wi-Fi, a real guide's never shows)
+    let home = '', wifi = '';
+    if (embed && fr) { await fr.evaluate(() => { location.hash = '#home'; }).catch(() => {}); await p.waitForTimeout(400);
+      home = await fr.evaluate(() => document.body.innerText).catch(() => '');
+      await fr.click('#wifiBtn').catch(() => {}); await p.waitForTimeout(400);
+      wifi = await fr.evaluate(() => (document.querySelector('.wsheet') || {}).innerText || '').catch(() => ''); }
     await ctx.close();
-    return { shown: !!fr, links: links.length, slots, google, hosts: [...hosts].sort(), meta, errors };
+    return { shown: !!fr, links: links.length, slots, google, hosts: [...hosts].sort(), meta, errors, db, home, wifi };
   };
   { const on = await viewerRun(true), off = await viewerRun(false);
-    ok('the viewer in the phone (?embed): Home and every list page opened, no Google script and no Google call, the key taken out of its page', on.shown && on.links > 3 && !on.slots && !on.google.length && on.meta === false, JSON.stringify({ links: on.links, slots: on.slots, google: on.google }));
-    ok('the same guide opened as a guest (no ?embed), the control: its rows hold Google\'s card, and opening them asks for Google\'s script', off.links > 3 && off.slots > 0 && off.google.length > 0 && off.meta === true, JSON.stringify({ links: off.links, slots: off.slots, google: off.google.slice(0, 3) }));
-    ok('the viewer in the phone: it calls out only to our database and storage, the fonts\' CDN and the map\'s tiles (OpenFreeMap)', on.hosts.length > 1 && on.hosts.every(h => ['editor.test', new URL(SB).host, 'cdn.jsdelivr.net', 'tiles.openfreemap.org'].includes(h)), on.hosts.join(', '));
+    ok('the sample guide in the phone (/sample?embed): Home and every page opened, no Google script and no Google call, the key taken out of its page', on.shown && on.links >= 3 && !on.slots && !on.google.length && on.meta === false, JSON.stringify({ links: on.links, slots: on.slots, google: on.google }));
+    ok('a guide opened as a guest (no ?embed), the control: its rows hold Google\'s card, and opening them asks for Google\'s script', off.links > 3 && off.slots > 0 && off.google.length > 0 && off.meta === true, JSON.stringify({ links: off.links, slots: off.slots, google: off.google.slice(0, 3) }));
+    ok('the sample guide in the phone: read from its file, no request to the database; it calls out to nothing but this site and the fonts\' CDN', !on.db.length && on.hosts.includes('editor.test') && on.hosts.every(h => ['editor.test', 'cdn.jsdelivr.net'].includes(h)), JSON.stringify({ hosts: on.hosts, db: on.db }));
+    ok('the sample guide in the phone: The Garden House, its rubbish, house guide and emergencies, nothing naming a place or Ca La Kimberly', /THE GARDEN HOUSE/i.test(on.home) && /Tonight/i.test(on.home) && /House guide/.test(on.home) && /Emergencies/.test(on.home) && !/Kimberly|Tarragona|Catalonia|Catalunya|Spain|Barcelona/i.test(on.home), on.home.replace(/\s+/g, ' ').slice(0, 200));
+    ok('the sample guide in the phone: its Wi-Fi sheet opens with its made-up network', /GardenHouse-Guests/.test(on.wifi) && /sample-password/.test(on.wifi), on.wifi.replace(/\s+/g, ' ').slice(0, 120));
     ok('the viewer in the phone: no page errors', !on.errors.length, on.errors.join(' | ')); }
 }
   // ---- The link and the wow without an account, then the account before any step (docs/plan-fast-builder.md, step 7, changed 23 Nov 2026) ----
@@ -520,7 +533,7 @@ async function gFirstPage() {
     if (existing) rows[existing.id] = { ...existing, owner: uid };
     await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
       if (u.host === 'editor.test' && u.pathname === '/api/listing') return listing(route, JSON.parse(req.postData() || '{}'));
-      if (u.host === 'editor.test' && atGuide(u.pathname)) return fakeGuide(route);
+      if (u.host === 'editor.test' && (atGuide(u.pathname) || atSample(u.pathname))) return fakeGuide(route);
       if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin !== SB) return route.continue();
       if (u.pathname === '/auth/v1/settings') return json(route, { external: { google: true, email: true } });
@@ -596,7 +609,7 @@ async function gNoAccount() {
     await ctx.addInitScript(() => addEventListener('pagehide', () => { try { const r = sessionStorage.getItem('porta-return'); if (r != null) localStorage.setItem('chk-return', r); } catch (e) {} }));
     await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
       if (u.host === 'editor.test' && u.pathname === '/api/listing') return listing(route, JSON.parse(req.postData() || '{}'));
-      if (u.host === 'editor.test' && atGuide(u.pathname)) return fakeGuide(route);
+      if (u.host === 'editor.test' && (atGuide(u.pathname) || atSample(u.pathname))) return fakeGuide(route);
       if (u.host === 'editor.test' && req.method() === 'POST' && u.pathname === '/') { calls.push('form ' + (new URLSearchParams(req.postData() || '').get('form-name') || 'file')); return route.fulfill({ status: 200, body: '' }); }
       if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
       if (u.origin !== SB) return route.continue();
@@ -5328,6 +5341,7 @@ const fdCtx = async (w, h, lang, o = {}) => {
   await ctx.addInitScript(([lang, seed, session]) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); if (lang) localStorage.setItem('porta-lang-v1', lang); if (seed) localStorage.setItem('porta-onboarding-v1', seed); if (session) localStorage.setItem('porta-auth-v1', session); }, [lang, o.seed || null, session]);
   await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
     if (u.host === 'editor.test' && u.pathname === '/api/listing') return listing(route, JSON.parse(req.postData() || '{}'));
+    if (u.host === 'editor.test' && atSample(u.pathname)) return fakeGuide(route);
     if (u.host === 'editor.test' && atGuide(u.pathname)) { views.push(u.pathname + u.search); return fakeGuide(route); }
     if (u.host === 'editor.test' && req.method() === 'POST' && u.pathname === '/') { calls.push('form ' + (new URLSearchParams(req.postData() || '').get('form-name') || 'file')); return route.fulfill({ status: 200, body: '' }); }
     if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });

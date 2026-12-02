@@ -65,13 +65,13 @@ function sectionGrid(now) {
   // The map's bar is its module's widget, with its own classes (modules/map/widget.js).
   const draw = x => x.kind === 'map' ? (m => tile('map', m.label, m.href, m.meta, m.live, m.cls))(MODULES.map.widget(now))
     : one(SECTIONS.find(s => s.id === x.id), x.size, x.widget);
-  const group = g => R[g].map(run => run.type === 'highlights'
+  const group = g => (R[g] || []).filter(run => run.items.length).map(run => run.type === 'highlights'
     ? `<div class="qcalls">${run.items.map(x => MODULES.highlight.card(x.id, x.size)).join('')}</div>`
     : `<div class="ggrid${g === 'area' ? ' mosaic' : ''}">${run.items.map(draw).join('')}</div>`).join('\n   ');
-  return `<h2 class="sh">${esc(t('atHouse'))}</h2>
-   ${group('house')}
-   <h2 class="sh">${esc(t('aroundHouse'))}</h2>
-   ${group('area')}`;
+  // A group with nothing placed in it has no heading either (a guide with nothing around the house, such as the maker's
+  // sample guide, 2 Dec 2026): never a title over an empty space.
+  const part = (g, key) => { const h = group(g); return h.trim() ? `<h2 class="sh">${esc(t(key))}</h2>\n   ${h}` : ''; };
+  return [part('house', 'atHouse'), part('area', 'aroundHouse')].filter(Boolean).join('\n   ');
 }
 
 export function renderMore(V) {
