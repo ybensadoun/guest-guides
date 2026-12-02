@@ -15,15 +15,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const photo = (label, room) => ({ kind: 'photo', room, label, dataUrl: PNG });
 let n = 0;
-function generate(answers, uploads = [photo('Living room', 'Living room')]) {
+function generate(answers, uploads = [photo('Living room', 'Living room')], more = []) {
   const src = mkdtempSync(join(tmpdir(), 'gen-hp-')), slug = `zz-test-housepage-${process.pid}-${++n}`, site = resolve(ROOT, 'sites', slug);
   try {
     mkdirSync(join(src, 'uploads'));
     uploads.forEach((u, i) => writeFileSync(join(src, 'uploads', `u${String(i).padStart(3, '0')}.json`), JSON.stringify(u)));
     writeFileSync(join(src, 'host.json'), JSON.stringify({ answers: { placeName: 'Test house', town: 'El Vendrell', languages: ['en', 'es', 'de'], sourceLang: 'en', ...answers } }));
-    const r = spawnSync('python3', ['engine/scripts/generate-site.py', src, '--slug', slug, '--lat', '41.2186', '--lng', '1.535'], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
+    const r = spawnSync('python3', ['engine/scripts/generate-site.py', src, '--slug', slug, '--lat', '41.2186', '--lng', '1.535', ...more], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
     assert.equal(r.status, 0, (r.stderr || '').slice(-600));
-    const page = JSON.parse(readFileSync(join(site, 'content/house-page.json'), 'utf8')), i18n = JSON.parse(readFileSync(join(site, 'i18n/en.json'), 'utf8'));
+    const page = JSON.parse(readFileSync(join(site, 'content/house-page.json'), 'utf8')), i18n = existsSync(join(site, 'i18n/en.json')) ? JSON.parse(readFileSync(join(site, 'i18n/en.json'), 'utf8')) : {};
     const ls = d => existsSync(join(site, d)) ? readdirSync(join(site, d)).filter(f => f.endsWith('.jpg')).sort() : [];
     return { page, i18n, group: en => (page.amenities || []).find(g => g.t.en === en), files: ls('public/guide'), small: ls('public/guide/s') };
   } finally { rmSync(site, { recursive: true, force: true }); rmSync(src, { recursive: true, force: true }); }
@@ -67,4 +67,31 @@ test('a small copy of every room photo, beside the large one, and the page says 
   const g = generate({}, [photo('Living room', 'Living room'), photo('Living room', 'Living room'), photo('Kitchen', 'Kitchen')]);
   assert.deepEqual(g.files, ['kitchen-1.jpg', 'living-1.jpg', 'living-2.jpg']); assert.deepEqual(g.small, g.files);
   assert.equal(g.page.small, 'guide/s/');
+});
+
+// The facts line and the photos' names (2 Dec 2026, stage 1 of the no-build work).
+const FACTS = { propertyType: 'House', sleeps: '8', bedrooms: '4', beds: '6', bathrooms: '2' };
+test('the facts line is said in every language of the guide from the numbers, with no translation given', () => {
+  const g = generate({ ...FACTS, languages: ['en', 'es', 'fr', 'ca', 'de', 'nl'] });
+  assert.deepEqual(g.page.summary, {
+    en: 'House · 8 guests · 4 bedrooms · 6 beds · 2 bathrooms', es: 'Casa · 8 huéspedes · 4 habitaciones · 6 camas · 2 baños',
+    fr: 'Maison · 8 voyageurs · 4 chambres · 6 lits · 2 salles de bain', ca: 'Casa · 8 hostes · 4 habitacions · 6 llits · 2 banys',
+    de: 'Haus · 8 Gäste · 4 Schlafzimmer · 6 Betten · 2 Bäder', nl: 'Huis · 8 gasten · 4 slaapkamers · 6 bedden · 2 badkamers' });
+});
+test('a first draft in Spanish (one language, nothing translated) says its facts in Spanish', () => {
+  const g = generate({ ...FACTS, languages: ['es'], sourceLang: 'es', bedrooms: '1', bathrooms: '1.5' }, undefined, ['--src', 'es']);
+  assert.deepEqual(g.page.summary, { es: 'Casa · 8 huéspedes · 1 habitación · 6 camas · 1,5 baños' });
+});
+test('facts: "Other" says nothing, a number left empty or 0 is left out, a kind the list does not know stays the host\'s word', () => {
+  assert.equal(generate({ ...FACTS, propertyType: 'Other', beds: '0', bathrooms: '' }).page.summary.es, '8 huéspedes · 4 habitaciones');
+  assert.equal(generate({ ...FACTS, propertyType: 'Windmill', sleeps: '1' }).page.summary.de, 'Windmill · 1 Gast · 4 Schlafzimmer · 6 Betten · 2 Bäder');
+});
+test('a photo keeps the name of its place in the host\'s list when another one could not be read', () => {
+  const lost = { kind: 'photo', room: 'Living room', label: 'Living room', assetId: 'not-there' };
+  const all = generate({}, [photo('Living room', 'Living room'), photo('Living room', 'Living room'), photo('Living room', 'Living room'), photo('Kitchen', 'Kitchen')]);
+  const one = generate({}, [photo('Living room', 'Living room'), lost, photo('Living room', 'Living room'), photo('Kitchen', 'Kitchen')]);
+  assert.deepEqual(all.files, ['kitchen-1.jpg', 'living-1.jpg', 'living-2.jpg', 'living-3.jpg']);
+  assert.deepEqual(one.files, ['kitchen-1.jpg', 'living-1.jpg', 'living-3.jpg']);   // the third is still living-3, never living-2
+  assert.deepEqual(one.small, one.files);
+  assert.deepEqual(one.page.tour[0].photos, ['guide/living-1.jpg', 'guide/living-3.jpg']);
 });

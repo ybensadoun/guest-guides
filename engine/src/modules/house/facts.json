@@ -1,0 +1,159 @@
+{
+ "_doc": "The words of the house page's facts line (\"House · 8 guests · 4 bedrooms · 6 beds · 2 bathrooms\") in the six languages, read by the generator (engine/scripts/generate-site.py): the line is made from the answers' numbers in every language of the guide, never by the translation, so a guide in one language says it in that language. types: the builder's kinds of place (\"Other\" says nothing). counts: one, many. The words are Ca La Kimberly's.",
+ "types": {
+  "House": {
+   "en": "House",
+   "es": "Casa",
+   "fr": "Maison",
+   "ca": "Casa",
+   "de": "Haus",
+   "nl": "Huis"
+  },
+  "Villa": {
+   "en": "Villa",
+   "es": "Villa",
+   "fr": "Villa",
+   "ca": "Vil·la",
+   "de": "Villa",
+   "nl": "Villa"
+  },
+  "Apartment": {
+   "en": "Apartment",
+   "es": "Apartamento",
+   "fr": "Appartement",
+   "ca": "Apartament",
+   "de": "Wohnung",
+   "nl": "Appartement"
+  },
+  "Cottage": {
+   "en": "Cottage",
+   "es": "Casa rural",
+   "fr": "Gîte",
+   "ca": "Casa rural",
+   "de": "Ferienhaus",
+   "nl": "Vakantiehuis"
+  },
+  "Farmhouse": {
+   "en": "Farmhouse",
+   "es": "Casa de campo",
+   "fr": "Ferme",
+   "ca": "Masia",
+   "de": "Bauernhaus",
+   "nl": "Boerderij"
+  },
+  "Room": {
+   "en": "Room",
+   "es": "Habitación",
+   "fr": "Chambre",
+   "ca": "Habitació",
+   "de": "Zimmer",
+   "nl": "Kamer"
+  }
+ },
+ "counts": {
+  "sleeps": {
+   "en": [
+    "guest",
+    "guests"
+   ],
+   "es": [
+    "huésped",
+    "huéspedes"
+   ],
+   "fr": [
+    "voyageur",
+    "voyageurs"
+   ],
+   "ca": [
+    "hoste",
+    "hostes"
+   ],
+   "de": [
+    "Gast",
+    "Gäste"
+   ],
+   "nl": [
+    "gast",
+    "gasten"
+   ]
+  },
+  "bedrooms": {
+   "en": [
+    "bedroom",
+    "bedrooms"
+   ],
+   "es": [
+    "habitación",
+    "habitaciones"
+   ],
+   "fr": [
+    "chambre",
+    "chambres"
+   ],
+   "ca": [
+    "habitació",
+    "habitacions"
+   ],
+   "de": [
+    "Schlafzimmer",
+    "Schlafzimmer"
+   ],
+   "nl": [
+    "slaapkamer",
+    "slaapkamers"
+   ]
+  },
+  "beds": {
+   "en": [
+    "bed",
+    "beds"
+   ],
+   "es": [
+    "cama",
+    "camas"
+   ],
+   "fr": [
+    "lit",
+    "lits"
+   ],
+   "ca": [
+    "llit",
+    "llits"
+   ],
+   "de": [
+    "Bett",
+    "Betten"
+   ],
+   "nl": [
+    "bed",
+    "bedden"
+   ]
+  },
+  "bathrooms": {
+   "en": [
+    "bathroom",
+    "bathrooms"
+   ],
+   "es": [
+    "baño",
+    "baños"
+   ],
+   "fr": [
+    "salle de bain",
+    "salles de bain"
+   ],
+   "ca": [
+    "bany",
+    "banys"
+   ],
+   "de": [
+    "Bad",
+    "Bäder"
+   ],
+   "nl": [
+    "badkamer",
+    "badkamers"
+   ]
+  }
+ }
+}

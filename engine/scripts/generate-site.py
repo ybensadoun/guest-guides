@@ -191,9 +191,16 @@ room_photos, tour = {}, {}   # by kind of room, for the house guide; by the room
 # A small copy of every room photo, guide/s/<name>, for the rows of small pictures (the house page's photo tour): a guest's
 # phone loads those first and a large one only when a photo is opened (engine/src/modules/house/README.md, rule 19).
 SMALL_W = 480
-def keep_room_photo(im, u):
-    key = ROOM_KEY.get(u.get('room', ''), 'other')
-    n = len(room_photos.setdefault(key, [])) + 1
+# A photo's name is its place in the host's list within its kind of room ("bedrooms-3"), counted whether or not the
+# picture could be read that day (room_slot, taken before the picture is opened): a first draft and its Finish, or two
+# builds, then give the same picture the same name even when a download failed in one of them (2 Dec 2026: before, the
+# later photos took the missing one's name, and a host's arrangement of photos could show other pictures).
+room_n = {}
+def room_slot(u):
+    key = ROOM_KEY.get(u.get('room', ''), 'other'); room_n[key] = room_n.get(key, 0) + 1
+    return key, room_n[key]
+def keep_room_photo(im, u, slot):
+    key, n = slot; room_photos.setdefault(key, [])
     f = f'guide/{key}-{n}.jpg'
     save_jpg(im, SITE / 'public' / f)
     (SITE / 'public/guide/s').mkdir(parents=True, exist_ok=True)
@@ -202,9 +209,9 @@ def keep_room_photo(im, u):
     label = str(u.get('label') or u.get('room') or '').strip()
     if label and label != 'Other': tour.setdefault(label.lower(), {'n': label, 'c': u.get('room', ''), 'photos': []})['photos'].append(f)
 for i, u in enumerate(by_kind.get('photo', [])):
-    im = load_upload(u)
+    slot = room_slot(u); im = load_upload(u)
     if not im: continue
-    keep_room_photo(im, u)
+    keep_room_photo(im, u, slot)
 
 # Photos taken from the host's listing arrive as links (the listing_photos form field), with the room the host confirmed.
 def _listing_photos():
@@ -233,13 +240,14 @@ def _fetch_listing_photo(job):
 _lp = _listing_photos()
 with ThreadPoolExecutor(max_workers=8) as _pool: _lp_bytes = list(_pool.map(_fetch_listing_photo, enumerate(_lp)))
 for idx, x in enumerate(_lp):
+    slot = room_slot(x)
     try:
         if isinstance(_lp_bytes[idx], Exception): raise _lp_bytes[idx]
         im = Image.open(io.BytesIO(_lp_bytes[idx])); im.load()
     except Exception as e:
         print('listing photo not downloaded:', x['url'], e); continue
     if not cover and str(A.get('coverUrl', '')).split('?')[0] == x['url']: save_jpg(im, SITE / 'public/house.jpg', 1800)   # the listing's own cover photo
-    keep_room_photo(im, x)
+    keep_room_photo(im, x, slot)
 
 # The cover the host picked among the listing photos, when it is not one of the photos kept for the house guide
 _cu = str(A.get('coverUrl') or '').split('?')[0]
@@ -505,10 +513,24 @@ def _num(x):
 # host's order, the beds, what the place offers, the reviews.
 if HOUSE_PAGE:
     in_en = lambda x: TR.get(x, {}).get('en', x).lower()
-    facts = [str(A.get('propertyType') or '').strip()]
-    for k, one, many in (('sleeps', 'guest', 'guests'), ('bedrooms', 'bedroom', 'bedrooms'), ('beds', 'bed', 'beds'), ('bathrooms', 'bathroom', 'bathrooms')):
-        n = str(A.get(k) or '').strip()
-        if n and n != '0': facts.append(f'{n} {one if n == "1" else many}')
+    # The facts line, made from the numbers in every language of the guide with our own words (engine/src/modules/house/
+    # facts.json), never by the translation: a first draft, in one language and with nothing translated yet, says it in the
+    # host's language (2 Dec 2026: a Spanish first draft said "House · 8 guests"). A kind of place the list does not know
+    # is the host's own word, translated as any text; "Other" says nothing. A host's language outside the six: as before.
+    FW = json.loads((ROOT / 'engine/src/modules/house/facts.json').read_text())
+    _ty = str(A.get('propertyType') or '').strip()
+    _ty_own = L(_ty) if _ty and _ty != 'Other' and _ty not in FW['types'] else {}
+    def facts_in(l):
+        w = FW['counts'] if l in ENGINE_LANGS else None
+        out = ['' if _ty == 'Other' else FW['types'][_ty].get(l, _ty) if _ty in FW['types'] else _ty_own.get(l, _ty)]
+        for k in ('sleeps', 'bedrooms', 'beds', 'bathrooms'):
+            n = str(A.get(k) or '').strip()
+            if n and n != '0': out.append(f"{n if l == 'en' else n.replace('.', ',')} {w[k][l][0 if n == '1' else 1]}")
+        return ' · '.join(x for x in out if x)
+    if args.src in ENGINE_LANGS: summary = {l: facts_in(l) for l in LANGS}
+    else:
+        facts = [_ty if _ty != 'Other' else ''] + [f'{n} {one if n == "1" else many}' for k, one, many in (('sleeps', 'guest', 'guests'), ('bedrooms', 'bedroom', 'bedrooms'), ('beds', 'bed', 'beds'), ('bathrooms', 'bathroom', 'bathrooms')) if (n := str(A.get(k) or '').strip()) and n != '0']
+        summary = L(' · '.join(x for x in facts if x))
     # In the host's order: each room with its photos; the gallery on top starts with the cover, then one photo of each room.
     by_name = [tour[str(r['n']).strip().lower()] for r in rooms if str(r['n']).strip().lower() in tour]
     leads, rest = [d['photos'][0] for d in by_name], [f for d in by_name for f in d['photos'][1:]]
@@ -528,7 +550,7 @@ if HOUSE_PAGE:
             highlights.append({'icon': icon, 't': L(t), **({'s': L(more.strip())} if more.strip() else {})})
         elif own: highlights.append({'icon': icon, 't': am_t(AM_BY[own])})
     page = {'_doc': 'The house page (#s/house), from the listing and the host\'s rooms. photos: the gallery on top, every photo, the first of each room first. tour: the rooms in the host\'s order, each with all its photos. small: the folder of the small copies (guide/s/<name> for guide/<name>), shown in the photo tour; the large one opens. amenities: by group of engine/src/amenities.json. amenFirst: how many show before "Show all"; amenTop: the most asked for, shown first while still in the list.',
-            'summary': L(' · '.join(x for x in facts if x)), 'photos': (['house.jpg'] if HAS_PHOTO else []) + leads + rest, 'highlights': highlights, 'beds': [L(x) for x in lines('sleeping')]}
+            'summary': summary, 'photos': (['house.jpg'] if HAS_PHOTO else []) + leads + rest, 'highlights': highlights, 'beds': [L(x) for x in lines('sleeping')]}
     if A.get('welcome'): page['description'] = L(A['welcome'])
     if _num(A.get('ratingAvg')): page['rating'] = {'stars': _num(A.get('ratingAvg')), 'count': int(_num(A.get('ratingCount')) or 0) or None}
     if by_name: page['tour'] = [{'room': L(d['n']), 'photos': d['photos']} for d in by_name]

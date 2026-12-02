@@ -4,4 +4,5 @@
 import { t } from '../../i18n.js';
 import { mapItems } from '../../content.js';
 
-export const widget = (now = new Date()) => ({ label: t('mapTile'), href: '#map', meta: t('nPlaces', { n: mapItems(now).length }), live: false, cls: 'wide s-wide' });
+// No place on the map yet (a guide just made, nothing located): the bar says nothing under its title, never "0 places".
+export const widget = (now = new Date()) => { const n = mapItems(now).length; return { label: t('mapTile'), href: '#map', meta: n ? t('nPlaces', { n }) : '', live: false, cls: 'wide s-wide' }; };
