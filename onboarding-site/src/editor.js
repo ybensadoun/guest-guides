@@ -2018,6 +2018,7 @@ function heldPut(c, jid, add, drop = []) {
 // only while the guide still names this job and has not handled it (a new build, or another device first): then null.
 // drop: the ids taken out. Returns the markets added (none for a job whose markets are in the guide).
 async function heldWrite(jid, add, drop = []) {
+  if (CM.fd && fdBuilding()) return null;   // a first draft being finished: nothing is written to its row
   while (CM.saving) await CM.saving;
   let n = null;
   CM.saving = (async () => {
@@ -2212,20 +2213,56 @@ function cmPublishHTML() {
         ${dirty ? `<div class="cm-row"><button class="btn small" type="button" data-cdiscard>Undo all changes</button><p class="hint">Goes back to the guide guests see now.</p></div>` : ''}</div></section>
     ${cmLive() ? `<section class="card"><div class="cm-row"><button class="btn small" type="button" data-cunpublish>Unpublish</button><p class="hint">Takes the guide offline: guests can no longer open it. Nothing is deleted, and you can publish it again any time.</p></div></section>` : ''}</div>${cmPhoneHTML('publish')}</div>`;
 }
-// A first draft's last page (account.js fdStart, behind its test switch): in Publish's place, one main action, Finish my guide,
-// and what finishing adds. Disabled for now: the build would rebuild the guide from the answers and lose what the host
-// edited, until the next step teaches it to merge; it queues nothing (cmPublish and acctQueueBuild refuse a first draft too).
+// A first draft's last page (account.js fdStart, behind its test switch): in Publish's place, one main action, Finish my guide
+// (cmFinish), what finishing adds and about how long it takes. Entries with words but no name are listed first, as on Publish.
 function cmFinishHTML() {
-  const url = `${location.origin}/g/${CM.g.slug}`, dirty = cmDirty();
+  const url = `${location.origin}/g/${CM.g.slug}`, dirty = cmDirty(), miss = cmNameless(edC());
   return `<div class="split has-phone">${railHTML('publish')}<div class="col">
     <section class="mhead" style="--tc:var(--ink);--ti:var(--paper);--sh:var(--sun)"><h1>Finish my guide</h1>
       <p>This is your guide as it is now. Only you can see it until it is finished.</p></section>
+    ${miss.length ? `<section class="card"><div class="note"><div>Give these a name before you finish, or delete them.</div></div><div class="sum">${miss.map(({ m, n }) => `<a href="#${m.id}" style="--tc:${m.tc}"><span class="sw"></span><span><b>${esc(m.title)}</b><p>${n === 1 ? '1 entry with no name' : `${n} entries with no name`}</p></span><span class="pill new" style="position:static">Needs you</span></a>`).join('')}</div></section>` : ''}
     <section class="card">
       <div class="cm-urlrow"><p class="hint">Once it is finished, guests open <a href="${esc(url)}" target="_blank" rel="noopener" style="white-space:nowrap">${esc(url.replace(/^https?:\/\//, ''))}</a></p></div>
-      <div class="foot cm-fin"><div class="row"><a class="btn" href="${esc(cmPreviewUrl())}" target="_blank" rel="noopener" data-cpreview>${I.eye}Preview</a><button class="btn primary" type="button" id="cmFinish" disabled aria-describedby="cmFinAdds cmFinWhy">${I.send}Finish my guide</button></div>
+      ${A.consent ? '' : `<label class="cm-consent"><input type="checkbox" data-check="consent"><span>${CONSENT_TEXT}</span></label>`}
+      <div class="foot cm-fin"><div class="row"><a class="btn" href="${esc(cmPreviewUrl())}" target="_blank" rel="noopener" data-cpreview>${I.eye}Preview</a><button class="btn primary" type="button" id="cmFinish" data-cfinish aria-describedby="cmFinAdds cmFinTime">${I.send}Finish my guide</button></div>
+        <p class="hint err" id="cmFinMsg" role="alert"${CM.finSay ? '' : ' hidden'}>${esc(CM.finSay || '')}</p>
         <p class="hint" id="cmFinAdds">Finishing adds the markets, the events, the emergency contacts and your guests’ languages.</p>
-        <p class="hint" id="cmFinWhy">Finishing a guide made this way comes in the next step.</p>
+        <p class="hint" id="cmFinTime">It takes about ${cmFinMins()} minutes. You can leave this page and come back: your guide will be here.</p>
         ${dirty ? `<div class="cm-row"><button class="btn small" type="button" data-cdiscard>Undo all changes</button><p class="hint">Goes back to your guide as it was first made.</p></div>` : ''}</div></section></div>${cmPhoneHTML('publish')}</div>`;
+}
+// About how long finishing takes, in whole minutes: the build's usual steps (PROG_STEPS.build, as its bar counts them) with the
+// languages ticked here, which the answers take at Finish (cmFinish).
+function cmFinMins() {
+  const S = PROG_STEPS.build, tr = S.find(x => x[0].source === 'Translating'), more = edLangs().filter(l => BUILD_LANGS.includes(l) && l !== buildSrc()).length;
+  return Math.max(2, Math.round((S.filter(x => x !== tr && progRuns(x)).reduce((a, x) => a + progSecs(x), 0) + 120 * more) / 60));   // 120 s a language, as Translating counts it
+}
+/* Finish my guide (stage 1, behind the first draft's test switch): the consent if it is missing; Publish's tidy and its refusal
+   of an entry with words but no name (cmNamelessText, the same message); the draft saved; the answers given the guide's
+   languages and web address; then the build queued by the builder's own function (account.js acctQueueBuild, which sends the
+   photos, the answers with their mark _fd and status queued). The build merges this draft into the full guide (worker/
+   guide-worker.mjs). The host then sees today's build screen and ready screen (runtime.js buildState, readyHTML); on a failure
+   the row comes back a draft, its draft untouched, and the build screen says so calmly with one way back here. */
+async function cmFinish(btn) {
+  if (!CM.fd || CM.finBusy) return;
+  const say = t => { CM.finSay = t; const e = document.getElementById('cmFinMsg'); if (e) { e.textContent = t; e.hidden = !t; } };
+  say('');
+  if (!A.consent) { say('Tick this box to go on.'); const c = document.querySelector('.cm-consent input'); if (c) c.focus(); return; }
+  CM.finBusy = true; if (btn) btn.disabled = true;
+  try {
+    clearTimeout(CM.timer); while (CM.saving) await CM.saving;
+    if (cmTidy(CM.g.content)) CM.open.clear();   // empty entries never go in (and leave the draft too)
+    cmListsLive(CM.g.content); hbTidy();
+    const miss = cmNameless(CM.g.content);
+    if (miss.length) { cmQueue(); toast(cmNamelessText(miss)); render(); return; }
+    await cmSave(); if (CM.saveErr) throw CM.saveErr;
+    A.languages = [...edLangs()]; delete A._langAuto;   // the guide's languages, as the chips have them
+    A.slug = CM.g.slug; A._slugTouched = true; A._sentAt = new Date().toISOString(); flush();
+    const st = await acctQueueBuild({ finish: true });
+    if (st !== 'queued' && st !== 'generating') throw new Error('Something went wrong. Try again.');
+    CM.g.status = st; CM.finFail = false; window.__buildJob = null; Object.assign(RD, { st: '', err: '', step: '', added: [] });
+    if (route() === 'building') render(); else location.hash = 'building';   // today's build screen (runtime.js)
+  } catch (e) { say('Not finished: ' + niceError(e)); }
+  finally { CM.finBusy = false; const b = document.getElementById('cmFinish'); if (b) b.disabled = false; }
 }
 const cmIsPage = r => r === 'publish' || cmSteps().some(m => m.id === r);
 /* The phone next to every step (from 1240 px wide), as in the builder. Here it is the guide itself: the shared viewer with
@@ -2310,11 +2347,12 @@ const cmSaveText = () => CM.fd ? 'Saved, only you can see it' : cmDirty() ? (cmL
 function cmQueue() { cmListsLive(edC()); hbTidy(); if (CM.fd) fdAnswersSync(); setSave('busy', 'Saving…'); clearTimeout(CM.timer); CM.timer = setTimeout(cmSave, 900); cmMarks(); }
 async function cmSave() {
   clearTimeout(CM.timer); CM.timer = null;
+  if (CM.fd && fdBuilding()) return;   // a first draft being finished: nothing is written to its row (account.js)
   if (CM.saving) { CM.again = true; return CM.saving; }
   CM.saving = (async () => {
     const dirty = !cmSame(cmW(), CM.live);   // the whole draft, notes included: a host's "It is still open" is kept even with nothing to publish
-    try { await ensureFresh(); await sb('/rest/v1/guides?id=eq.' + CM.g.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { draft: dirty ? { content: CM.g.content, theme: CM.g.theme, savedAt: new Date().toISOString() } : null } }); setSave('ok', cmSaveText()); }
-    catch (e) { setSave('err', 'Not saved: ' + niceError(e)); return; }
+    try { await ensureFresh(); await sb('/rest/v1/guides?id=eq.' + CM.g.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { draft: dirty ? { content: CM.g.content, theme: CM.g.theme, savedAt: new Date().toISOString() } : null } }); CM.saveErr = null; setSave('ok', cmSaveText()); }
+    catch (e) { CM.saveErr = e; setSave('err', 'Not saved: ' + niceError(e)); return; }
     cmPhoneRefresh();
   })();
   try { await CM.saving; } finally { CM.saving = null; }
@@ -2379,7 +2417,7 @@ const cmNamelessText = miss => { const n = miss.reduce((s, x) => s + x.n, 0);
 // entries with no name (an error that names them, e.miss), then copied into the guide. o.keep: the guide stays published
 // or not as it is (the ready screen adds the places a host kept; it never publishes a guide held back for review).
 async function cmPublishNow(o = {}) {
-  if (CM.fd) throw new Error('Finishing a guide made this way comes in the next step.');   // a first draft is never published (cmFinishHTML)
+  if (CM.fd) throw new Error('A guide made this way is finished from its last page, Finish my guide.');   // a first draft is never published: it is finished (cmFinish)
   clearTimeout(CM.timer); while (CM.saving) await CM.saving;
   if (cmTidy(CM.g.content)) CM.open.clear();   // empty entries never go live (and leave the draft too)
   cmListsLive(CM.g.content);   // a list with a named entry is live
@@ -2395,7 +2433,7 @@ async function cmPublishNow(o = {}) {
   setSave('ok', cmSaveText());
 }
 async function cmPublish(btn) {
-  if (CM.fd) return;   // a first draft: Finish my guide, not yet (cmFinishHTML)
+  if (CM.fd) return;   // a first draft: Finish my guide instead (cmFinish)
   if (btn) btn.disabled = true;
   try { await cmPublishNow(); toast(cmLive() ? 'Published. Guests see it now.' : 'Saved, but not published. Try again.'); render(); }
   catch (e) { if (btn) btn.disabled = false; if (e.miss) { toast(e.message); render(); } else toast('Not published: ' + niceError(e)); }
@@ -2601,7 +2639,7 @@ document.addEventListener('change', e => {
   else if (t.name === 'world' && t.closest('#cm_worlds')) edWorldPick(t.value);
   else if (t.dataset.design) edApplyDesign(t.dataset.design, t);
   else if (t.dataset.phadd !== undefined || t.dataset.phset !== undefined) edPhotoInput(t);
-  else if (t.dataset.clang) { const s = edC().site = edC().site || {}; s.languages = [...(s.languages || ['en'])]; const l = t.dataset.clang, i = s.languages.indexOf(l); if (t.checked && i < 0) s.languages.push(l); else if (!t.checked && i > 0) s.languages.splice(i, 1); cmQueue(); render(); }
+  else if (t.dataset.clang) { const s = edC().site = edC().site || {}; s.languages = [...(s.languages || ['en'])]; const l = t.dataset.clang, i = s.languages.indexOf(l); if (t.checked && i < 0) s.languages.push(l); else if (!t.checked && i > 0) s.languages.splice(i, 1); if (CM.fd) { A.languages = [...s.languages]; delete A._langAuto; queueSave(); } cmQueue(); render(); }   // a first draft: the answers the build reads say the same
 });
 addEventListener('porta-lang', () => { if (CM.on) render(); });   // kinds, marks, days and months are written in the maker's language
 document.addEventListener('toggle', e => { const d = e.target; if (CM.on && d.matches && d.matches('details.cmi,details.cm-more[data-open]')) d.open ? CM.open.add(d.dataset.open) : CM.open.delete(d.dataset.open); }, true);
@@ -2617,6 +2655,7 @@ document.addEventListener('click', e => {
   if (d.cpublish !== undefined) return cmPublish(t);
   if (d.cunpublish !== undefined) return cmUnpublish(t);
   if (d.cdiscard !== undefined) return cmDiscard(t);
+  if (d.cfinish !== undefined) return cmFinish(t);
   if (!t.closest('.edz')) return;
   if (d.fdrev) return fdReviewsSet(!secOn('reviews'));   // a first draft: ratings and reviews on or off
   if (d.cslugopt) { ED_SLUG.typed = d.cslugopt; const i = document.getElementById('c_slug'); if (i) i.value = d.cslugopt; edSlugDraw(); return edSlugTry(); }   // a free address offered
@@ -2740,6 +2779,7 @@ function cmInit() {
   CM.g = { id: g.id, slug: g.slug, status: g.status, origin: g.origin, content: cmClone(d ? d.content : g.content), theme: cmClone(d ? d.theme || {} : g.theme || {}) };
   CM.lang = [A.sourceLang, 'en'].find(l => l && edLangs().includes(l)) || edLangs()[0];   // the language the guide was written in (answers.sourceLang), else English as before
   CM.on = true;
+  if (!fd && A._fd && A._house === g.id) { delete A._fd; queueSave(); }   // a first draft finished: built, a guide like any other (nothing pushed: acctPush)
   const step = new URLSearchParams(location.search).get('step') || CM_OPENED_ON;   // the page's first draw is the builder's, which may send an address it does not know elsewhere
   if (step && cmIsPage(step)) history.replaceState(null, '', location.pathname + '#' + step);
   cmHeld();   // markets the build held back: asked and added by themselves, the editor never waits for them
@@ -3061,6 +3101,11 @@ function cmInit() {
 .cm-fdl{margin:0;padding:2px 0 2px 12px;box-shadow:inset 3px 0 0 var(--line);font-size:15px;line-height:1.5;color:var(--muted)}   /* a first draft: what finishing adds there (cmFdLine) */
 #cmSlugNote{display:flex;flex-direction:column;gap:8px}#cmSlugNote p{overflow-wrap:anywhere}
 .cm-fin .hint{margin:0}
+.cm-fin .hint.err{color:var(--danger);font-weight:600}
+.cm-consent{display:flex;gap:12px;align-items:flex-start;min-height:44px;font-size:15px;line-height:1.4;cursor:pointer}   /* Finish my guide: the consent when it is missing */
+.cm-consent input{flex:none;width:22px;height:22px;margin:1px 0 0;cursor:pointer}
+.cm-consent span{min-width:0;overflow-wrap:break-word;hyphens:none}
+.bhero .bfail{margin-top:6px}   /* a first draft not finished: one way back (runtime.js buildState) */
 .cm-lkgo{display:inline;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}
 .cmi{scroll-margin-top:16px}
 .pl-l .pl-ally{display:block;margin-top:2px}`;

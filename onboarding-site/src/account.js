@@ -616,9 +616,12 @@ async function acctAttach(){
 // Once the guide exists (CM.on), the steps edit the guide itself and the answers are not saved any more. A first draft
 // (CM.fd, below) still keeps them: its build is still to come from them, and what happens in the background (the research's
 // job) must reach the account; the steps do not change them.
-function acctQueue(){ if (!AUTH || !GUIDE || (CM.on && !CM.fd)) return; clearTimeout(pushTimer); pushTimer = setTimeout(acctPush, 1500); }
+// While a first draft is being finished (queued, then generating: editor.js cmFinish) nothing is written to its row: the build
+// reads the answers and the draft as they were sent, and writes the guide back itself (worker/guide-worker.mjs).
+const fdBuilding = () => !!GUIDE && (CM.fd || !!A._fd) && building(GUIDE);
+function acctQueue(){ if (!AUTH || !GUIDE || (CM.on && !CM.fd) || fdBuilding()) return; clearTimeout(pushTimer); pushTimer = setTimeout(acctPush, 1500); }
 async function acctPush(){
-  if (window.__resetting || !AUTH || !GUIDE || GUIDE.origin === 'imported' || (CM.on && !CM.fd)) return;
+  if (window.__resetting || !AUTH || !GUIDE || GUIDE.origin === 'imported' || (CM.on && !CM.fd) || fdBuilding()) return;
   if (pushing) { pushAgain = true; return; }
   pushing = true;
   try {
@@ -763,9 +766,9 @@ async function acctSendOne(u){
   if (!r.ok) throw new Error('Your images could not be sent. Check your connection and try again.');
   u.path = path; try { await saveUpload(u); } catch (e) { /* kept in memory for this send */ }
 }
-async function acctQueueBuild(){
+async function acctQueueBuild(o = {}){
   if (!AUTH || !GUIDE) throw new Error('Log in to publish your guide.');
-  if (CM.fd) throw new Error('Finishing a guide made this way comes in the next step.');   // its build would lose what the host edited (below)
+  if (CM.fd && !o.finish) throw new Error('A guide made this way is finished from its last page, Finish my guide.');   // only Finish my guide queues a first draft (editor.js cmFinish): the build then merges the host's draft
   clearTimeout(pushTimer);
   for (let i = 0; i < 40 && pushing; i++) await new Promise(r => setTimeout(r, 150));
   if (!A.sourceLang && GUIDE.status === 'draft') A.sourceLang = UIL;   // a new guide filled in by hand is in the language the host wrote it in; one built before keeps English
@@ -801,8 +804,8 @@ window.__acctGuide = () => GUIDE;
 /* ---------- The first draft, behind a test switch (2 Dec 2026, stage 1 of "the phone is the final guide", approved by Yohann) ----------
    About a minute after a host saves, their real guide exists as a private draft (the worker's job first-draft, worker/
    first-draft.mjs: the listing and the answers, no research, no translation) and the editor opens on it, with the shared
-   viewer in the phone. Behind a switch that is OFF for hosts: the build still rebuilds a guide from its answers and writes
-   no draft, so finishing a first draft would lose what the host edited, until a later step teaches the build to merge.
+   viewer in the phone. Behind a switch that is OFF for hosts. Finish my guide (editor.js cmFinish) queues the build, which
+   merges the host's draft into the full guide (worker/guide-worker.mjs) and takes the mark off: a guide like any other.
    - The switch: on for one browser once the page is opened with ?firstdraft=1 (kept in that browser's storage), off again
      with ?firstdraft=0. fdOn() is the only place that reads either.
    - Only a NEW house attached just now (acctAttach made its row from the page after the link, a listing read, a position)

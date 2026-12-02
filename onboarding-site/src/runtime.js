@@ -204,8 +204,13 @@ const progressText = () => { const ms = visible(); return `${ms.filter(m => stat
 // wide screen the build's steps beside them. Then the ready screen: the places the research found first (below).
 let buildTimer = null;
 const BUILT = ['ready', 'approved', 'published'];
+// A first draft being finished (editor.js cmFinish) that comes back a draft did not finish: its draft is untouched. Said
+// calmly, in the maker's words (never the worker's message, never the builder's "This did not work"), with one way back.
+const fdNotFinished = g => !!g && g.status === 'draft' && (CM.fd || !!A._fd);
 function buildState(g){
   const st = (g && g.status) || 'queued';
+  if (fdNotFinished(g)) return `<h1>Not finished yet</h1><p>Your guide could not be finished just now. Your changes are kept.</p>
+    <button class="go-next bfail" type="button" data-fdback><span>Back to my guide</span><span class="ar">${ARROW}</span></button>`;
   if (BUILT.includes(st)) return readyHTML(g);
   if (st === 'failed') return `<h1>This did not work.</h1><p>${esc((g && g.message) || 'Something went wrong while building your guide.')} We have been told. You can change an answer and send it again.</p>`;
   const j = window.__buildJob = window.__buildJob || { since: Date.now() };
@@ -244,7 +249,8 @@ function watchBuild(){
   const tick = async () => {
     try {
       const g = await window.__acctStatus(); if (!g) return;
-      if (BUILT.includes(g.status) || g.status === 'failed') clearInterval(buildTimer);
+      if (BUILT.includes(g.status) || g.status === 'failed' || fdNotFinished(g)) clearInterval(buildTimer);
+      if (fdNotFinished(g)) { CM.finFail = true; if (CM.on) CM.g.status = g.status; }   // the Finish page works again (editor.js cmFinish)
       if (BUILT.includes(g.status)) { if (was !== g.status) { was = g.status; if (!RD.st) RD.st = 'load'; buildDraw(g); } return readyLoad(); }   // built while watched: "ready" with no button until the found places are known
       if (g.status !== was) { was = g.status; buildDraw(g); }   // queued, being built, failed: a new title
       else if (window.__buildJob) progSet(window.__buildJob, { status: g.status === 'generating' ? 'running' : 'queued', message: g.message || 'Waiting for its turn' });   // the bar and the lines follow by themselves
@@ -393,7 +399,7 @@ const rdState = () => rdLeft().length ? 'cards' : CM.on && rdWaiting().length ? 
 async function readyLoad(){
   if (RD.busy || RD.st && RD.st !== 'load') return;
   RD.busy = true;
-  try { if (!CM.on && window.__acctFresh) await window.__acctFresh(); if (CM.on) await cmFindLoad('find-todo'); } catch (e) { /* the plain ready screen */ }
+  try { if ((!CM.on || CM.fd) && window.__acctFresh) await window.__acctFresh(); if (CM.on) await cmFindLoad('find-todo'); } catch (e) { /* the plain ready screen */ }   // a first draft just finished: the editor set up again on the built guide (cmInit), no longer a first draft
   RD.busy = false; RD.st = CM.on ? rdState() : 'off';
   if (RD.st === 'err') RD.err = 'The places you kept are saved, but not in your guide yet.';
   buildDraw(GUIDE);
@@ -464,6 +470,14 @@ document.addEventListener('click', e => {
   else if (d.rdskip && f) { findMark(f.id, [d.rdskip]); readyNextCard(); }
   else if (d.rdstop !== undefined && f) { findMark(f.id, rdLeft().map(x => x.id)); readyNextCard(); }
   else if (d.rdretry !== undefined) { b.disabled = true; readyPublish(); }
+});
+
+// A first draft not finished: back to its last page, the editor set up on it first when the page was reloaded meanwhile.
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-fdback]'); if (!b || b.disabled) return;
+  b.disabled = true;
+  try { if (!CM.on && window.__acctFresh) await window.__acctFresh(); } catch (er) { /* below: the page drawn as it can */ }
+  CM.finFail = false; if (location.hash === '#publish') render(); else location.hash = 'publish';
 });
 
 /* ---------- Copy a guide's link (the ready screen, the editor's Publish changes) ----------
@@ -553,6 +567,7 @@ function render(){
   if (path && path !== 'index.html' && CM.on) { location.replace('/g/' + encodeURIComponent(CM.g.slug)); return; }
   if (path && path !== 'index.html') { if (path === v('slug') || path === 'preview') { renderPreview(); return; } main.innerHTML = notHereHTML(path); return; }
   if (CM.on && r !== 'building' && !cmIsPage(r)) { history.replaceState(null, '', '#' + cmStart()); r = route(); }   // no overview: the editor opens on a step
+  if (CM.on && CM.fd && r === 'building' && !CM.finFail && !building(GUIDE)) { history.replaceState(null, '', '#publish'); r = route(); }   // a first draft not being finished: its last page
   // No account, no step (Yohann, 23 Nov 2026: changing anything asks for the account): a step or Review and send opened by
   // its address (the rail, a hash, the back button, a device that started before) shows the house in the phone, whose
   // button asks for the account; with no house yet (no listing read), the page that asks for the link. The answers on this

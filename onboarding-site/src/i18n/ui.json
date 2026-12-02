@@ -6327,10 +6327,35 @@
 "es": "Al terminarla se añaden los mercados, las fiestas y eventos, los contactos de emergencia y los idiomas de tus huéspedes.",
 "fr": "Le terminer ajoute les marchés, les fêtes et événements, les contacts d’urgence et les langues de vos voyageurs."
 },
-"Finishing a guide made this way comes in the next step.": {
-"ca": "Acabar una guia feta així arriba en el pas següent.",
-"es": "Terminar una guía hecha así llega en el siguiente paso.",
-"fr": "Terminer un guide fait ainsi arrive à la prochaine étape."
+"It takes about {n} minutes. You can leave this page and come back: your guide will be here.": {
+"ca": "Triga uns {n} minuts. Pots sortir d’aquesta pàgina i tornar: la guia serà aquí.",
+"es": "Tarda unos {n} minutos. Puedes salir de esta página y volver: tu guía estará aquí.",
+"fr": "Cela prend environ {n} minutes. Vous pouvez quitter cette page et revenir : votre guide sera là."
+},
+"Give these a name before you finish, or delete them.": {
+"ca": "Posa’ls un nom abans d’acabar, o esborra’ls.",
+"es": "Ponles un nombre antes de terminar, o bórralos.",
+"fr": "Donnez-leur un nom avant de terminer, ou supprimez-les."
+},
+"Not finished: {x}": {
+"ca": "No s’ha acabat: {x}",
+"es": "No se ha terminado: {x}",
+"fr": "Pas terminé : {x}"
+},
+"A guide made this way is finished from its last page, Finish my guide.": {
+"ca": "Una guia feta així s’acaba des de la seva última pàgina, Acaba la meva guia.",
+"es": "Una guía hecha así se termina desde su última página, Terminar mi guía.",
+"fr": "Un guide fait ainsi se termine depuis sa dernière page, Terminer mon guide."
+},
+"Your guide could not be finished just now. Your changes are kept.": {
+"ca": "Ara mateix no s’ha pogut acabar la guia. Els teus canvis es conserven.",
+"es": "Ahora mismo no se ha podido terminar tu guía. Tus cambios se conservan.",
+"fr": "Votre guide n’a pas pu être terminé pour le moment. Vos modifications sont conservées."
+},
+"Back to my guide": {
+"ca": "Torna a la meva guia",
+"es": "Volver a mi guía",
+"fr": "Retour à mon guide"
 },
 "Goes back to your guide as it was first made.": {
 "ca": "Torna a la guia tal com es va fer al principi.",

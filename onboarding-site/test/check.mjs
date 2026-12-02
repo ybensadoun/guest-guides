@@ -236,7 +236,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5419,10 +5419,9 @@ async function gFirstDraft() {
       if (id === 'markets') await pic('4-markets');
     }
     await go(p, '#publish'); await settle(p, 400); await pic('5-finish');
-    const fin = await p.evaluate(() => { const b = document.getElementById('cmFinish'); return { h1: document.querySelector('.mhead h1').textContent, dis: !!b && b.disabled, adds: (document.getElementById('cmFinAdds') || {}).textContent, why: (document.getElementById('cmFinWhy') || {}).textContent, pub: !!document.querySelector('[data-cpublish], [data-cunpublish]'), mains: document.querySelectorAll('.col .btn.primary').length }; });
-    ok(`first draft, ${tag}: the last page has one main action, Finish my guide, disabled, with what finishing adds and why it waits; no Publish or Unpublish`, fin.dis && !fin.pub && fin.mains === 1 && !!fin.adds && !!fin.why && (lang !== 'en' || (fin.h1 === 'Finish my guide' && /markets, the events, the emergency contacts and your guests’ languages/.test(fin.adds) && fin.why === 'Finishing a guide made this way comes in the next step.')), JSON.stringify(fin));
-    await p.evaluate(() => document.getElementById('cmFinish').click()); await p.click('#cmFinish', { force: true, timeout: 2000 }).catch(() => {}); await settle(p, 600);
-    ok(`first draft, ${tag}: Finish my guide queues nothing (no build, no status change, no other job)`, !calls.some(x => x.startsWith('status')) && calls.filter(x => x.startsWith('job ')).every(x => x === 'job research' || x === 'job first-draft') && row.status === 'draft', calls.join(', '));
+    const fin = await p.evaluate(() => { const b = document.getElementById('cmFinish'); return { h1: document.querySelector('.mhead h1').textContent, dis: !b || b.disabled, adds: (document.getElementById('cmFinAdds') || {}).textContent, time: (document.getElementById('cmFinTime') || {}).textContent, pub: !!document.querySelector('[data-cpublish], [data-cunpublish]'), mains: document.querySelectorAll('.col .btn.primary').length }; });
+    ok(`first draft, ${tag}: the last page has one main action, Finish my guide, ready to press, with what finishing adds and about how long it takes; no Publish or Unpublish (pressing it: group fd-finish)`, !fin.dis && !fin.pub && fin.mains === 1 && !!fin.adds && /\d/.test(fin.time || '') && (lang !== 'en' || (fin.h1 === 'Finish my guide' && /markets, the events, the emergency contacts and your guests’ languages/.test(fin.adds) && /^It takes about \d+ minutes\. You can leave this page and come back/.test(fin.time))), JSON.stringify(fin));
+    ok(`first draft, ${tag}: nothing queued or built while the host edits`, !calls.some(x => x.startsWith('status')) && calls.filter(x => x.startsWith('job ')).every(x => x === 'job research' || x === 'job first-draft') && row.status === 'draft', calls.join(', '));
     if (lang !== 'en') await everyPage(p, `first draft, ${tag}`);
     ok(`first draft, ${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
@@ -5591,6 +5590,110 @@ async function gFdPieces() {
       seen.push(...await p.evaluate(h => ['.fd-deck', '.fd-area', '.fd-known', '.fd-rev', '#fd_town', '.how-tips'].filter(s => document.querySelector(s)).map(s => h + ' ' + s), h)); }
     ok('first draft pieces, the switch off: the editor shows none of them (no deck, Your area, tips, arrival, reviews switch, town)', !seen.length, seen.join(', '));
     ok('first draft pieces, the switch off: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
+
+// ---- Finish my guide on a first draft (2 Dec 2026, editor.js cmFinish; the worker merges the draft, worker/guide-worker.mjs) ----
+// The database here plays the worker by hand, as the contract says it: the row queued by the maker, generating, then either
+// back to a draft with its draft untouched and the message, or built (a status of a build, the merged guide in every language
+// ticked, no draft, the answers without _fd). Each run: the chips, a place with no name, a failure, Finish again, success.
+const FD_FIN = env.FD_FINISH || join(SHOTS, 'fd-finish'), FD_FAIL_MSG = 'Your guide could not be finished just now. Your changes are kept.';
+const FD_KEPT = { es: 'Tus cambios se conservan', fr: 'Vos modifications sont conservées', en: 'Your changes are kept' };
+// The build screen: its title, bar, line and the line under them apart, no sideways scroll.
+const buildClear = p => p.evaluate(() => {
+  const els = [...document.querySelectorAll('#bstate h1, #bstate .cm-progw, #bstate .btick, #bstate .bclose, #bstate > p, #bstate .go-next, #bstate .bsteps li')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+  const R = els.map(e => e.getBoundingClientRect()), hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1;
+  for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) if (!els[i].contains(els[j]) && !els[j].contains(els[i]) && hit(R[i], R[j])) return `overlap: ${els[i].className || els[i].tagName} / ${els[j].className || els[j].tagName}`;
+  return !els.length ? 'nothing drawn' : document.documentElement.scrollWidth > innerWidth ? 'sideways scroll' : '';
+});
+async function gFdFinish() {
+  mkdirSync(FD_FIN, { recursive: true });
+  for (const [lang, w, h] of [['es', 1280, 860], ['es', 360, 780], ['fr', 1280, 860], ['fr', 360, 780]]) {
+    const tag = `finish, ${lang}, ${w} px`, pic = async (n, sel) => { if (lang !== 'es') return;
+      if (sel && w >= 900) { await p.$eval(sel, e => e.scrollIntoView({ block: 'center' })).catch(() => {}); await settle(p, 200); }
+      await p.screenshot({ path: join(FD_FIN, `${n}-${w}.png`), fullPage: w < 900 }); };
+    const { ctx, p, errors, rows, calls, patches } = await fdCtx(w, h, lang);
+    await fdSave(p, '?firstdraft=1'); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    const row = Object.values(rows)[0] || {}, D = () => ((row.draft || {}).content || row.content || {});   // no draft: nothing differs from the first draft
+    ok(`${tag}: the editor is on the first draft, marked`, (await fdState(p)).fd && (row.answers || {})._fd === 1);
+    // the chips: the draft's languages and the answers' the same
+    const other = lang === 'es' ? 'en' : 'de';
+    await go(p, '#guide'); await settle(p, 400);
+    await p.click(`label.chip:has(input[data-clang="${other}"])`); await settle(p, 1800);
+    await until(() => ((row.answers || {}).languages || []).includes(other) && ((D().site || {}).languages || []).includes(other), 5000);
+    ok(`${tag}: a language ticked: in the draft and in the answers the build reads, the same list`, cmpSame((row.answers || {}).languages, (D().site || {}).languages) && ((row.answers || {}).languages || []).includes(other), `${JSON.stringify((row.answers || {}).languages)} / ${JSON.stringify((D().site || {}).languages)}`);
+    await p.click(`label.chip:has(input[data-clang="${other}"])`); await settle(p, 1800);
+    await until(() => !((row.answers || {}).languages || []).includes(other), 5000);
+    ok(`${tag}: untick it and it leaves both`, cmpSame((row.answers || {}).languages, (D().site || {}).languages) && !((row.answers || {}).languages || []).includes(other), `${JSON.stringify((row.answers || {}).languages)} / ${JSON.stringify((D().site || {}).languages)}`);
+    await p.click(`label.chip:has(input[data-clang="${other}"])`); await settle(p, 1800);
+    await p.fill('[data-p="site/name"]', 'Casa acabada'); await settle(p, 1600);
+    // a place with words but no name: Finish stops, today's message, the page names the step
+    await go(p, '#restaurants'); await settle(p, 400);
+    const ri = await p.$$eval('details.cmi[data-open^="files/restaurants/items/"]', ds => ds.filter(d => /^files\/restaurants\/items\/\d+$/.test(d.dataset.open)).length), RC = `details.cmi[data-open="files/restaurants/items/${ri}"]`;
+    await p.click('[data-addit="files/restaurants/items"]'); await settle(p, 400);
+    await p.fill(RC + ' textarea[data-p$="/description"]', 'Lovely terrace'); await settle(p, 1500);
+    await go(p, '#publish'); await settle(p, 400);
+    await p.click('#cmFinish'); await settle(p, 1200);
+    const toast0 = await textNow(p, '#toast'), named = await p.$$eval('.col .sum a[href="#restaurants"]', as => as.length).catch(() => 0);
+    ok(`${tag}: a place with words but no name stops Finish with Publish's message, and the page names its step; nothing queued`, !calls.some(x => x.startsWith('status')) && named === 1 && toast0.length > 10 && (await p.evaluate(() => location.hash)) === '#publish' && !(await p.$eval('#cmFinish', b => b.disabled).catch(() => true)), `${toast0} | ${named} | ${calls.filter(x => x.startsWith('status')).join(', ')}`);
+    await go(p, '#restaurants'); await settle(p, 400);
+    if (!(await p.$(RC + '[open]'))) { await p.click(RC + ' > summary').catch(() => {}); await settle(p, 300); }
+    await p.fill(RC + ' input[data-p$="/name"]', 'Bar del Port'); await settle(p, 1500);
+    await go(p, '#publish'); await settle(p, 600);
+    const cf = await fdClear(p, '.cm-fin'); ok(`${tag}: the Finish area: nothing overlapping or cut`, !cf, cf);
+    await p.waitForSelector('#toast', { state: 'hidden', timeout: 8000 }).catch(() => {});   // the stop's toast gone: the area as the host finds it
+    await pic('1-finish', '.cm-fin');
+    // Finish: one build queued, with the guide's web address and languages, after the draft and the answers are saved
+    const n1 = patches.length;
+    await p.click('#cmFinish'); await p.waitForSelector('#bstate .cm-progw', { timeout: 8000 }).catch(() => {}); await settle(p, 800);
+    const q = patches.slice(n1), qi = q.findIndex(b => b.status === 'queued'), ans = q.slice(0, Math.max(0, qi)).reverse().find(b => b.answers);
+    ok(`${tag}: Finish queues one build: the answers sent first with the guide's web address, its languages and the mark, then status queued`, calls.filter(x => x === 'status queued').length === 1 && qi >= 0 && !!ans && ans.answers.slug === row.slug && cmpSame(ans.answers.languages, (D().site || {}).languages) && ans.answers._fd === 1 && row.status === 'queued' && (D().site || {}).name === 'Casa acabada', `${calls.filter(x => x.startsWith('status')).join(', ')} ${JSON.stringify(ans && { slug: ans.answers.slug, langs: ans.answers.languages, fd: ans.answers._fd })} ${row.slug}`);
+    ok(`${tag}: then today's build screen`, (await p.evaluate(() => location.hash)) === '#building' && !!(await p.$('#bstate .cm-progw')) && !!(await p.$('#bstate .bclose')));
+    // nothing written while it builds, even when the page has something to save
+    const nq = patches.length; Object.assign(row, { status: 'generating', message: 'Building the guide' });
+    await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('porta-onboarding-v1') || '{}'); window.dispatchEvent(new Event('pagehide')); return o; });   // the page saves what it holds (runtime.js pagehide: flush, then the account)
+    await new Promise(r => setTimeout(r, 5500)); await settle(p, 600);
+    ok(`${tag}: nothing is written to the row while it is queued or building (no answers, no draft)`, patches.length === nq, JSON.stringify(patches.slice(nq).map(b => Object.keys(b))));
+    const bc = await buildClear(p); ok(`${tag}: the build screen: nothing overlapping, no sideways scroll`, !bc, bc);
+    await pic('2-build');
+    // a failure: back to a draft, its draft untouched; a calm line in the maker's language, one way back
+    const d0 = JSON.stringify(row.draft); Object.assign(row, { status: 'draft', message: FD_FAIL_MSG });
+    await p.waitForSelector('#bstate [data-fdback]', { timeout: 12000 }).catch(() => {}); await settle(p, 600);
+    const f = await p.evaluate(() => ({ text: document.getElementById('bwrap').innerText, acts: document.querySelectorAll('#bwrap button, #bwrap a.btn, #bwrap a.go-next, #bfoot a, #bfoot button').length, bar: !!document.querySelector('#bstate .cm-progw') }));
+    ok(`${tag}: a failure: the calm message in the maker's language, one button back, never the builder's "did not work"; the draft untouched`, f.text.includes(FD_KEPT[lang]) && f.acts === 1 && !f.bar && !/did not work|No ha funcionado|n’a pas fonctionné|failed/i.test(f.text) && JSON.stringify(row.draft) === d0, JSON.stringify(f).slice(0, 300));
+    const fc = await buildClear(p); ok(`${tag}: the failure: nothing overlapping, no sideways scroll`, !fc, fc);
+    await pic('4-failure');
+    await p.click('#bstate [data-fdback]'); await p.waitForSelector('#cmFinish', { timeout: 8000 }).catch(() => {}); await settle(p, 600);
+    ok(`${tag}: the button goes back to the Finish page, still a first draft, Finish ready again`, (await p.evaluate(() => location.hash)) === '#publish' && (await fdState(p)).fd && !(await p.$eval('#cmFinish', b => b.disabled).catch(() => true)));
+    // Finish again, then built
+    await p.click('#cmFinish'); await p.waitForSelector('#bstate .cm-progw', { timeout: 8000 }).catch(() => {}); await settle(p, 800);
+    ok(`${tag}: Finish again queues the build again`, calls.filter(x => x === 'status queued').length === 2 && row.status === 'queued', calls.filter(x => x.startsWith('status')).join(', '));
+    const langs = (D().site || {}).languages, built = JSON.parse(JSON.stringify(E.content)); built.site.languages = langs; built.site.name = 'Casa acabada';
+    const done = { ...row.answers }; delete done._fd; const nb = patches.length;
+    Object.assign(row, { status: 'ready', message: null, content: built, theme: JSON.parse(JSON.stringify(E.theme || {})), draft: null, answers: done, finished_at: new Date().toISOString() });
+    await p.waitForSelector('#bstate a.go-next', { timeout: 15000 }).catch(() => {}); await settle(p, 1200);
+    const s = await p.evaluate(() => ({ mark: (JSON.parse(localStorage.getItem('porta-onboarding-v1') || '{}').A || {})._fd, link: (document.querySelector('#bstate a.go-next') || { getAttribute: () => '' }).getAttribute('href'), h1: (document.querySelector('#bstate h1') || {}).textContent }));
+    ok(`${tag}: built: the ready screen with Open my guide at its address; the mark gone on this device and in the row`, !s.mark && s.link === `/g/${row.slug}` && !('_fd' in row.answers), JSON.stringify(s));
+    const rc = await buildClear(p); ok(`${tag}: the ready screen: nothing overlapping, no sideways scroll`, !rc, rc);
+    await pic('3-ready');
+    await go(p, '#guide'); await p.waitForSelector('.mhead h1', { timeout: 8000 }).catch(() => {}); await settle(p, 1500);
+    const e = await p.evaluate(() => ({ on: !!document.getElementById('cmPill'), fdBits: [...document.querySelectorAll('#c_slug, .fd-area, .fd-deck, #cmFinish, .cm-fdl, #fd_town')].length, rail: (document.querySelector('.rail') || document.body).innerText }));
+    ok(`${tag}: the editor opens on it as on any built guide: no first-draft piece, no "Not finished yet"`, e.on && !e.fdBits && !/Aún sin terminar|Pas encore terminé|Not finished yet/.test(e.rail) && !(await fdState(p)).fd, JSON.stringify(e).slice(0, 300));
+    ok(`${tag}: after the build the answers are never sent again (the mark cannot come back)`, !patches.slice(nb).some(b => b.answers), JSON.stringify(patches.slice(nb).map(b => Object.keys(b))));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- The switch off: a built guide has no Finish, and its language chips write the draft only, as today ----
+  { const { ctx, p, errors } = await open(browser, E, 1280, 860), sent = [];
+    p.on('request', r => { if (r.method() === 'PATCH' && /\/rest\/v1\/guides/.test(r.url())) sent.push(r.postData() || ''); });
+    await p.goto('http://editor.test/#publish'); await ready(p); await settle(p, 600);
+    const pg = await p.evaluate(() => ({ fin: !!document.querySelector('#cmFinish, #cmFinTime, [data-cfinish]'), pub: !!document.querySelector('[data-cpublish]') || /Publish/.test(document.querySelector('.mhead h1').textContent) }));
+    ok('finish, the switch off: a built guide\'s last page is Publish as today, no Finish', !pg.fin && pg.pub, JSON.stringify(pg));
+    await go(p, '#guide'); await settle(p, 400);
+    const chip = await p.$$eval('input[data-clang]:not(:disabled)', is => (is[is.length - 1] || { dataset: {} }).dataset.clang || '').catch(() => '');   // the last one, ticked or not: either way a change of languages
+    if (chip) { await p.click(`label.chip:has(input[data-clang="${chip}"])`); await settle(p, 1800); }
+    ok('finish, the switch off: a language ticked or unticked saves the draft only, never the answers', !!chip && sent.some(b => b.includes('"draft"')) && !sent.some(b => b.includes('"answers"')), `${chip} ${sent.map(b => b.slice(0, 40)).join(' | ')}`);
+    ok('finish, the switch off: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
 
