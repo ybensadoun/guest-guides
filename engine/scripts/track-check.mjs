@@ -16,7 +16,7 @@ const TMP = mkdtempSync(join(tmpdir(), 'track-check-')), ID = 'test-id-not-real'
 const slug = JSON.parse(readFileSync(resolve('sites', site, 'site.json'), 'utf8')).slug;
 const build = (name, id) => {
   const out = join(TMP, name), env = { ...process.env, SITE: site };
-  delete env.GOOGLE_MAPS_BROWSER_KEY; delete env.VITE_UMAMI_ID; if (id) env.VITE_UMAMI_ID = id;
+  delete env.GOOGLE_MAPS_BROWSER_KEY; env.VITE_UMAMI_ID = id;   // empty: a build that counts nothing
   const r = spawnSync('npx', ['vite', 'build', '--config', resolve('engine/vite.config.js'), '--outDir', out, '--emptyOutDir', '--logLevel', 'error'], { stdio: 'inherit', env });
   if (r.status) throw new Error(`build ${name} failed`);
   return out;

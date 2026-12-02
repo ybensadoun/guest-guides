@@ -9,8 +9,9 @@ import { SECTIONS, SITE } from './content.js';
 import { lang } from './i18n.js';
 
 // Umami's id of the website "Hello House Guide" (public, it is in the page of every site that uses Umami).
-// Empty: no script is loaded and nothing is sent. VITE_UMAMI_ID stands in for the check (engine/scripts/track-check.mjs).
-const WEBSITE = import.meta.env.VITE_UMAMI_ID || '';
+// Empty: no script is loaded and nothing is sent. VITE_UMAMI_ID stands in for the check (engine/scripts/track-check.mjs:
+// a test id, or empty for a build that counts nothing).
+const WEBSITE = import.meta.env.VITE_UMAMI_ID ?? '3ed6fb8c-68c5-437d-96f4-e6bef550c8f7';
 // Only the live addresses count: never localhost, a test copy or a deploy preview. The script is not even asked for elsewhere.
 const HOSTS = ['hellohouse.guide', 'ca-la-kimberly.netlify.app'];
 const SCRIPT = 'https://cloud.umami.is/script.js';
