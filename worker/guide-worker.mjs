@@ -28,6 +28,7 @@ import { normSchedule, normGroups } from './hours-shape.mjs';   // a research's 
 import { appsJob, refreshApps, appsNear, appsPrompt, readApps, APPS } from './ride-apps.mjs';   // Uber, Cabify, Bolt, Freenow (find-transport, what: apps)
 import { brandsJob, refreshBrands, applyToFiles, brandsList, hsStations, brandsPrompt, readBrands } from './rail-brands.mjs';   // iryo and Ouigo on high speed stations (find-transport, what: brands)
 import { makeTranslate } from './translate.mjs';   // the translation's parts, asked side by side, a cut answer asked again in halves
+import { makeDraftLane, firstDraftJob, storageFor } from './first-draft.mjs';   // job first-draft: a guide from the answers, nothing paid, in a lane of its own
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
 const env = { ...process.env };
@@ -902,9 +903,11 @@ const placeJob = (j, jp) => placeFactsJob(j, jp, { rest, store: makeStore(rest),
 // automatic events) never run together; searches for suggestions and place facts write nothing to the guide, so they never wait.
 const RUNNING = new Map(), MAX_JOBS = 3, WRITES = k => k === 'translate' || k === 'auto-events' || k === 'find-transport';
 let STOPPING = false;   // set by SIGTERM: no new jobs or builds
+const DRAFTS = makeDraftLane({ rest, max: Math.max(1, +env.FIRST_DRAFT_AT_ONCE || 2), stopping: () => STOPPING, log, handle: (j, jp) => firstDraftJob(j, jp, { rest, log: (...a) => log(' ', ...a), ...storageFor({ url: URL_, key: KEY, fetchImpl: fetchRetry }) }) });
 async function runJobs() {
+  await DRAFTS.tick().catch(e => log('first drafts:', e.message));   // their own slots, never one of the three below
   if (STOPPING || RUNNING.size >= MAX_JOBS) return;
-  const jobs = await rest('/rest/v1/guide_jobs?select=id,guide_id,kind,langs,params&status=eq.queued&order=created_at.asc&limit=10');
+  const jobs = await rest('/rest/v1/guide_jobs?select=id,guide_id,kind,langs,params&status=eq.queued&kind=neq.first-draft&order=created_at.asc&limit=10');
   for (const j of jobs || []) {
     if (RUNNING.size >= MAX_JOBS) break;
     if (WRITES(j.kind) && [...RUNNING.values()].some(r => r.guide === j.guide_id && WRITES(r.kind))) continue;
@@ -1047,7 +1050,7 @@ if (process.argv.includes('--find')) {
 log(`Guide worker on. Database ${URL_}. Publish on build: ${AUTO_PUBLISH}. Research: ${RESEARCH}.`);
 // A server stops the worker with SIGTERM (an update, a restart): it takes nothing new and finishes what is running (a search
 // is paid for), then exits. A second SIGTERM, or Ctrl+C, stops at once: what was running starts again at the next start.
-process.on('SIGTERM', () => { if (STOPPING) process.exit(0); STOPPING = true; log(`Stopping: finishing ${RUNNING.size} job(s) and any build, taking nothing new.`); });
+process.on('SIGTERM', () => { if (STOPPING) process.exit(0); STOPPING = true; log(`Stopping: finishing ${RUNNING.size + DRAFTS.running.size} job(s) and any build, taking nothing new.`); });
 // HEARTBEAT_URL (optional, a monitoring service's ping address): pinged at most once a minute while the worker can reach
 // the database, so we hear when it stops.
 let lastBeat = 0;
@@ -1060,11 +1063,11 @@ const beat = () => { if (env.HEARTBEAT_URL && Date.now() - lastBeat > 60000) { l
   if ((areas || []).length) log(`${areas.length} area research(es) interrupted by the last stop: queued again.`);
   const built = await rest('/rest/v1/guides?status=eq.generating&select=slug', { method: 'PATCH', body: { status: 'queued', message: 'Starting again' }, headers: { Prefer: 'return=representation' } }).catch(() => []);
   if ((built || []).length) log(`${built.map(g => g.slug).join(', ')}: build interrupted by the last stop, queued again.`); }
-if (ONCE) { await tick(); while (RUNNING.size) { await Promise.all([...RUNNING.values()].map(r => r.work)); await tick(); } log('done'); }
+if (ONCE) { await tick(); while (RUNNING.size || DRAFTS.running.size) { await Promise.all([...RUNNING.values(), ...DRAFTS.running.values()].map(r => r.work)); await tick(); } log('done'); }
 else {
   const timer = setInterval(() => runJobs().catch(e => log('jobs:', e.message)), POLL);   // jobs from the editor start even while a guide is being built
   while (!STOPPING) { try { await tick(); beat(); sweepPhotos().catch(e => log('photos of deleted houses:', e.message)); } catch (e) { log('waiting, could not reach the database:', e.message); } await new Promise(r => setTimeout(r, POLL)); }
   clearInterval(timer);
-  await Promise.all([...RUNNING.values()].map(r => r.work));
+  await Promise.all([...RUNNING.values(), ...DRAFTS.running.values()].map(r => r.work));
   log('stopped'); process.exit(0);
 }

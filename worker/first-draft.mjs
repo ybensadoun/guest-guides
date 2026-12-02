@@ -2,7 +2,8 @@
 // The first draft of a guide (stage 1 of "the phone is the final guide", approved by Yohann on 2 Dec 2026): about a minute
 // after a host saves, a real guide made by the generator from what the listing and the host's answers give, with no
 // research and no translation, kept as a private draft the host then works on with the real viewer as the phone. "Finish
-// my guide" adds the research and the translation later (not here). Not called by the worker yet: first we measure.
+// my guide" adds the research and the translation later (not here). The worker runs it as the job first-draft (below,
+// firstDraftJob in its own lane, makeDraftLane); nothing queues that job yet (the maker will, behind a switch).
 //
 // What a first draft holds: what the host and the listing gave (name, texts, rooms and photos, house guide, Wi-Fi, The
 // look), plus what is free today and needs no Claude and no Google:
@@ -144,9 +145,12 @@ const fetchListingPhoto = async url => {
    assetBase          the address the row's images are read from (default: our storage's public guide-assets/<id>/)
    onPut(key)         each object that arrived; root, jobsDir: where the site and the job folders are made, waitMs: in
                       place of WAIT_MS, pause: before an upload's second try (tests)
+   onStep(name)       told where it is, 'photos' then 'writing' (the generator onwards), never awaited
+   The draft is in ONE language, the answers' own (sourceLang, else English), whatever languages they tick.
    Returns { content, theme, timings: { part: seconds }, counts, skipped }. Writes no row. */
 export async function firstDraft(g, deps = {}) {
   const t00 = Date.now(), waitMs = deps.waitMs || WAIT_MS, log = deps.log || (() => {}), rest = deps.rest, run = deps.run || runAsync, root = deps.root || ROOT;
+  const step = s => { try { if (deps.onStep) deps.onStep(s); } catch (e) {} };   // where it is: 'photos', then 'writing' (never awaited: no timing changes)
   if (typeof rest !== 'function') throw new Error('firstDraft needs rest (read only)');
   const A = { ...(g.answers || {}) }, id = g.id;
   if (!g.slug) throw new Error('This guide has no web address yet.');
@@ -163,6 +167,7 @@ export async function firstDraft(g, deps = {}) {
       timings.town = secs(t);
     }
     mkdirSync(join(job, 'src'), { recursive: true });
+    step('photos');
     const remote = (A._remote || []).filter(u => u && u.src && String(u.src).startsWith(MUSCACHE));
     const own = (A._uploads || []).filter(u => u && typeof u.path === 'string' && (u.path.startsWith(id + '/host/') || u.path.startsWith(id + '/covers/')) && /^[\w./-]+\.jpg$/.test(u.path));
     counts.listingPhotos = remote.length; counts.ownImages = own.length;
@@ -197,6 +202,10 @@ export async function firstDraft(g, deps = {}) {
       counts.photosFetched = fetched; counts.ownImagesGot = ownGot; timings.photos = secs(t0); })();
     const [taxisFound, { LA, apps }] = await Promise.all([taxisPart, launchPart, photosPart]);
     A._taxisFound = taxisFound; A._appsFound = apps; counts.taxis = taxisFound.length; counts.apps = apps.length;
+    // One language only (2 Dec 2026): the answers' own (sourceLang), whatever languages they tick. The translation into the
+    // others is made when the host finishes the guide (a later step), so the generator is handed that one language here.
+    const srcLang = LANGS.includes(A.sourceLang) ? A.sourceLang : 'en';
+    A.languages = [srcLang];
     writeFileSync(join(job, 'src/launch.json'), LA.file());
     const clean = { ...A }; delete clean._remote; delete clean._uploads;
     writeFileSync(join(job, 'src/host.json'), JSON.stringify({ answers: clean }));
@@ -207,8 +216,7 @@ export async function firstDraft(g, deps = {}) {
     if (towns.length) writeFileSync(join(job, 'src/geocode.json'), JSON.stringify(ownEntries(towns, { lat: +A.lat, lng: +A.lng })));
     counts.townsPicked = towns.length; counts.placesNotLocated = rows.length + cards.length;
     if (rows.length + cards.length) skipped.push(`${rows.length + cards.length} host place(s) not located (Google is not asked in a first draft)`);
-    const srcLang = LANGS.includes(A.sourceLang) ? A.sourceLang : 'en';
-    t = Date.now();
+    step('writing'); t = Date.now();
     await must(run, 'python3', generatorArgs(job, tmp, A, srcLang), { cwd: root });
     timings.generator = secs(t);
     if (LA.on('transport/brands')) { t = Date.now(); await brandsFromRecord(siteDir, rest, log, waitMs); timings.brands = secs(t); }
@@ -237,6 +245,87 @@ export async function firstDraft(g, deps = {}) {
   } finally {
     rmSync(job, { recursive: true, force: true }); rmSync(siteDir, { recursive: true, force: true });
   }
+}
+
+/* ---------- The worker's job first-draft (2 Dec 2026) ----------
+   The worker (its loop only: an import, one lane, the stop) calls these; this file never imports the worker. Nothing paid:
+   no Claude client and no Google key here, and the child processes (generator, check, row) get an environment with every
+   variable named like a key, a token, a secret or a password taken out, so not even a script could reach a paid service. */
+export const FIRST_DRAFT = 'first-draft';
+export const FIRST_DRAFT_AT_ONCE = 2;
+export const DRAFT_FAILED = 'Your guide could not be set up just now';
+const STEP_SAYS = { photos: 'Copying your photos', writing: 'Writing your guide' };
+const secretName = n => /KEY|TOKEN|SECRET|PASSWORD/.test(n);
+export const childEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !secretName(k)));
+const runFree = (cmd, args, o = {}) => runAsync(cmd, args, { ...o, env: childEnv() });
+
+// Our storage, as build() sends and reads it: put an image to guide-assets (upsert), get one of the host's own images.
+// fetchImpl: the worker's fetchRetry (a dropped connection tried again).
+export function storageFor({ url, key, fetchImpl = fetch }) {
+  const H = { apikey: key, Authorization: 'Bearer ' + key };
+  return {
+    put: (k, body, type) => fetchImpl(`${url}/storage/v1/object/guide-assets/${k}`, { method: 'POST', headers: { ...H, 'Content-Type': type, 'x-upsert': 'true' }, body }),
+    getOwn: async p => { const r = await fetchImpl(`${url}/storage/v1/object/guide-assets/${p}`, { headers: H }); if (!r.ok) throw new Error(`${r.status}`); return Buffer.from(await r.arrayBuffer()); },
+  };
+}
+
+/* One first-draft job. j: { id, guide_id }; jp(body): the job's row patched (never throws). deps: rest (the worker's),
+   put, getOwn (storageFor), log; draft (firstDraft, or a fake in tests), run (default: the child processes without keys),
+   and anything else firstDraft takes. The guide's row is written once, content and theme only, and only while it is still
+   a draft with no content (both in the request's own filter). Ends done, or failed with DRAFT_FAILED; never throws. */
+export async function firstDraftJob(j, jp, deps = {}) {
+  const { rest, log = () => {}, draft = firstDraft, ...more } = deps, now = () => new Date().toISOString();
+  let said = Promise.resolve();
+  const sayStep = s => { if (STEP_SAYS[s]) said = said.then(() => jp({ message: STEP_SAYS[s] })).catch(() => {}); };
+  try {
+    const g = ((await rest('/rest/v1/guides?select=id,slug,status,answers,content&id=eq.' + j.guide_id)) || [])[0];
+    const why = !g ? 'This guide is no longer there' : g.status !== 'draft' ? `This guide is ${g.status}, not a draft` : g.content != null ? 'This guide already has its content' : '';
+    if (why) { log(`  first draft not made: ${why}`); return await jp({ status: 'done', message: why + ': nothing written', result: { timings: {}, counts: {}, skipped: [why] }, finished_at: now() }); }
+    const r = await draft({ id: g.id, slug: g.slug, answers: g.answers }, { run: runFree, ...more, rest, log, onStep: sayStep });
+    const won = await rest(`/rest/v1/guides?id=eq.${g.id}&status=eq.draft&content=is.null&select=id`, { method: 'PATCH', body: { content: r.content, theme: r.theme }, headers: { Prefer: 'return=representation' } });
+    const wrote = Array.isArray(won) && won.length > 0, skipped = [...(r.skipped || [])];
+    if (!wrote) skipped.push('guide: no longer a draft without content when it was written, nothing written');
+    log(`  first draft of ${g.slug}: ${wrote ? 'written' : 'NOT written (the guide changed meanwhile)'}, ${r.timings && r.timings.total} s`);
+    await said;
+    await jp({ status: 'done', message: wrote ? 'Your guide is ready to look at' : 'Your guide had changed meanwhile: this first draft was not written', result: { timings: r.timings, counts: r.counts, skipped }, finished_at: now() });
+  } catch (e) {
+    log('  first draft FAILED:', e.message);
+    await said;
+    await jp({ status: 'failed', message: DRAFT_FAILED, finished_at: now() });
+  }
+}
+
+/* The worker's lane for first drafts: its own slots (max, FIRST_DRAFT_AT_ONCE by default), apart from the three shared
+   ones, so a first draft never waits behind a research, a translation or a build. tick() takes queued first-draft jobs,
+   claims each the way the other jobs are claimed (queued to running, only where still queued: a claim lost to another
+   worker runs nothing) and starts handle(j, jp). Nothing new is taken once stopping() is true; running holds the work
+   that is going on, which the worker waits for before it exits, as for its other jobs. */
+export function makeDraftLane({ rest, handle, max = FIRST_DRAFT_AT_ONCE, stopping = () => false, log = () => {} }) {
+  const running = new Map(); let claiming = 0;
+  const full = () => running.size + claiming >= max;
+  async function tick() {
+    if (stopping() || full()) return;
+    const jobs = await rest(`/rest/v1/guide_jobs?select=id,guide_id,kind,params&status=eq.queued&kind=eq.${FIRST_DRAFT}&order=created_at.asc&limit=10`);
+    for (const j of jobs || []) {
+      if (stopping() || full()) break;
+      if (j.kind !== FIRST_DRAFT || running.has(j.id) || [...running.values()].some(r => r.guide === j.guide_id)) continue;
+      claiming++;
+      let won = null;
+      try { won = await rest('/rest/v1/guide_jobs?id=eq.' + j.id + '&status=eq.queued', { method: 'PATCH', body: { status: 'running', message: 'Setting up your guide' }, headers: { Prefer: 'return=representation' } }); }
+      catch (e) { log('  first draft not claimed:', e.message); }
+      finally { claiming--; }
+      if (!won || !won[0]) continue;
+      log('first draft, job', String(j.id).slice(0, 8));
+      const jp = b => rest('/rest/v1/guide_jobs?id=eq.' + j.id, { method: 'PATCH', body: b, headers: { Prefer: 'return=minimal' } }).catch(() => {});
+      const work = (async () => {
+        try { await handle(j, jp); }
+        catch (e) { log('  first draft FAILED:', e.message); await jp({ status: 'failed', message: DRAFT_FAILED, finished_at: new Date().toISOString() }); }
+      })();
+      running.set(j.id, { guide: j.guide_id, kind: FIRST_DRAFT, work });
+      work.finally(() => running.delete(j.id));
+    }
+  }
+  return { tick, running };
 }
 
 /* ---------- Command line: measuring only ---------- */
