@@ -442,7 +442,7 @@ async function gate(mode0, notice, noticeOk, sheet, o = {}){
         </form>
           ${start && !sheet ? '<p class="ac-note">Free. See your guide first, then save it.</p>' : ''}
           ${start ? '' : `<div class="alt">${rec || reset ? '<button type="button" data-m="login">Back to log in</button>' : up ? 'Already have an account? <button type="button" data-m="login">Log in</button>' : `New here? <button type="button" data-m="${sheet ? 'signup' : 'start'}">${sheet ? 'Create an account' : 'Start with your listing'}</button></div><div class="alt"><button type="button" data-m="recover">Forgot password?</button>`}</div>`}
-        ${up ? '<p class="small">By creating an account you agree that we store your answers and photos to build your guide, and that we may contact you about it. <a href="/privacy/" target="_blank" rel="noopener">How we handle your data</a></p>' : ''}</section>`;
+        ${up ? '<p class="small">By creating an account you agree that we store your answers and photos to build your guide, and that we email you a few reminders about it, which you can stop at any time. <a href="/privacy/" target="_blank" rel="noopener">How we handle your data</a></p>' : ''}</section>`;
       el.className = page ? 'ac-over' : sheet ? 'only' : ''; el.style.alignItems = '';
       // The page: the app's header (Log in beside the language, its room kept while the page is Log in), then the navy card
       // with this mode's words and the panel beside the phone, then the guides made with the maker. The phone is drawn

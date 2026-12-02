@@ -1,0 +1,10 @@
+[Unit]
+Description=Reminder emails to hosts (worker/nudge.mjs): a guide not finished after 1, 3 and 7 days, and once when it goes live
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/guest-guides
+ExecStart=/usr/bin/docker compose -f worker/compose.yaml run --rm -T worker node worker/nudge.mjs --send
+TimeoutStartSec=30min
