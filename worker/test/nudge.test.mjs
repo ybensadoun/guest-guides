@@ -131,6 +131,6 @@ test('the words: every language, every email, no em-dash, no gaps, French spaces
   const r2 = await compose('r2', house({ answers: { guideName: 'Casa Sol', _draftAt: 1, _seen: ['guide'], slug: 'x', _done: { look: true }, interests: ['x'], swipes: { a: 1 } } }), { maker: 'm', unsub });
   assert.match(r2.text, /bars and restaurants/, 'r2 is about the step they stopped at');
   const r3 = await compose('r3', house(), { maker: 'https://m', unsub, founder: 'Yohann' });
-  assert.equal(r3.fromName, 'Yohann, Hello House Guide');
+  assert.equal(r3.fromName, undefined, 'every email comes from the brand alone');
   assert.match(r3.text, /https:\/\/m\/\?lang=en&e=r3/, 'buttons carry the email type');
 });

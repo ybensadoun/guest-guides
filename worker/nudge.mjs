@@ -357,7 +357,7 @@ export async function compose(type, g, { maker, unsub = k => `${maker}/unsubscri
     const html = `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:20px 16px;background:#ffffff">
 <div style="max-width:560px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1a1a1a">${body.split('\n\n').map(p => `<p style="margin:0 0 16px">${escH(p).replace(escH(link), `<a href="${escH(link)}" style="color:#1D4FA0">${escH(link.replace(/^https?:\/\//, '').replace(/\?.*$/, ''))}</a>`)}</p>`).join('')}
 <p style="margin:28px 0 0;font-size:12px;line-height:18px;color:#777">${escH(fill(w.foot, v))}<br>${stops.map(([h, t]) => `<a href="${escH(h)}" style="color:#777">${escH(t)}</a>`).join(' · ')}</p></div></body></html>`;
-    return { subject, text: `${body}\n\n${footText}`, html, lang: l, fromName: `${founder}, ${brand}` };
+    return { subject, text: `${body}\n\n${footText}`, html, lang: l };   // the sender stays the brand (Yohann, 2 Dec 2026: no "Yohann from ...")
   }
 
   const steps = () => `<div style="margin:22px 0 8px;font-family:${SANS};font-size:14px;font-weight:600;color:${C.ink}">${escH(fill(w.prog, v))}</div>
