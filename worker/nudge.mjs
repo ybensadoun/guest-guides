@@ -6,7 +6,8 @@
 //            phone, it says to finish on a computer
 //   r1       the next day or so, at least 3 hours after the host last worked on it: the steps left, the next one marked
 //   r2       2 days after r1: about the very step they stopped at, why it matters to guests
-//   r3       3.5 days after r2: a short plain note from Yohann, "anything in the way? reply", the last one
+//   r3       3.5 days after r2: a short plain note from the team, "anything in the way? reply", the last one (Yohann,
+//            2 Dec 2026: no person's name anywhere, "who are these people?")
 //   live     at once after the first publish: the link, a message to paste for guests (their language, and English),
 //            the QR code to print, attached
 //   share    5 days after live: did the guide reach your guests? where to put the link
@@ -30,7 +31,7 @@
 // Settings (the worker's env file): RESEND_API_KEY, REPORT_EMAIL, NUDGE_LIVE, BRAND_NAME (default Hello House Guide),
 // MAIL_DOMAIN (the sender is then BRAND_NAME <info@MAIL_DOMAIN>, replies go there too; without it Resend's own sender,
 // which only delivers to the Resend account's address), NUDGE_FROM and NUDGE_REPLY_TO (to override either), NUDGE_SINCE,
-// MAKER_URL (default https://hellohouse.guide), FOUNDER_NAME (default Yohann: who signs the last reminder).
+// MAKER_URL (default https://hellohouse.guide).
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -146,8 +147,8 @@ const W = {
     r1s: '{house}: {n} steps to finish your guide', r1s0: '{house}: your guide is ready to publish', r1h: 'Your guide is almost ready',
     r1l: 'What is left are the answers only you know.',
     r2s: '{house}: next, {first}', r2h: 'One step at a time', r2l: 'Pick up where you left off. Next: {first}.',
-    r3s: '{house}: can I help?',
-    r3: 'Hi,\n\nI am {founder}, I make {brand}. Your guide for {house} is almost there: {state}.\n\nIs something in the way? Reply to this email and tell me. I read every answer, and it helps me make the maker better.\n\nOr finish it now: {link}\n\n{founder}',
+    r3s: '{house}: can we help?',
+    r3: 'Hi,\n\nYour guide for {house} is almost there: {state}.\n\nIs something in the way? Reply to this email and tell us. We read every answer, and it helps us make {brand} better.\n\nOr finish it now: {link}\n\nThe {brand} team',
     r3state: '{n} steps left, the next one is {first}', r3state0: 'it is all filled in, only publishing is left',
     zl: 'Everything is filled in. One step left: publish it, then share the link with your guests.',
     lives: 'Your guide for {house} is live', liveh: '{house} is live!', livel: 'Everything your guests need, in one link. Send it before they arrive.',
@@ -180,8 +181,8 @@ const W = {
     r1s: '{house}: {n} pasos para terminar tu guía', r1s0: '{house}: tu guía está lista para publicar', r1h: 'Tu guía está casi lista',
     r1l: 'Solo faltan las respuestas que solo tú sabes.',
     r2s: '{house}: ahora, {first}', r2h: 'Paso a paso', r2l: 'Sigue donde lo dejaste. Siguiente: {first}.',
-    r3s: '{house}: ¿te echo una mano?',
-    r3: 'Hola:\n\nSoy {founder}, hago {brand}. Tu guía de {house} está casi lista: {state}.\n\n¿Hay algo que te frena? Responde a este correo y cuéntamelo. Leo todas las respuestas y me ayudan a mejorar la herramienta.\n\nO termínala ahora: {link}\n\n{founder}',
+    r3s: '{house}: ¿te echamos una mano?',
+    r3: 'Hola:\n\nTu guía de {house} está casi lista: {state}.\n\n¿Hay algo que te frena? Responde a este correo y cuéntanoslo. Leemos todas las respuestas y nos ayudan a mejorar {brand}.\n\nO termínala ahora: {link}\n\nEl equipo de {brand}',
     r3state: 'faltan {n} pasos, el siguiente es {first}', r3state0: 'está todo rellenado, solo falta publicarla',
     zl: 'Todo está rellenado. Solo falta publicarla y compartir el enlace con tus huéspedes.',
     lives: '¡Tu guía de {house} ya está publicada!', liveh: '¡{house} ya está en línea!', livel: 'Todo lo que tus huéspedes necesitan, en un enlace. Envíalo antes de que lleguen.',
@@ -214,8 +215,8 @@ const W = {
     r1s: '{house}: {n} passos per acabar la guia', r1s0: '{house}: la guia ja es pot publicar', r1h: 'La teva guia és gairebé a punt',
     r1l: 'Només falten les respostes que només saps tu.',
     r2s: '{house}: ara, {first}', r2h: 'Pas a pas', r2l: 'Continua on ho vas deixar. Següent: {first}.',
-    r3s: '{house}: et dono un cop de mà?',
-    r3: 'Hola,\n\nSóc en {founder}, faig {brand}. La guia de {house} és gairebé a punt: {state}.\n\nHi ha alguna cosa que t’atura? Respon aquest correu i explica-m’ho. Llegeixo totes les respostes i m’ajuden a millorar l’eina.\n\nO acaba-la ara: {link}\n\n{founder}',
+    r3s: '{house}: et donem un cop de mà?',
+    r3: 'Hola,\n\nLa guia de {house} és gairebé a punt: {state}.\n\nHi ha alguna cosa que t’atura? Respon aquest correu i explica-ns-ho. Llegim totes les respostes i ens ajuden a millorar {brand}.\n\nO acaba-la ara: {link}\n\nL’equip de {brand}',
     r3state: 'falten {n} passos, el següent és {first}', r3state0: 'està tot emplenat, només falta publicar-la',
     zl: 'Tot està emplenat. Només falta publicar-la i compartir l’enllaç amb els teus hostes.',
     lives: 'La guia de {house} ja està publicada!', liveh: '{house} ja és en línia!', livel: 'Tot el que els teus hostes necessiten, en un enllaç. Envia’l abans que arribin.',
@@ -248,8 +249,8 @@ const W = {
     r1s: `{house}${NB}: {n} étapes pour finir votre guide`, r1s0: `{house}${NB}: votre guide est prêt à publier`, r1h: 'Votre guide est presque prêt',
     r1l: 'Il ne reste que les réponses que vous seul connaissez.',
     r2s: `{house}${NB}: maintenant, {first}`, r2h: 'Une étape à la fois', r2l: `Reprenez là où vous vous êtes arrêté. Ensuite${NB}: {first}.`,
-    r3s: `{house}${NB}: je peux vous aider${NN}?`,
-    r3: `Bonjour,\n\nJe suis {founder}, je fais {brand}. Votre guide pour {house} est presque prêt${NB}: {state}.\n\nQuelque chose vous bloque${NN}? Répondez à cet e-mail pour me le dire. Je lis toutes les réponses, et elles m’aident à améliorer l’outil.\n\nOu finissez-le maintenant${NB}: {link}\n\n{founder}`,
+    r3s: `{house}${NB}: pouvons-nous vous aider${NN}?`,
+    r3: `Bonjour,\n\nVotre guide pour {house} est presque prêt${NB}: {state}.\n\nQuelque chose vous bloque${NN}? Répondez à cet e-mail pour nous le dire. Nous lisons toutes les réponses, et elles nous aident à améliorer {brand}.\n\nOu finissez-le maintenant${NB}: {link}\n\nL’équipe {brand}`,
     r3state: 'il reste {n} étapes, la prochaine est {first}', r3state0: 'tout est rempli, il ne reste qu’à le publier',
     zl: 'Tout est rempli. Il ne reste qu’à le publier, puis à partager le lien avec vos voyageurs.',
     lives: `Votre guide pour {house} est en ligne${NN}!`, liveh: `{house} est en ligne${NN}!`, livel: 'Tout ce dont vos voyageurs ont besoin, en un lien. Envoyez-le avant leur arrivée.',
@@ -341,23 +342,23 @@ async function qrGif(url) {
 }
 
 // One email: { subject, text, html, lang, attach?, fromName? }. maker: the maker's address; unsub(kind): this account's
-// link to stop 'reminders' or 'all'; brand: the product's name; founder: who signs the last reminder.
-export async function compose(type, g, { maker, unsub = k => `${maker}/unsubscribe/?k=${k}`, brand = 'Hello House Guide', founder = 'Yohann', qr = true }) {
+// link to stop 'reminders' or 'all'; brand: the product's name.
+export async function compose(type, g, { maker, unsub = k => `${maker}/unsubscribe/?k=${k}`, brand = 'Hello House Guide', qr = true }) {
   const a = g.answers || {}, l = lang(a), w = W[l];
   const leftSteps = stepsLeft(a), left = leftSteps.map(s => tr(s.title, l)), total = STEPS.length + 1, doneN = STEPS.length - left.length;
-  const v = { house: String(a.guideName || '').trim() || w.house, n: left.length, first: left[0] || w.publish, url: `${maker}/g/${g.slug}`, d: doneN, t: total, brand, founder };
+  const v = { house: String(a.guideName || '').trim() || w.house, n: left.length, first: left[0] || w.publish, url: `${maker}/g/${g.slug}`, d: doneN, t: total, brand };
   const col = l === 'fr' ? NB + ':' : ':';
   const link = `${maker}/?lang=${l}&e=${type}`;
   const stops = REMINDERS.has(type) ? [[unsub('reminders'), w.stopr], [unsub('all'), w.stopa]] : [[unsub('all'), w.stopa]];
   const footText = `--\n${fill(w.foot, v)}\n${stops.map(([h, t]) => `${t}${col} ${h}`).join('\n')}\n`;
 
-  if (type === 'r3') {   // the plain note from the founder
+  if (type === 'r3') {   // the plain note, from the team
     v.state = fill(left.length ? w.r3state : w.r3state0, v); v.link = link;
     const body = fill(w.r3, v), subject = fill(w.r3s, v);
     const html = `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:20px 16px;background:#ffffff">
 <div style="max-width:560px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1a1a1a">${body.split('\n\n').map(p => `<p style="margin:0 0 16px">${escH(p).replace(escH(link), `<a href="${escH(link)}" style="color:#1D4FA0">${escH(link.replace(/^https?:\/\//, '').replace(/\?.*$/, ''))}</a>`)}</p>`).join('')}
 <p style="margin:28px 0 0;font-size:12px;line-height:18px;color:#777">${escH(fill(w.foot, v))}<br>${stops.map(([h, t]) => `<a href="${escH(h)}" style="color:#777">${escH(t)}</a>`).join(' · ')}</p></div></body></html>`;
-    return { subject, text: `${body}\n\n${footText}`, html, lang: l };   // the sender stays the brand (Yohann, 2 Dec 2026: no "Yohann from ...")
+    return { subject, text: `${body}\n\n${footText}`, html, lang: l };   // the sender stays the brand (Yohann, 2 Dec 2026: no person's name)
   }
 
   const steps = () => `<div style="margin:22px 0 8px;font-family:${SANS};font-size:14px;font-weight:600;color:${C.ink}">${escH(fill(w.prog, v))}</div>
@@ -449,7 +450,7 @@ async function main() {
   const SEND = argv.includes('--send'), PREVIEW = argv.includes('--preview');
   const LIVE = env.NUDGE_LIVE === '1', maker = (env.MAKER_URL || 'https://hellohouse.guide').replace(/\/$/, '');
   const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
-  const brand = env.BRAND_NAME || 'Hello House Guide', founder = env.FOUNDER_NAME || 'Yohann', domain = (env.MAIL_DOMAIN || '').trim();
+  const brand = env.BRAND_NAME || 'Hello House Guide', domain = (env.MAIL_DOMAIN || '').trim();
   const fromAddr = domain ? `info@${domain}` : 'onboarding@resend.dev';
   const replyTo = env.NUDGE_REPLY_TO || (domain ? `info@${domain}` : '');
   const since = env.NUDGE_SINCE ? Date.parse(env.NUDGE_SINCE) : SINCE;
@@ -475,7 +476,7 @@ async function main() {
     const pslug = env.PREVIEW_SLUG || 'ca-la-kimberly';
     for (const [type, extra] of cases) {
       const g = { slug: pslug, status: 'draft', created_at: new Date().toISOString(), answers: { ...base, ...extra } };
-      const m = await compose(type, g, { maker, brand, founder, unsub: k => `${maker}/unsubscribe/?t=preview&k=${k}&lang=${lg}` });
+      const m = await compose(type, g, { maker, brand, unsub: k => `${maker}/unsubscribe/?t=preview&k=${k}&lang=${lg}` });
       await email(env.REPORT_EMAIL, { ...m, subject: `[preview ${lg} ${type}${extra._dev ? ' ' + extra._dev : ''}] ${m.subject}` }, `${maker}/unsubscribe/?t=preview&k=all`);
       log('preview sent:', lg, type, m.subject);
       await new Promise(r => setTimeout(r, 600));   // Resend: 2 requests a second
@@ -520,7 +521,7 @@ async function main() {
       if (!tok) { log('no unsubscribe token, skipped:', guide.slug || guide.id); failed++; continue; }
     }
     const l = lang(guide.answers || {}), unsub = k => `${maker}/unsubscribe/?t=${tok || 'TOKEN'}&k=${k}&lang=${l}`;
-    const m = await compose(type, guide, { maker, brand, founder, unsub });
+    const m = await compose(type, guide, { maker, brand, unsub });
     const to = LIVE ? user.email : env.REPORT_EMAIL;
     log(`${type} ${m.lang} ${guide.slug || guide.id}: "${m.subject}"`);
     if (!SEND) continue;
