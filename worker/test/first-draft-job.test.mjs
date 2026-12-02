@@ -94,7 +94,7 @@ function guideDb(guide, { patchAnswer } = {}) {
 }
 const fakeDraft = (calls = []) => async (g, d) => { calls.push({ g, d }); d.onStep('photos'); d.onStep('writing');
   return { content: { site: { slug: g.slug } }, theme: { world: 'sea' }, timings: { total: 7.1 }, counts: { images: 16 }, skipped: ['upload: not asked'] }; };
-const draftRow = (o = {}) => ({ id: ID, slug: 'test-house', status: 'draft', answers: { lat: 41, lng: 1, sourceLang: 'es', languages: ['es', 'en', 'fr'] }, content: null, ...o });
+const draftRow = (o = {}) => ({ id: ID, slug: 'test-house', status: 'draft', answers: { lat: 41, lng: 1, sourceLang: 'es', languages: ['es', 'en', 'fr'] }, content: {}, ...o });   // as the database keeps a new house: an empty object, never null
 
 test('job: the PATCH carries exactly content and theme, with both conditions in its address; done with timings and counts', async () => {
   const D = guideDb(draftRow()), calls = [];
@@ -103,7 +103,7 @@ test('job: the PATCH carries exactly content and theme, with both conditions in 
   assert.equal(D.writes.length, 1);
   const w = D.writes[0], u = new URL('https://x' + w.path);
   assert.equal(u.pathname, '/rest/v1/guides');
-  assert.equal(u.searchParams.get('id'), 'eq.' + ID); assert.equal(u.searchParams.get('status'), 'eq.draft'); assert.equal(u.searchParams.get('content'), 'is.null');
+  assert.equal(u.searchParams.get('id'), 'eq.' + ID); assert.equal(u.searchParams.get('status'), 'eq.draft'); assert.equal(u.searchParams.get('content->site'), 'is.null'); assert.equal(u.searchParams.get('content'), null);
   assert.deepEqual(Object.keys(w.body).sort(), ['content', 'theme']);
   assert.deepEqual(w.body, { content: { site: { slug: 'test-house' } }, theme: { world: 'sea' } });
   // The draft got the worker's rest, its put, the steps; the answers as read.
@@ -112,6 +112,14 @@ test('job: the PATCH carries exactly content and theme, with both conditions in 
   const end = D.job.at(-1);
   assert.equal(end.status, 'done'); assert.equal(end.message, 'Your guide is ready to look at'); assert.ok(end.finished_at);
   assert.deepEqual(end.result, { timings: { total: 7.1 }, counts: { images: 16 }, skipped: ['upload: not asked'] });
+});
+
+test('job: a new house as the database keeps it (content an empty object) and one with null are both written', async () => {
+  for (const c of [{}, null]) {
+    const D = guideDb(draftRow({ content: c })), calls = [];
+    await firstDraftJob({ id: 'j1', guide_id: ID }, D.jp, { rest: D.rest, draft: fakeDraft(calls), put: async () => ({ ok: true }) });
+    assert.equal(calls.length, 1, 'the draft is made'); assert.equal(D.writes.length, 1, 'and written once');
+  }
 });
 
 test('job: a PATCH that changed no row is said in the message', async () => {

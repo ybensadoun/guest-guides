@@ -829,7 +829,7 @@ const FD_SAYS = { 'Setting up your guide': 'Setting up your guide…', 'Copying 
 const fdLine = () => FD.st === 'wait' ? FD_SAYS[FD.msg] || FD_SAYS['Setting up your guide'] : '';   // start.js yoursText
 const fdHere = () => history.replaceState(null, '', location.pathname + location.search + '#yours');
 // A new house, just attached, from a listing read: the only kind that gets a first draft.
-const fdFits = () => ACCT_NEW && !!GUIDE && GUIDE.status === 'draft' && !GUIDE.content && !!(A._draftAt && A.listingUrl && A.lat && A.lng);
+const fdFits = () => ACCT_NEW && !!GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && !!(A._draftAt && A.listingUrl && A.lat && A.lng);
 async function fdStart(){
   FD.st = 'wait'; FD.msg = ''; FD.t0 = Date.now(); fdHere();
   A._fd = 1; queueSave();   // first, so that any save of the answers from now on carries the mark
@@ -914,7 +914,7 @@ async function accountBoot(){
   if ((!CM.on || CM.fd) && GUIDE && GUIDE.status === 'draft' && !A._researchJob) researchStart();   // the full research, now that the guide has an account (a first draft is a draft too)
   // The first draft (above): a new house with the switch on, or a reload while its job was on its way (the mark, no content yet).
   if (!CM.on && fdOn() && fdFits()) fdStart();
-  else if (!CM.on && GUIDE && GUIDE.status === 'draft' && !GUIDE.content && A._fd && A._house === GUIDE.id) fdResume();
+  else if (!CM.on && GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && A._fd && A._house === GUIDE.id) fdResume();
   if (!document.querySelector('.logoutTop')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'logoutTop'; b.textContent = 'Log out'; acctBar().appendChild(b); }
   acctHouses();
 }

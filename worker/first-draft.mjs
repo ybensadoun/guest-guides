@@ -272,17 +272,21 @@ export function storageFor({ url, key, fetchImpl = fetch }) {
 /* One first-draft job. j: { id, guide_id }; jp(body): the job's row patched (never throws). deps: rest (the worker's),
    put, getOwn (storageFor), log; draft (firstDraft, or a fake in tests), run (default: the child processes without keys),
    and anything else firstDraft takes. The guide's row is written once, content and theme only, and only while it is still
-   a draft with no content (both in the request's own filter). Ends done, or failed with DRAFT_FAILED; never throws. */
+   a draft with no content, that is no site in it (both in the request's own filter). Ends done, or failed with DRAFT_FAILED; never throws. */
+// A house with no content yet: the database keeps an empty object there, never null (the column's default), and a guide's
+// content always has its site. The same question in the request's own filter, so nothing written meanwhile is overwritten.
+export const hasContent = c => !!(c && typeof c === 'object' && c.site);
+export const NO_CONTENT = 'content-%3Esite=is.null';   // content->site is null: true for {} and for null
 export async function firstDraftJob(j, jp, deps = {}) {
   const { rest, log = () => {}, draft = firstDraft, ...more } = deps, now = () => new Date().toISOString();
   let said = Promise.resolve();
   const sayStep = s => { if (STEP_SAYS[s]) said = said.then(() => jp({ message: STEP_SAYS[s] })).catch(() => {}); };
   try {
     const g = ((await rest('/rest/v1/guides?select=id,slug,status,answers,content&id=eq.' + j.guide_id)) || [])[0];
-    const why = !g ? 'This guide is no longer there' : g.status !== 'draft' ? `This guide is ${g.status}, not a draft` : g.content != null ? 'This guide already has its content' : '';
+    const why = !g ? 'This guide is no longer there' : g.status !== 'draft' ? `This guide is ${g.status}, not a draft` : hasContent(g.content) ? 'This guide already has its content' : '';
     if (why) { log(`  first draft not made: ${why}`); return await jp({ status: 'done', message: why + ': nothing written', result: { timings: {}, counts: {}, skipped: [why] }, finished_at: now() }); }
     const r = await draft({ id: g.id, slug: g.slug, answers: g.answers }, { run: runFree, ...more, rest, log, onStep: sayStep });
-    const won = await rest(`/rest/v1/guides?id=eq.${g.id}&status=eq.draft&content=is.null&select=id`, { method: 'PATCH', body: { content: r.content, theme: r.theme }, headers: { Prefer: 'return=representation' } });
+    const won = await rest(`/rest/v1/guides?id=eq.${g.id}&status=eq.draft&${NO_CONTENT}&select=id`, { method: 'PATCH', body: { content: r.content, theme: r.theme }, headers: { Prefer: 'return=representation' } });
     const wrote = Array.isArray(won) && won.length > 0, skipped = [...(r.skipped || [])];
     if (!wrote) skipped.push('guide: no longer a draft without content when it was written, nothing written');
     log(`  first draft of ${g.slug}: ${wrote ? 'written' : 'NOT written (the guide changed meanwhile)'}, ${r.timings && r.timings.total} s`);

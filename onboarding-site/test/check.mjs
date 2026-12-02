@@ -61,8 +61,8 @@ E.draft = null; if (E.content.private) E.content.private = {};
 // answers come from has one since 14 Nov 2026).
 const a = { ...B0.answers, _done: { listing: true }, _seen: [], _savedAt: Date.now(), _acct: B0.owner };
 for (const k of ['_sentAt', '_last', 'wifiName', 'wifiPassword', 'wifiNote', 'rubbishMode', 'hostPhone', 'arrival', 'swipes', 'favDo', 'favourites', 'world', 'worldOwn', 'worldSrc', 'colorsFrom']) delete a[k];
-const B = { id: B0.id, owner: B0.owner, answers: a, status: 'draft', slug: B0.slug, origin: null, content: null, theme: null, draft: null };
-const N = { id: B0.id, owner: B0.owner, answers: { _savedAt: Date.now(), _acct: B0.owner }, status: 'draft', slug: null, origin: null, content: null, theme: null, draft: null };
+const B = { id: B0.id, owner: B0.owner, answers: a, status: 'draft', slug: B0.slug, origin: null, content: {}, theme: {}, draft: null };
+const N = { id: B0.id, owner: B0.owner, answers: { _savedAt: Date.now(), _acct: B0.owner }, status: 'draft', slug: null, origin: null, content: {}, theme: {}, draft: null };
 const photos = (B0.answers._remote || []).map(u => u.src).filter(Boolean).slice(0, 12), A0 = B0.answers;
 const PAGE = { ok: true, stage: 'page', site: 'airbnb', source: 'page', title: 'Home in ' + (A0.town || 'town'), pageTitle: (A0.placeName || 'Test house') + ' - Houses for Rent - Airbnb', cover: photos[0], photos, photoRooms: photos.map(() => null), photoCaps: photos.map(() => ''), rating: { avg: 4.9, count: 31 }, lat: A0.lat, lng: A0.lng, src: { text: 'listing text', title: 'x', photos } };
 const WRITE = { ok: true, source: 'page', site: 'airbnb', draft: { placeName: A0.placeName, town: A0.town, region: A0.region, propertyType: A0.propertyType, bedrooms: A0.bedrooms, checkIn: A0.checkIn || '16:00', checkOut: A0.checkOut || '11:00', houseRules: A0.houseRules, amenities: A0.amenities, tagline: A0.tagline, welcome: A0.welcome, toConfirm: ['Your Wi-Fi'] }, amenityItems: [{ c: '7', t: 'Piscina descubierta privada' }, { c: '33', t: 'Lavadora' }, { c: 'sv12', t: 'Vistas a la montaña' }, { c: '', t: 'Trampolín' }], photos, cover: photos[0], lat: A0.lat, lng: A0.lng, report: { assistant: 'ok' } };
@@ -115,7 +115,7 @@ async function open(browser, G, w, h, stored = {}, listing = null, more = {}) { 
     if (u.pathname.startsWith('/auth/v1/user')) return json(route, { id: G.owner, email: 'test@example.org' });
     if (u.pathname === '/rest/v1/rpc/slug_check') return slugAnswer(route, JSON.parse(req.postData() || '{}'), ctx.taken);
     if (u.pathname.startsWith('/rest/v1/guides') && req.method() === 'GET')
-      return json(route, /select=id(%2C|,)slug/.test(u.search) ? [{ id: G.id, slug: G.slug, status: G.status, origin: G.origin, name: G.content && G.content.site.name }] : [G]);
+      return json(route, /select=id(%2C|,)slug/.test(u.search) ? [{ id: G.id, slug: G.slug, status: G.status, origin: G.origin, name: ((G.content || {}).site || {}).name }] : [G]);
     return json(route, u.pathname.startsWith('/auth/') ? {} : []);   // saving, jobs: accepted, kept nowhere
   });
   const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
@@ -1475,7 +1475,7 @@ async function gHouses() {
       if (u.origin === SB && u.pathname.startsWith('/rest/v1/guides')) {
         if (req.method() === 'POST') { const r = { id: '00000000-0000-0000-0000-0000000000ad', owner: E.owner, answers: {}, status: 'draft', slug: null, origin: null, content: null, theme: null, draft: null }; rows[r.id] = r; return json(route, [r]); }
         if (req.method() !== 'GET') return json(route, []);
-        if (/select=id(%2C|,)slug/.test(u.search)) return json(route, Object.values(rows).map(r => ({ id: r.id, slug: r.slug, status: r.status, origin: r.origin, name: r.content && r.content.site.name })));
+        if (/select=id(%2C|,)slug/.test(u.search)) return json(route, Object.values(rows).map(r => ({ id: r.id, slug: r.slug, status: r.status, origin: r.origin, name: ((r.content || {}).site || {}).name })));
         const id = (u.search.match(/id=eq\.([0-9a-f-]+)/) || [])[1]; return json(route, rows[id] ? [rows[id]] : []);
       }
       if (u.origin === SB) return json(route, u.pathname.startsWith('/auth/') ? {} : []);
@@ -1503,7 +1503,7 @@ async function gHouses() {
         if (req.method() === 'DELETE') { const r = rows[id]; delete rows[id]; calls.push('delete ' + id); return json(route, r ? [r] : []); }
         if (req.method() === 'POST') { const r = { ...draft(9), answers: {} }; rows[r.id] = r; return json(route, [r]); }
         if (req.method() !== 'GET') return json(route, []);
-        if (/select=id(%2C|,)slug/.test(u.search)) return json(route, Object.values(rows).map(r => ({ id: r.id, slug: r.slug, status: r.status, origin: r.origin, name: r.content && r.content.site.name, place: r.answers && r.answers.placeName })));
+        if (/select=id(%2C|,)slug/.test(u.search)) return json(route, Object.values(rows).map(r => ({ id: r.id, slug: r.slug, status: r.status, origin: r.origin, name: ((r.content || {}).site || {}).name, place: r.answers && r.answers.placeName })));
         return json(route, rows[id] ? [rows[id]] : []);
       }
       if (u.origin === SB) return json(route, u.pathname.startsWith('/auth/') ? {} : []);
@@ -5319,7 +5319,7 @@ const fdCtx = async (w, h, lang, o = {}) => {
   if (o.row) rows[o.row.id] = { ...o.row, owner: FD_UID };
   const job = { status: 'queued', message: null, created_at: null, guide: null, n: 0, steps: FD_STEPS[o.job || 'done'] };
   const step = () => { if (ctx.hold && job.n >= ctx.hold) return; job.n = Math.min(job.n + 1, job.steps.length - 1); [job.status, job.message] = job.steps[job.n];
-    if (job.status === 'done' && rows[job.guide] && !rows[job.guide].content) Object.assign(rows[job.guide], { content: fdContent(lang), theme: JSON.parse(JSON.stringify(E.theme || {})) }); };
+    if (job.status === 'done' && rows[job.guide] && !(rows[job.guide].content || {}).site) Object.assign(rows[job.guide], { content: fdContent(lang), theme: JSON.parse(JSON.stringify(E.theme || {})) }); };
   const session = o.session ? JSON.stringify({ access_token: 'tk', refresh_token: 'rt', expires_at: Math.floor(Date.now() / 1000) + 86400, user: { id: FD_UID, email: 'visitor@example.org' } }) : null;
   await ctx.addInitScript(([lang, seed, session]) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); if (lang) localStorage.setItem('porta-lang-v1', lang); if (seed) localStorage.setItem('porta-onboarding-v1', seed); if (session) localStorage.setItem('porta-auth-v1', session); }, [lang, o.seed || null, session]);
   await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
@@ -5346,7 +5346,7 @@ const fdCtx = async (w, h, lang, o = {}) => {
     }
     if (u.pathname.startsWith('/rest/v1/guides')) {
       const id = (u.search.match(/id=eq\.([0-9a-f-]+)/) || [])[1];
-      if (req.method() === 'POST') { const b = JSON.parse(req.postData() || '{}'), r = { id: '00000000-0000-0000-0000-0000000fd10' + Object.keys(rows).length, owner: FD_UID, answers: b.answers || {}, status: 'draft', slug: null, origin: null, content: null, theme: null, draft: null }; rows[r.id] = r; calls.push('new house'); return json(route, [r]); }
+      if (req.method() === 'POST') { const b = JSON.parse(req.postData() || '{}'), r = { id: '00000000-0000-0000-0000-0000000fd10' + Object.keys(rows).length, owner: FD_UID, answers: b.answers || {}, status: 'draft', slug: null, origin: null, content: {}, theme: {}, draft: null }; rows[r.id] = r; calls.push('new house'); return json(route, [r]); }
       if (req.method() === 'PATCH') { const b = JSON.parse(req.postData() || '{}'); patches.push(b); if ('status' in b) calls.push('status ' + b.status);
         if (b.slug && ctx.taken.has(b.slug)) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'duplicate key value violates unique constraint' }) });
         if (rows[id]) Object.assign(rows[id], b); return json(route, rows[id] ? [rows[id]] : []); }
@@ -5456,7 +5456,7 @@ async function gFirstDraft() {
     ok('first draft, a host without the switch: no job, no mark, the first step as today', !calls.includes('job first-draft') && !calls.includes('look') && s.hash === '#guide' && s.builder && !s.on && !s.mark && !('_fd' in ((Object.values(rows)[0] || {}).answers || {})), `${calls.join(', ')} ${JSON.stringify(s)}`);
     ok('first draft, a host without the switch: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
-  { const row = { id: '00000000-0000-0000-0000-0000000fd0e1', status: 'draft', slug: 'an-old-house', origin: null, content: null, theme: null, draft: null, answers: { ...B.answers, _acct: FD_UID, _savedAt: Date.now() } };
+  { const row = { id: '00000000-0000-0000-0000-0000000fd0e1', status: 'draft', slug: 'an-old-house', origin: null, content: {}, theme: {}, draft: null, answers: { ...B.answers, _acct: FD_UID, _savedAt: Date.now() } };
     const { p, ctx, errors, calls } = await fdCtx(1280, 860, 'en', { row, session: true });
     await p.goto('http://editor.test/?firstdraft=1'); await p.waitForSelector('.mhead h1', { timeout: 15000 }).catch(() => {}); await settle(p, 2000);
     const s = await fdState(p);
