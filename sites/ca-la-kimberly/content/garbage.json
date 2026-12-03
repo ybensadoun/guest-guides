@@ -1,5 +1,5 @@
 {
-  "_doc": "Garbage section. Collection is door to door, in the morning from collectionTime. fractions[].days are collection mornings (mon..sun); the app shows them the evening before. bin = which bin it goes out in: grey (big municipal bin), brown (small organic bin), red (sanitary bin), street (container on the street). items[] are map points (spot shape, see restaurants.json).",
+  "_doc": "Garbage section. Collection is door to door, in the morning from collectionTime. fractions[] are the kinds of rubbish: days are collection mornings (mon..sun), the app shows them the evening before; all seven days = a bin that goes out every evening; inside: true = kept in the house, never put out (its bin names where); bin = a key of bins (the bin's name, no article); color (optional) = one of engine/src/modules/garbage/colors.js. items[] are map points (spot shape, see restaurants.json): an id that is a kind's id is that kind's place, any other is a row with its hours at the end. centre = a paragraph on the recycling centre. Rules: engine/src/modules/garbage/README.md.",
   "collectionTime": "06:00",
   "bins": {
     "grey": {
@@ -194,6 +194,7 @@
     {
       "id": "kitchen",
       "bin": "kitchen",
+      "inside": true,
       "days": [],
       "name": {
         "en": "Used oil and batteries",
@@ -363,7 +364,7 @@
       ]
     }
   ],
-  "deixalleria": {
+  "centre": {
     "en": "For anything else, the municipal recycling centre (deixalleria) is about 2 km away, on Camí de Gosch. Anyone can use it during opening hours.",
     "es": "Para todo lo demás, el punto limpio municipal (deixalleria) está a unos 2 km, en el Camí de Gosch. Cualquiera puede usarlo en horario de apertura.",
     "fr": "Pour tout le reste, la déchetterie municipale (deixalleria) est à environ 2 km, Camí de Gosch. Tout le monde peut y aller pendant les heures d'ouverture.",

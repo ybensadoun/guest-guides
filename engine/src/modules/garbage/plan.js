@@ -43,11 +43,6 @@ export function readGarbage(g) {
   return { kinds, daily: kinds.filter(f => f.daily), containersOnly: out.length > 0 && !collected.length,
     allDaily: collected.length > 0 && collected.every(f => f.daily), centre: (g && g.centre) || null };
 }
-// Temporary, until Ca La Kimberly's row is moved to the shape (main conversation): its file says a kind kept in the house
-// with the bin "kitchen", and the recycling centre's paragraph as "deixalleria". The one bridge, applied once (data.js);
-// kept here, pure, so that a test holds the old shape and the new one to the same reading.
-export const fromOldShape = g => !g ? g : { ...g, centre: g.centre || g.deixalleria,
-  fractions: (g.fractions || []).map(f => f.bin === 'kitchen' && f.inside === undefined ? { ...f, inside: true } : f) };
 // The places of the guide's map that rubbish holds (its items, as the guide reads them: content.js SPOTS, with raw, the
 // item's own id): a place whose id is a kind's is that kind's spot (its card's "On the map", and "Any time", rule 10); a
 // place tied to no kind (a recycling centre) is a row with its hours at the end of the page (rule 19). A point that is a

@@ -5377,7 +5377,7 @@ async function resetAll(){
 (function(){
   const st = document.createElement('style'); st.textContent = '#ver{text-align:center;font-size:10px;opacity:.45;padding:18px 0 96px;letter-spacing:.02em}'; document.head.appendChild(st);
   // "Start over" is at the end of Review and send (#resetAll): a floating copy sat on top of the step bar.
-  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 03 Dec 2026, 02:57 (Madrid time, after commit 88c49ff)'; document.body.appendChild(d);
+  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 03 Dec 2026, 10:25 (Madrid time, after commit 5eb386a)'; document.body.appendChild(d);
 })();
 
 /* ---------- The "Places nearby" search needs a Google key on our side. Without it the step keeps only the fields to add places by hand. ---------- */
@@ -7698,7 +7698,7 @@ function rubKindGone(f) {
 function cmRubbish(c) {
   if (!(c.files || {}).garbage) return `<div class="note"><div>Your guide has no Rubbish page yet. Only you know how it works at the house: answer this one question and the page is added, with its tile on the home page. Guests see it once you publish.</div></div>
     <div class="f full"><span class="lab" id="rubModeLab">How is rubbish collected where you are?</span><div class="chips" role="group" aria-labelledby="rubModeLab">${RUB_MODES.map(m => `<button class="chip" type="button" data-rubmode="${esc(m)}" aria-pressed="false"><span>${esc(m)}</span></button>`).join('')}</div></div>`;
-  const g = c.files.garbage, G = 'files/garbage', kinds = g.fractions || [], places = rubPlaces(g), cpath = g.centre == null && g.deixalleria != null ? G + '/deixalleria' : G + '/centre';
+  const g = c.files.garbage, G = 'files/garbage', kinds = g.fractions || [], places = rubPlaces(g), cpath = G + '/centre';
   return `${rubNoDays(g) ? '<div class="note"><div>Tick the days each bin is collected, below. Until then, the guide tells guests to take everything to the street containers.</div></div>' : ''}<div class="grid">${cf('Bins out by (time on collection morning)', G + '/collectionTime', g.collectionTime || '', { type: 'time', half: true, hint: 'Guests are told to put each bin out the evening before.' })}</div>
     <h3 class="cm-h">What goes where</h3>${kinds.length ? `<div class="cm-list">${kinds.map((f, i) => rubKindCard(g, f, i)).join('')}</div>` : '<p class="hint">No kind of rubbish yet: add the ones guests sort at the house.</p>'}
     <button class="btn small cm-add" type="button" data-rubaddopen aria-expanded="${!!CM.rubAdd}" aria-controls="rbAdd">+ Add a kind of rubbish</button>${CM.rubAdd ? rubAddHTML(g) : ''}

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { planOf, hourText, anyTime, readGarbage, fromOldShape, placesOf, dailyWords, inSentence } from '../src/modules/garbage/plan.js';
+import { planOf, hourText, anyTime, readGarbage, placesOf, dailyWords, inSentence } from '../src/modules/garbage/plan.js';
 import { colorOf, BIN_COLORS } from '../src/modules/garbage/colors.js';
 
 // A guide the maker built: organic collected on Monday and Thursday, packaging on Tuesday, paper on Wednesday, no daily bin.
@@ -76,18 +76,15 @@ test('readGarbage: a kind kept in the house never goes out: no day, not daily, a
   assert.equal(readGarbage({ fractions: [kind('oil', [], { inside: true })] }).containersOnly, false);   // nothing leaves the house: no street containers to speak of
 });
 
-test('fromOldShape: Ca La Kimberly\'s file in the old shape reads the same as in the new one (inside: true, centre)', () => {
-  const old = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/garbage.json', import.meta.url), 'utf8'));
-  const now = JSON.parse(JSON.stringify(old));
-  now.fractions.forEach(f => { if (f.bin === 'kitchen') f.inside = true; });
-  now.centre = now.deixalleria; delete now.deixalleria;
-  const A = readGarbage(fromOldShape(old)), B = readGarbage(fromOldShape(now)), C = readGarbage(now);
-  assert.deepEqual(A, B); assert.deepEqual(A, C);   // the new shape needs no bridge
-  assert.deepEqual(A.kinds.filter(f => f.inside).map(f => f.id), ['kitchen']);
-  assert.deepEqual(A.daily.map(f => f.id), ['sanitary']);
-  assert.equal(A.centre.en, old.deixalleria.en);
-  // A kind that says it is not inside keeps its word, whatever its bin is called.
-  assert.equal(readGarbage(fromOldShape({ fractions: [{ ...kind('x', []), bin: 'kitchen', inside: false }] })).kinds[0].inside, false);
+test('Ca La Kimberly\'s file is in the one shape: a kind kept in the house says inside, the recycling centre is centre, no bridge', () => {
+  const g = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/garbage.json', import.meta.url), 'utf8'));
+  assert.equal('deixalleria' in g, false);
+  const R = readGarbage(g);
+  assert.deepEqual(R.kinds.filter(f => f.inside).map(f => f.id), ['kitchen']);
+  assert.deepEqual(R.daily.map(f => f.id), ['sanitary']);
+  assert.ok(R.centre && R.centre.en);
+  // A kind's bin is only a name: one called "kitchen" that does not say inside is not kept in the house.
+  assert.equal(readGarbage({ fractions: [{ ...kind('x', []), bin: 'kitchen' }] }).kinds[0].inside, false);
 });
 
 test('placesOf: a place whose id is a kind\'s is that kind\'s spot; a place tied to no kind is a row; a container\'s own pin is neither', () => {

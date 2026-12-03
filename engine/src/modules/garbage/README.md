@@ -52,9 +52,6 @@ One file per guide, `content/garbage.json` (its `_doc` describes the fields):
   the editor with its name, a few words, its pin and its hours) is a row at the end of the page. On the guide's big map at
   once (the shared viewer reads them from the guide's content), as utilities: shown when zoomed in.
 - `centre`: a paragraph on the recycling centre, nothing shown while empty.
-- Temporary, until Ca La Kimberly's row is moved to the shape (main conversation): its old `bin: "kitchen"` reads as
-  `inside: true` and its paragraph `deixalleria` as `centre`, in one bridge (`plan.js` `fromOldShape`, applied once in
-  `data.js`; kept pure in `plan.js` so a test holds both shapes to the same reading).
 
 Where it comes from: the host. Nothing is researched and no outside service is asked, so there are no terms to respect
 here. In the maker the host says how rubbish is collected, ticks the collection days of each bin, gives the hour bins
@@ -101,6 +98,6 @@ On Home, one wide widget in three states:
 ## Still Ca La Kimberly's own
 
 Nothing in the code or in the rules (3 Dec 2026): the daily bin, named bins and their colours, the kind kept in the
-kitchen, the recycling centre with its hours are all things the maker's editor makes. Left: Ca La Kimberly's row still has
-the old shape (`bin: "kitchen"`, `deixalleria`), read by the one temporary bridge (Its data); once the main conversation
-moves the row, the bridge goes.
+kitchen, the recycling centre with its hours are all things the maker's editor makes. Ca La Kimberly's own data was moved
+to this shape on 3 Dec 2026 (`inside: true` on its kitchen kind, `centre` for its paragraph) and the bridge that read its
+old shape is gone: its page was compared before and after, the same in six languages.

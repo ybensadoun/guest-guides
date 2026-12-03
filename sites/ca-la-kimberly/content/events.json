@@ -1368,7 +1368,7 @@
       "dates": [
         {
           "end": "2027-01-10",
-          "start": "2027-01-08",
+          "start": "2027-01-10",
           "status": "expected"
         }
       ],
@@ -1407,7 +1407,7 @@
         {
           "end": "2026-12-20",
           "start": "2026-12-19",
-          "status": "confirmed"
+          "status": "expected"
         }
       ],
       "venue": "Old town",
@@ -1446,7 +1446,7 @@
         {
           "end": "2026-12-20",
           "start": "2026-12-19",
-          "status": "expected"
+          "status": "confirmed"
         }
       ],
       "verify": true,
@@ -1641,57 +1641,103 @@
       "scale": "local"
     },
     {
-      "id": "vila-rodona-fair-with-castells-by-both-v",
-      "lat": 41.3105,
-      "lng": 1.3593,
-      "url": "https://revistacastells.cat/2026/04/2026-les-100-diades-marcades-en-vermell/",
+      "id": "els-pastorets-traditional-christmas-play",
+      "lat": 41.2196,
+      "lng": 1.535,
+      "url": "https://www.pastoretsdelvendrell.cat/",
       "auto": true,
       "name": {
-        "ca": "Fira de Vila-rodona, amb castells de les dues colles de Valls",
-        "de": "Markt in Vila-rodona mit Castells beider Colles aus Valls",
-        "en": "Vila-rodona Fair, with castells by both Valls colles",
-        "es": "Feria de Vila-rodona, con castells de las dos colles de Valls",
-        "fr": "Foire de Vila-rodona, avec les castells des deux colles de Valls",
-        "nl": "Markt van Vila-rodona, met castells van beide colles uit Valls"
+        "ca": "Els Pastorets (obra tradicional de Nadal)",
+        "de": "Els Pastorets (tra­di­tio­nel­les Weih­nachts­spiel)",
+        "en": "Els Pastorets (traditional Christmas play)",
+        "es": "Els Pastorets (obra tradicional de Navidad)",
+        "fr": "Els Pastorets (pièce traditionnelle de Noël)",
+        "nl": "Els Pastorets (tra­di­ti­oneel kerstspel)"
       },
-      "town": "Vila-rodona",
-      "type": "fair",
+      "town": "El Vendrell",
+      "type": "theatre",
       "dates": [
         {
-          "end": "2026-11-08",
-          "start": "2026-11-08",
+          "end": "2027-01-24",
+          "start": "2027-01-10",
+          "status": "confirmed"
+        }
+      ],
+      "venue": "Teatre Municipal Àngel Guimerà",
+      "sources": [
+        "https://www.pastoretsdelvendrell.cat/",
+        "https://www.pastoretsdelvendrell.cat/agenda/month.calendar/2026/12/01/-",
+        "https://www.festacatalunya.cat/festes/festes-esdeveniments-singulars/els-pastorets-del-vendrell"
+      ],
+      "description": {
+        "ca": "Un clàssic nadalenc català de pastors, àngels i dimonis, representat per una companyia local de llarga trajectòria. Les funcions són els diumenges 10, 17 i 24 de gener a les 17:00 i el dissabte 23 de gener a les 18:00. Un repartiment juvenil actua el 16 de gener.",
+        "de": "Ein ka­ta­la­ni­scher Weih­nachts­klas­si­ker über Hirten, Engel und Teufel, aufgeführt von einer lang­jäh­ri­gen lokalen Lai­en­grup­pe. Vor­stel­lun­gen am Sonntag, 10., 17. und 24. Januar um 17:00 Uhr sowie am Samstag, 23. Januar um 18:00 Uhr. Ein Ju­gend­en­sem­ble tritt am 16. Januar auf.",
+        "en": "A Catalan Christmas classic of shepherds, angels and devils, staged by a long-running local company. Shows are on Sundays 10, 17 and 24 January at 17:00 and Saturday 23 January at 18:00. A youth cast performs on 16 January.",
+        "es": "Un clásico navideño catalán de pastores, ángeles y diablos, representado por una compañía local de larga trayectoria. Las funciones son los domingos 10, 17 y 24 de enero a las 17:00 y el sábado 23 de enero a las 18:00. Un reparto juvenil actúa el 16 de enero.",
+        "fr": "Un classique catalan de Noël avec bergers, anges et diables, joué par une troupe locale de longue date. Les représentations ont lieu les dimanches 10, 17 et 24 janvier à 17:00 et le samedi 23 janvier à 18:00. Une troupe de jeunes joue le 16 janvier.",
+        "nl": "Een Ca­ta­laan­se kerst­klas­sieker over herders, engelen en duivels, opgevoerd door een al lang bestaand lokaal ge­zel­schap. Voor­stel­lin­gen op zondag 10, 17 en 24 januari om 17:00 en op zaterdag 23 januari om 18:00. Een jeugdcast speelt op 16 januari."
+      },
+      "km_from_house": 7.1,
+      "tags": [
+        "kids",
+        "rainy"
+      ],
+      "time": "17:00",
+      "flags": [
+        "closest"
+      ]
+    },
+    {
+      "id": "l-arboc-carnival-parade",
+      "lat": 41.2655,
+      "lng": 1.6035,
+      "url": "https://surtdecasa.cat/penedes/agenda/2025/carnaval-de-larboc/223390",
+      "auto": true,
+      "name": {
+        "ca": "Rua de Carnaval de L'Arboç",
+        "de": "Kar­ne­vals­um­zug in L'Arboç",
+        "en": "L'Arboç Carnival Parade",
+        "es": "Desfile de Carnaval de L'Arboç",
+        "fr": "Défilé du carnaval de L'Arboç",
+        "nl": "Car­na­vals­op­tocht in L'Arboç"
+      },
+      "tags": [
+        "kids",
+        "free"
+      ],
+      "town": "L'Arboç",
+      "type": "carnival",
+      "dates": [
+        {
+          "end": "2027-02-07",
+          "start": "2027-02-07",
           "status": "expected"
         }
       ],
-      "venue": "Plaça dels Arbres",
+      "venue": "Town centre",
+      "verify": true,
       "sources": [
-        "https://revistacastells.cat/2026/04/2026-les-100-diades-marcades-en-vermell/",
-        "https://www.diaridetarragona.com/camp/169403/les-visites-al-campanar-la-principal-novetat-de-la-fira-agropecuaria-d-enguany-dm12877253.html"
+        "https://surtdecasa.cat/penedes/agenda/2025/carnaval-de-larboc/223390",
+        "https://pastoretsdelvendrell.cat/agenda/icalrepeat.detail/2027/02/07/155/-/carnaval-l-arboc-i-calafell"
       ],
       "description": {
-        "ca": "Una fira agrícola documentada des del 1446. El diumenge, les dues colles rivals de Valls, la Colla Vella i la Colla Joves, aixequen castells una al costat de l'altra en una petita plaça de poble, així que els veus de prop sense les multituds de la gran ciutat.",
-        "de": "Ein Bauern­markt, belegt seit 1446. Am Sonntag bauen die beiden ri­va­li­sie­ren­den Colles aus Valls, Colla Vella und Colla Joves, ihre Castells neben­einander auf einem kleinen Dorfplatz. So siehst du alles aus der Nähe, ohne Groß­stadt­gedränge.",
-        "en": "A farm fair recorded since 1446. On the Sunday the two rival Valls colles, Colla Vella and Colla Joves, build castells side by side in a small village square, so you get a close view without the big-city crowds.",
-        "es": "Una feria agrícola documentada desde 1446. El domingo, las dos colles rivales de Valls, la Colla Vella y la Colla Joves, levantan castells una al lado de la otra en una pequeña plaza de pueblo, así que los ves de cerca sin las multitudes de la gran ciudad.",
-        "fr": "Une foire agricole attestée depuis 1446. Le dimanche, les deux colles rivales de Valls, la Colla Vella et la Colla Joves, montent leurs castells côte à côte sur une petite place de village : vous les voyez de près, sans la foule des grandes villes.",
-        "nl": "Een boeren­markt die al sinds 1446 bestaat. Op zondag bouwen de twee ri­va­li­se­ren­de colles uit Valls, Colla Vella en Colla Joves, naast elkaar castells op een klein dorps­plein, zodat je alles van dichtbij ziet zonder de drukte van de grote stad."
+        "ca": "Un dels carnavals més animats i tradicionals del Penedès, amb una rua de moltes carrosses i grups disfressats pels carrers principals. Es fa el diumenge de la setmana de carnaval.",
+        "de": "Einer der leb­haf­tes­ten und tra­di­tio­nells­ten Karnevale im Penedès, mit einem Umzug vieler Wagen und ver­klei­de­ter Gruppen durch die Haupt­stra­ßen. Er findet am Sonntag der Kar­ne­vals­wo­che statt.",
+        "en": "One of the liveliest and most traditional carnivals in the Penedès, with a parade of many floats and costumed groups through the main streets. It is on the Sunday of carnival week.",
+        "es": "Uno de los carnavales más animados y tradicionales del Penedès, con un desfile de muchas carrozas y grupos disfrazados por las calles principales. Es el domingo de la semana de carnaval.",
+        "fr": "L'un des carnavals les plus animés et traditionnels du Penedès, avec un défilé de nombreux chars et groupes déguisés dans les rues principales. Il a lieu le dimanche de la semaine de carnaval.",
+        "nl": "Een van de le­ven­digs­te en tra­di­ti­oneel­ste carnavals van de Penedès, met een optocht van vele praal­wa­gens en verklede groepen door de hoofd­stra­ten. Het is op de zondag van de car­na­vals­week."
       },
-      "km_from_house": 11.1,
-      "tags": [
-        "free",
-        "kids"
-      ],
-      "scale": "regional",
-      "verify": true
+      "km_from_house": 10.5
     }
   ],
   "auto": {
     "on": true,
-    "last": "2026-10-27",
+    "last": "2026-12-01",
     "skip": [],
     "want": [
       "Castellers"
     ],
-    "lastAdded": 1
+    "lastAdded": 2
   }
 }

@@ -161,7 +161,13 @@
       "tone": "red",
       "group": "fun",
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Bitlles%20i%20recreatius%20El%20Vendrell&query_place_id=ChIJ40P2th6LoxIRq5fY_dOxIAk",
-      "gid": "ChIJ40P2th6LoxIRq5fY_dOxIAk"
+      "gid": "ChIJ40P2th6LoxIRq5fY_dOxIAk",
+      "look": {
+        "at": "2026-12-01",
+        "why": [
+          "directory"
+        ]
+      }
     },
     {
       "id": "salting",
@@ -498,7 +504,10 @@
       ],
       "url": "https://www.portaventuraworld.com/",
       "flags": [],
-      "gmaps": "https://www.google.com/maps/place/PortAventura/data=!4m2!3m1!1s0x12a159bb97a24019:0x9bb01aabaec2d626"
+      "gmaps": "https://www.google.com/maps/place/PortAventura/data=!4m2!3m1!1s0x12a159bb97a24019:0x9bb01aabaec2d626",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "spa",
@@ -871,7 +880,10 @@
       "flags": [],
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Vilafranca%20del%20Pened%C3%A8s&query_place_id=ChIJV_Xb34p5pBIROET-2i27bxM",
       "wiki": "Vilafranca del Penedès",
-      "gid": "ChIJV_Xb34p5pBIROET-2i27bxM"
+      "gid": "ChIJV_Xb34p5pBIROET-2i27bxM",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "codorniu",
@@ -919,7 +931,10 @@
       "tone": "wine",
       "flags": [],
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Codorn%C3%ADu&query_place_id=ChIJB_PGmdJ8pBIRtTLI6z_81rg",
-      "gid": "ChIJB_PGmdJ8pBIRtTLI6z_81rg"
+      "gid": "ChIJB_PGmdJ8pBIRtTLI6z_81rg",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "gramona",
@@ -968,7 +983,10 @@
         "nl": "Bezoek alleen op reservering, via de website van de wijnmakerij."
       },
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Gramona&query_place_id=ChIJZRTHxdN8pBIR52__ON8afIY",
-      "gid": "ChIJZRTHxdN8pBIR52__ON8afIY"
+      "gid": "ChIJZRTHxdN8pBIR52__ON8afIY",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "recaredo",
@@ -1017,7 +1035,10 @@
         "nl": "Bezoek alleen op reservering, via de website van de wijnmakerij."
       },
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Recaredo&query_place_id=ChIJw-9IcdN8pBIRhH-WEL_rHEs",
-      "gid": "ChIJw-9IcdN8pBIRhH-WEL_rHEs"
+      "gid": "ChIJw-9IcdN8pBIRhH-WEL_rHEs",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "barcelona",
@@ -1206,7 +1227,30 @@
       "tone": "purple",
       "flags": [],
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Montserrat&query_place_id=ChIJM91TOlH1pBIR8UpzodtBqPM",
-      "gid": "ChIJM91TOlH1pBIR8UpzodtBqPM"
+      "gid": "ChIJM91TOlH1pBIR8UpzodtBqPM",
+      "filled": {
+        "at": "2026-11-16",
+        "from": {
+          "schedule": "site"
+        },
+        "page": "https://www.montserratvisita.com/",
+        "readAt": "2026-11-16"
+      },
+      "schedule": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+            "sun"
+          ],
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ]
     },
     {
       "id": "santescreus",
@@ -1338,7 +1382,10 @@
       "tone": "purple",
       "flags": [],
       "gmaps": "https://www.google.com/maps/search/?api=1&query=Monestir%20de%20Poblet&query_place_id=ChIJTU8Q-0OuphIR86_a1JN0JiE",
-      "gid": "ChIJTU8Q-0OuphIR86_a1JN0JiE"
+      "gid": "ChIJTU8Q-0OuphIR86_a1JN0JiE",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "montblanc",

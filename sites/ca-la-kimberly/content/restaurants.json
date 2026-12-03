@@ -841,7 +841,10 @@
         "de": "Paella oder Fisch mit Getränk: etwa 20-30 € pro Person. Eine Schätzung, Preise sind nicht veröffentlicht.",
         "nl": "Paella of vis met een drankje: ongeveer € 20-30 per persoon. Een schatting, prijzen worden niet gepubliceerd."
       },
-      "gid": "ChIJC8rmS5_zoxIR78FsMmZNn2Y"
+      "gid": "ChIJC8rmS5_zoxIR78FsMmZNn2Y",
+      "filled": {
+        "readAt": "2026-11-16"
+      }
     },
     {
       "id": "brisa",

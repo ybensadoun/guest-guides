@@ -3,11 +3,10 @@
 // midnight and collection time, the bins for this morning are still to go out. The rules themselves: plan.js.
 import { GARBAGE as G0, SPOTS } from '../../content.js';
 import { tx, lang } from '../../i18n.js';
-import { hourText, planOf, readGarbage, fromOldShape, placesOf, dailyWords } from './plan.js';
+import { hourText, planOf, readGarbage, placesOf, dailyWords } from './plan.js';
 export { colorOf } from './colors.js';
-// A site without the rubbish module (or without garbage.json) gets an empty plan. fromOldShape: temporary, until Ca La
-// Kimberly's row is moved to the shape (main conversation); the one place the old shape is read (plan.js says what).
-export const GARBAGE = fromOldShape(G0) || { fractions: [], collectionTime: '00:00', bins: {} };
+// A site without the rubbish module (or without garbage.json) gets an empty plan.
+export const GARBAGE = G0 || { fractions: [], collectionTime: '00:00', bins: {} };
 const R = readGarbage(GARBAGE);
 
 // Each kind with its collection weekdays (d), inside (kept in the house) and daily (goes out every evening).
