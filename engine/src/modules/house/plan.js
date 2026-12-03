@@ -21,6 +21,20 @@ export function keyAmenities(h, tx) {
 export const shortSummary = s => (x => [x[1], x[2], x[x.length - 1]].filter(Boolean).join(' · '))(s.split(' · '));
 // A fact whose words are long (one longer than 14 letters) takes the whole row.
 export const longWords = s => s.split(/\s+/).some(w => w.length > 14);
+// The facts' grid has two columns (README.md rule 23, 3 Dec 2026): a fact with long words takes the whole row (long[i]), and
+// so does a fact that would otherwise stand alone in its row, before a whole-row fact or at the end, so the grid never has
+// an empty cell (three facts: two side by side, the third across). An even run of short facts is drawn as before.
+export function factsWide(long) {
+  const w = long.map(Boolean); let col = 0;
+  for (let i = 0; i < w.length; i++) {
+    if (w[i]) { if (col === 1) w[i - 1] = true; col = 0; } else col = 1 - col;
+  }
+  if (col === 1) w[w.length - 1] = true;
+  return w;
+}
+// The rooms of the photo tour guests see (rule 24, 3 Dec 2026): those with at least one photo, in the host's order; a room
+// with none (one just added in the editor) leaves no heading over an empty row.
+export const roomsShown = tour => (Array.isArray(tour) ? tour : []).filter(r => r && Array.isArray(r.photos) && r.photos.length);
 
 // The reviews quoted: those with a text, newest first, at most three.
 export const latestQuotes = quotes => (quotes || []).filter(q => q.text).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 3);

@@ -8,6 +8,7 @@ export const stHTML = s => s ? `<span class="st ${s.cls}${s.over ? ' over' : ''}
 import { kmMe, gDir, gSearch, findable } from './geo.js';
 import { wantsCard, slotHTML, cardGone } from './gcard.js';
 import FLAGS_FILE from './flags.json';
+import { wikiLink } from './modules/places/plan.js';
 // Warnings only: anything else in "flags" (a filter label, a typo) is never shown.
 const FLAGS = FLAGS_FILE.flags;
 const warnings = m => (m.flags || []).filter(f => FLAGS.includes(f));
@@ -139,7 +140,7 @@ export function card(m, opts = {}) {
       ? `<div class="when"><span>${esc(t('occasional'))}</span><span class="t">${esc(ht)}</span></div>`
       : `<div class="when">${ht.map(h => `<span>${esc(h.days)} <span class="t">${esc(h.time)}</span></span>`).join('')}${nextLine}</div>`;
   }
-  if (m.hours) when += `<p class="hnote">${esc(tx(m.hours))}</p>`;
+  if (tx(m.hours)) when += `<p class="hnote">${esc(tx(m.hours))}</p>`;
   let stt = '';
   const live = opts.date && opts.live ? statusLabel(m, opts.date) : null;
   if (live) stt = stHTML(live);
@@ -161,7 +162,7 @@ export function card(m, opts = {}) {
        : m.nomap ? '' : `<a class="btn" href="#map/m/${encodeURIComponent(m.id)}">${ICON.pin}${esc(t('onMap'))}</a>`}
      ${m.phone ? `<a class="btn" href="tel:${m.phone.replace(/\s+/g, '')}">${esc(t('callLabel'))} ${esc(m.phone)}</a>` : ''}
      ${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(t('website'))}</a>` : ''}
-     ${m.wiki ? `<a class="btn" href="${wikiUrl(m.wiki)}" target="_blank" rel="noopener">Wikipedia</a>` : ''}
+     ${wikiBtn(m)}
    </div></article>`;
 }
 
@@ -184,6 +185,11 @@ export const distHTML = m => { const me = kmMe(m); return [m.km != null ? `${m.k
 
 // Towns and cities have no "website": they link to Wikipedia in the guest's language (search goes straight to the article).
 const wikiUrl = q => `https://${lang}.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}&go=Go`;
+// A place's "wiki" (places/plan.js wikiLink, places/README.md rule 33): words to look up, as above (Ca La Kimberly's towns),
+// or a web address the host pasted in the maker, linked as it is: "Wikipedia" for a page of Wikipedia, else "Read more"
+// (readOn). Words are drawn exactly as before (the search address as it always was).
+const wikiBtn = m => { const k = wikiLink(m.wiki, lang); if (!k) return '';
+  return `<a class="btn" href="${k.search ? wikiUrl(m.wiki) : esc(k.href)}" target="_blank" rel="noopener">${k.wiki ? 'Wikipedia' : esc(t('readOn'))}</a>`; };
 
 // Compact list row that expands to the full details (Markets page). Summary: icon, name,
 // type and distance, and the live status (today) or that day's hours (other days).
@@ -234,7 +240,7 @@ export function row(m, opts = {}) {
        ${m.nomap ? '' : `<a class="btn" href="#map/m/${encodeURIComponent(m.id)}">${esc(t('onMap'))}</a>`}
        ${m.phone ? `<a class="btn" href="tel:${m.phone.replace(/\s+/g, '')}">${esc(t('callLabel'))} ${esc(m.phone)}</a>` : ''}
        ${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(t('website'))}</a>` : ''}
-     ${m.wiki ? `<a class="btn" href="${wikiUrl(m.wiki)}" target="_blank" rel="noopener">Wikipedia</a>` : ''}${gc ? `
+     ${wikiBtn(m)}${gc ? `
        <a class="btn" data-gbtn hidden href="${gSearch(m)}" target="_blank" rel="noopener">${ICON.pin}Google Maps</a>` : ''}`;
   const actions = acts.trim() ? `<div class="actions">${acts}
      </div>` : '';
@@ -248,9 +254,9 @@ export function row(m, opts = {}) {
    <div class="mbody">
      <div class="where">${where.map(esc).join('<br>')}</div>${seasonText(m) ? `<div class="when season"><span>${esc(seasonText(m))}</span></div>` : ''}${gc ? slotHTML(m) : ''}
      ${m.stalls_approx ? `<div class="row"><span class="size">${esc(t('stalls', { n: m.stalls_approx }))}</span></div>` : ''}
-     ${m.s.length ? when : ''}${m.hours ? `<p class="hnote">${esc(tx(m.hours))}</p>` : ''}
+     ${m.s.length ? when : ''}${tx(m.hours) ? `<p class="hnote">${esc(tx(m.hours))}</p>` : ''}
      ${m.description ? `<div class="note">${esc(tx(m.description))}</div>` : ''}
-     ${m.priceNote ? `<p class="hnote pnote">${esc(tx(m.priceNote))}</p>` : ''}
+     ${tx(m.priceNote) ? `<p class="hnote pnote">${esc(tx(m.priceNote))}</p>` : ''}
      ${warnings(m).filter(f => !['book', 'check', 'older'].includes(f)).map(f => `<div class="flag">${esc(t('f_' + f))}</div>`).join('')}
      ${actions}
    </div></details>`;

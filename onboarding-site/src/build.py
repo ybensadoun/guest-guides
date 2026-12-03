@@ -116,6 +116,11 @@ ENG_ICONS+=('const ENG_CAT = {\n'+_re.sub(r'\bP\(','ENG_P(','\n'.join(_cat))+'\n
 _gsrc=open(__import__('os').path.join(__import__('os').path.dirname(__file__),'..','..','engine','src','modules','info','icons.js'),encoding='utf-8').read()
 _gi=_gsrc.index('export const GUIDE_ICON = {'); _gj=_gsrc.index('\n};',_gi)
 ENG_ICONS+=_re.sub(r'\bGI\(','ENG_P(',_gsrc[_gi:_gj+3].replace('export const GUIDE_ICON = {','const ENG_GUIDE_ICON = {'))+'\n'
+# The icons of the house page's facts (engine/src/modules/house/icons.js, FACT_ICON: three of the house guide's and one of
+# its own), for the editor's picker of a fact's icon (cmHousePage): the one table, pasted, never a second copy.
+_fsrc=open(__import__('os').path.join(__import__('os').path.dirname(__file__),'..','..','engine','src','modules','house','icons.js'),encoding='utf-8').read()
+_fi=_fsrc.index('export const FACT_ICON = {'); _fj=_fsrc.index('\n};',_fi)
+ENG_ICONS+=_re.sub(r'\bGUIDE_ICON\.','ENG_GUIDE_ICON.',_re.sub(r'\bGI\(','ENG_P(',_fsrc[_fi:_fj+3].replace('export const FACT_ICON = {','const ENG_FACT_ICON = {')))+'\n'
 # The engine's kinds of place, quick-filter groups and the guide's own words for them (labels of the groups, marks, prices and
 # set menus), for the place card in the editor: pasted from engine/src so the maker never retypes them. Maker languages only.
 # Also the sections' own names and "Directions": the words of a house guide part's buttons, as guests read them (editor.js hgLinksHTML).
@@ -229,6 +234,11 @@ ENG_DATA+='const INFO = (() => {\n'+_re.sub(r'(?m)^export ','',_isrc)+'\nreturn 
 _hp=_jsn.load(open(__import__('os').path.join(_ES,'..','scripts','house-guide-parts.json'),encoding='utf-8'))
 _gw=_jsn.load(open(__import__('os').path.join(_ES,'..','scripts','generator-words.json'),encoding='utf-8'))['lines']
 for _x in _hp['parts']: assert _x['title'] in _gw,'engine/scripts/generator-words.json: no line '+_x['title']
+# The builder's names for rooms (generator-words.json 'numbered': "Bedroom", numbered "Bedroom 2" when there are several),
+# in the six languages, for the editor's '+ Add a room' on the house page: the generator names a room of the photo tour so.
+_gwf=_jsn.load(open(__import__('os').path.join(_ES,'..','scripts','generator-words.json'),encoding='utf-8'))
+for _x in _gwf['numbered']: assert _x in _gw,'engine/scripts/generator-words.json: no line '+_x
+ENG_DATA+='const HR_ROOMS = '+_jsn.dumps([{'n':x,'t':_gw[x]} for x in _gwf['numbered']],ensure_ascii=False,separators=(',',':'))+';\n'
 ENG_DATA+='const HG_PARTS = '+_jsn.dumps({'parts':[{'id':x['id'],'icon':x['icon'],'tone':x['tone'],'title':_gw[x['title']]} for x in _hp['parts']],'own':_hp['own']},ensure_ascii=False,separators=(',',':'))+';\n'
 # A tone's colour (INFO.toneOf names --tone-<k>): app.css gives most of them as another token ("--tone-blue:var(--blue)"),
 # which the colour world holds (preview.js worldTok). Read from app.css, for the editor's swatches and rows.
