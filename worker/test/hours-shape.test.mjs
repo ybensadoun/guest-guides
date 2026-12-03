@@ -38,3 +38,19 @@ test('the worker brings every research answer through it, the contacts\' groups 
   assert.match(src, /import \{ normSchedule, normGroups \} from '\.\/hours-shape\.mjs'/);
   assert.match(src, /forEach\(normSchedule\); normGroups\(o\); writeFileSync/);
 });
+
+// The audit's gap 9 (3 Dec 2026): a market held on one week of the month is a row with week_of_month, as Ca La Kimberly's
+// file holds them and the engine reads them (content.js slots, engine/src/weeks.js), never words with a check flag.
+test('a row on one week of the month keeps its week, with no check; a week the engine does not know is words, as before', () => {
+  const m = normSchedule({ id: 'vilaprova-antiques', category: 'antiques', name: { en: 'Vilaprova antiques market (made up)' }, town: 'Vilaprova', lat: 41.299, lng: 1.519,
+    schedule: [{ days: ['sun'], open: '10:00', close: '14:00', week_of_month: 1 }, { days: 'sat', open: '9.00', close: '13:30', week_of_month: '-1' }], flags: [] });
+  assert.deepEqual(m.schedule, [{ days: ['sun'], open: '10:00', close: '14:00', week_of_month: 1 }, { days: ['sat'], open: '09:00', close: '13:30', week_of_month: -1 }]);
+  assert.deepEqual(m.flags, []); assert.equal('hours' in m, false);
+  const weekly = normSchedule({ id: 'w', schedule: [{ days: ['wed'], open: '08:30', close: '13:30', week_of_month: 0 }] });
+  assert.deepEqual(weekly.schedule, [{ days: ['wed'], open: '08:30', close: '13:30' }]);   // 0: every week, no key written
+  const odd = normSchedule({ id: 'o', schedule: [{ days: ['sun'], open: '10:00', close: '14:00', week_of_month: 5 }] });
+  assert.equal('schedule' in odd, false); assert.deepEqual(odd.flags, ['check']);
+  // A market hall's two rows of a day are kept as they are.
+  const hall = normSchedule({ id: 'h', category: 'covered', schedule: [{ days: 'mon-sat', open: '08:00', close: '14:00' }, { days: ['thu', 'fri'], open: '17:30', close: '20:30' }] });
+  assert.deepEqual(hall.schedule, [{ days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], open: '08:00', close: '14:00' }, { days: ['thu', 'fri'], open: '17:30', close: '20:30' }]);
+});

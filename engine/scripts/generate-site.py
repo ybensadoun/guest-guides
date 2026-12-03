@@ -398,6 +398,33 @@ def parts_of(cc, launch):
 PARTS = parts_of(_cc, _launch)
 part_on = lambda k: PARTS.get(k, True) is not False
 if _cc: house['country'] = _cc
+# National contacts that need no research (engine/scripts/contacts-national.json, 3 Dec 2026: Spain's poison line), added to
+# their group of the generator's own Emergencies file when the house is in that country and no contact has that number yet;
+# a file without the _research mark (written by hand) is never touched. The group is made, in the engine's order
+# (contacts/plan.js GROUPS), when the file has none.
+def _digits(p):   # a number as digits, Spain's +34 or 0034 dropped: "+34 915 620 420" is "91 562 04 20"
+    d = re.sub(r'\D', '', str(p or ''))
+    for cc in ('0034', '34'):
+        if d.startswith(cc) and len(d) == len(cc) + 9: return d[len(cc):]
+    return d
+if on('emergency') and _cc and EMERGENCY.exists():
+    _em = json.loads(EMERGENCY.read_text())
+    _nat = json.loads((Path(__file__).parent / 'contacts-national.json').read_text()).get(_cc) or {}
+    if _em.get('_research') and _nat:
+        _groups = _em.setdefault('groups', [])
+        _have = {_digits(it.get('phone')) for g in _groups for it in (g.get('items') or []) if isinstance(it, dict) and it.get('phone')}
+        _order = ['urgent', 'health', 'police', 'town']
+        for gid, items in _nat.items():
+            for it in items:
+                if _digits(it.get('phone')) in _have: continue
+                g = next((x for x in _groups if x.get('id') == gid), None)
+                if g is None:
+                    rank = lambda x: _order.index(x) if x in _order else len(_order)
+                    at = next((i for i, x in enumerate(_groups) if rank(x.get('id')) > rank(gid)), len(_groups))
+                    g = {'id': gid, 'items': []}; _groups.insert(at, g)
+                mine = {k: ({l: v[l] for l in LANGS if l in v} if isinstance(v, dict) and v and all(k2 in ENGINE_LANGS for k2 in v) else v) for k, v in it.items()}
+                g.setdefault('items', []).append(mine); _have.add(_digits(it.get('phone')))
+        EMERGENCY.write_text(json.dumps(_em, ensure_ascii=False, indent=1))
 (SITE / 'content/house.json').write_text(json.dumps(house, ensure_ascii=False, indent=1))
 
 # The rooms as the host ordered them (answers.rooms: [{n: name, c: kind of room, t: what guests should know there}]), then

@@ -15,7 +15,7 @@ import { hav, nameOf, sameName, locateItem } from './places.mjs';
 import { checkResearch } from './research-check.mjs';   // the research's check: Google locates, our own sources fill
 import { hostPlaces, placesOf } from './host-places.mjs';   // a host's own places: located by Google, filled from our own table
 import { townPoint, municipalityAt, overtureTaxis, gazetteer, featureFor } from './place-facts.mjs';   // the house's town in GeoNames, when its position is Google's; the municipality it lies in
-import { researchPrompt, HOURS_RULE, MARKETS_RULE, TODO_RULE, earlyRules, EV_REACH, EV_MAIN, EV_EARLY, evFits, inReach, eventsInReach, listed, named } from './research-brief.mjs';   // the research's brief, how far it reaches
+import { researchPrompt, HOURS_RULE, MARKETS_RULE, QUICK_MARKETS, TODO_RULE, EMERGENCY_RULE, earlyRules, EV_REACH, EV_MAIN, EV_EARLY, evFits, inReach, eventsInReach, listed, named } from './research-brief.mjs';   // the research's brief, how far it reaches
 import { makeStore, mergeFacts } from './place-store.mjs';
 import { makeSweep } from './sweep-photos.mjs';
 import { cardWords, applyWords, localNames } from './card-words.mjs';   // a found place's description and kind in the maker's languages (the deck's cards)
@@ -161,7 +161,7 @@ async function research(A, outDir, id, opt = {}) {
   const jobs = [
     ['markets', MARKETS_RULE],
     ['todo', TODO_RULE],
-    ['emergency', 'Find the nearest hospital with an emergency department, the nearest pharmacy with its opening hours (and the local on-duty pharmacy service, if there is one), the national emergency number and the local health advice line. Same shape: {"groups":[...]}, with only two group ids: "urgent" for the emergency numbers and the hospital, "health" for the pharmacy and health centres.'],
+    ['emergency', EMERGENCY_RULE],   // the four groups the engine knows (research-brief.mjs, 3 Dec 2026)
   ];
   const list = opt.parts ? opt.parts.map(p => jobs.find(j => j[0] === p)).filter(Boolean) : jobs;
   const one = async ([kind, rules0]) => {
@@ -732,9 +732,10 @@ async function coverArtJob(j, jp) {
    The build uses the full research, adds the markets the quick one found that it does not have, takes the emergency
    services from the quick one, and only searches what is still missing (areaResearch, mergeQuick). ---------- */
 const AREA_KINDS = ['markets', 'emergency'], VISITOR_USD = +env.VISITOR_USD_PER_DAY || 3;
-const QUICK_MARKETS = MARKETS_RULE.replace(/^Find the weekly and notable local markets within the radius \([^)]*\)\./, 'Find only the 5 markets nearest the house (weekly street markets, covered markets), whatever their distance: in a city they may all be a few streets away, in the countryside 10 to 20 km. Give their days and hours.');
-if (QUICK_MARKETS === MARKETS_RULE) throw new Error('QUICK_MARKETS: the start of MARKETS_RULE changed, write the quick rule again');
-const QUICK_SEARCHES = { markets: 8, emergency: 6 }, RESEARCH_PER_DAY = 1, UUID = /^[0-9a-f-]{36}$/;
+// QUICK_MARKETS (research-brief.mjs): the 5 nearest, a town's market hall counted as one of them (3 Dec 2026).
+// emergency: 10 web searches, not 6, since 3 Dec 2026: four groups instead of two, and each new item (the police station,
+// the town hall, the power distributor of the municipality, a vet open 24 h) needs about one search and one official page.
+const QUICK_SEARCHES = { markets: 8, emergency: 10 }, RESEARCH_PER_DAY = 1, UUID = /^[0-9a-f-]{36}$/;
 const kmBetween = (a, b, c, d) => { const R = 6371, t = Math.PI / 180, x = (c - a) * t, y = (d - b) * t; const h = Math.sin(x / 2) ** 2 + Math.cos(a * t) * Math.cos(c * t) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 let areaSweep = 0;
 async function runArea(only) {
