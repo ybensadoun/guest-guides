@@ -4526,6 +4526,115 @@ async function gRubbish() {
     ok('rubbish, a guide with its page: the step is as it was (its kinds, no question, no note, not under "Needs you")', st.modes === 0 && st.cards > 0 && !st.note && st.pill !== 'Needs you' && !r.need.includes('Rubbish'), JSON.stringify(st));
     ok('rubbish, a guide with its page: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
+  // Rubbish in one shape (3 Dec 2026, engine/src/modules/garbage/README.md rules 16 to 19): a host makes in the editor
+  // everything a rubbish page can have. A guide as the generator writes it (five kinds, bins with no names, a container),
+  // then: a ready kind added and ticked Every day, its bin named and coloured; a kind kept in the house; a recycling centre
+  // with its pin and hours; a kind deleted. The draft saved is read back, and the phone shows it (the shared viewer itself,
+  // g-app, fed the saved draft). Nothing overlaps at 360 px in French and Catalan (the maker's languages), nor on the
+  // guest's page in German and French. Pictures in shots/rubbish-shape/.
+  { const SH = join(SHOTS, 'rubbish-shape'); mkdirSync(SH, { recursive: true });
+    const GD = JSON.parse(readFileSync(join(ROOT, 'engine/scripts/garbage-defaults.json'), 'utf8')), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'], six = o => Object.fromEntries(L.map(l => [l, o[l] || o.en]));
+    const DAYS = { organic: ['mon', 'thu'], packaging: ['tue'], paper: ['wed'], rest: ['fri'] };
+    // The generator's file for a house collected at the door (engine/scripts/generate-site.py, the rubbish block), with one container.
+    const GEN = { _doc: 'Generated from what the host said about rubbish.', collectionTime: '07:00', bins: {},
+      fractions: ['organic', 'packaging', 'paper', 'glass', 'rest'].map(id => ({ id, bin: DAYS[id] ? (id === 'organic' ? 'brown' : 'grey') : 'street', days: DAYS[id] || [], name: six(GD.names[id]), examples: six(DAYS[id] ? GD.examples[id] : GD.examples_street[id] || GD.examples[id]) })),
+      steps: GD.steps_home.map(six), missed: six(GD.missed_home), containers: [{ where: six({ en: 'At the end of the lane' }), takes: ['glass', 'rest'] }], items: [] };
+    const shaped = JSON.parse(JSON.stringify(E)); shaped.content.files.garbage = GEN;
+    const K = i => `details.cmi[data-open="files/garbage/fractions/${i}"]`, PL = k => `details.cmi[data-open="files/garbage/items/${k}"]`;
+    const openCard = async (p, sel) => { await p.$eval(`${sel} summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 400); };
+    const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+      for (const box of document.querySelectorAll('.edz details.cmi[open] .cmb, .edz details.cmi > summary, .edz .rb-ready, .edz .rb-cols, .edz .chips')) {
+        const kids = [...box.children].filter(e => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map(e => [e, e.getBoundingClientRect()]);
+        for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`);
+        for (const [e, r] of kids) if (r.right > box.getBoundingClientRect().right + 1) bad.push('out: ' + (e.className || e.tagName)); }
+      for (const e of document.querySelectorAll('.edz .rb-k b, .edz .chip span, .edz label, .edz .cm-h')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+      return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+    for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
+      const { ctx, p, errors } = await open(browser, shaped, w, h, { 'porta-lang-v1': lang }), tag = `rubbish, one shape, ${w} ${lang}`; await mapsOn(ctx);
+      const saved = []; let last = null;
+      await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+        if (q.method() === 'PATCH') { saved.push(q.postData() || ''); try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+        if (q.method() === 'GET' && /select=content%2Ctheme%2Cstatus%2Cdraft|select=content,theme,status,draft/.test(new URL(q.url()).search)) return json(route, [{ content: shaped.content, theme: shaped.theme, status: shaped.status, draft: last }]);   // the viewer's ?preview
+        return route.fallback(); });
+      // The phone: the shared viewer as built (g-app), its files from the repo.
+      await ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+        if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+        const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+      await p.goto(`http://editor.test/?lang=${lang}#rubbish`); await ready(p); await settle(p, 800);
+      const G = () => (last || { content: shaped.content }).content.files.garbage;
+      // The list of ready kinds.
+      await p.click('[data-rubaddopen]'); await settle(p, 300);
+      const list = await p.$$eval('#rbAdd [data-rubadd]', els => els.map(e => e.dataset.rubadd));
+      ok(`${tag}: "+ Add a kind of rubbish" offers the ready kinds not in the guide, then "Something else"`, cmpSame(list, ['sanitary', 'oil', 'batteries', 'textiles', 'garden', 'bulky', '']), list.join());
+      const c0 = await clear(p); ok(`${tag}: the list of kinds: nothing overlaps, no word cut, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+      await (await p.$('#rbAdd')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-add-list-${w}-${lang}.png`) });
+      // A ready kind, every day, its bin named and coloured.
+      await p.click('[data-rubadd="sanitary"]'); await settle(p, 400);
+      await p.click(`${K(5)} [data-rubevery]`); await settle(p, 300);
+      await p.fill(`${K(5)} [data-rubbin]`, w === 1280 ? 'red bin' : lang === 'fr' ? 'bac rouge' : 'cubell vermell'); await settle(p, 300);
+      await p.click(`${K(5)} [data-rubcol][data-c="red"]`); await settle(p, 2500);
+      let g = G(), san = g.fractions[5] || {};
+      ok(`${tag}: a ready kind added with its usual words in every language of the guide, ticked Every day, its bin named in every language and red`, san.id === 'sanitary' && san.days.length === 7 && san.color === 'red' && cmpSame(san.name, six(GD.names.sanitary)) && !!san.bin && L.every(l => (g.bins[san.bin] || {})[l]),
+        JSON.stringify({ id: san.id, days: san.days, color: san.color, bin: san.bin, name: g.bins[san.bin] }));
+      const hint = await textNow(p, `${K(5)} .cmb`);
+      ok(`${tag}: its card says it goes out every evening, its row says Every day`, /goes out every evening|sort tous les soirs|treu cada vespre/i.test(hint) && /Every day|Tous les jours|Cada dia/.test(await textNow(p, `${K(5)} summary`)), hint.slice(0, 200));
+      const c1 = await clear(p); ok(`${tag}: an open kind: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
+      await (await p.$(K(5))).screenshot({ path: join(SH, `editor-kind-${w}-${lang}.png`) });
+      // A kind kept in the house.
+      await p.click('[data-rubaddopen]'); await settle(p, 300); await p.click('[data-rubadd="oil"]'); await settle(p, 400);
+      await p.click(`${K(6)} [data-rubhow][data-how="inside"]`); await settle(p, 300);
+      await p.fill(`${K(6)} [data-rubbin]`, 'in the kitchen'); await settle(p, 2500);
+      g = G(); const oil = g.fractions[6] || {};
+      ok(`${tag}: a kind kept in the house: inside, no day, where it is kept as its bin's name; no colour to pick`, oil.inside === true && !oil.days.length && (g.bins[oil.bin] || {}).en === 'in the kitchen' && !(await p.$(`${K(6)} [data-rubcol]`)), JSON.stringify(oil).slice(0, 200));
+      // A recycling centre, its pin and its hours.
+      await p.click('[data-rubplace]'); await settle(p, 1500);
+      const box = await p.$(`${PL(0)} .pinmap-box`); await box.scrollIntoViewIfNeeded(); const bb = await box.boundingBox();
+      await p.mouse.click(bb.x + bb.width * 0.6, bb.y + bb.height * 0.4); await settle(p, 800);
+      await p.click(`${PL(0)} [data-addsch]`); await settle(p, 300);
+      await p.click(`${PL(0)} [data-daytog$="/schedule/0"][data-d="sat"]`); await settle(p, 2500);
+      g = G(); const it = (g.items || [])[0] || {};
+      ok(`${tag}: a recycling centre: its name in every language, its pin near the house (no "no map" mark), its hours`, cmpSame(it.name, six(GD.centre_name)) && typeof it.lat === 'number' && Math.abs(it.lat - shaped.content.files.house.lat) < 0.03 && !it.nomap && cmpSame((it.schedule || [])[0], { days: ['sat'], open: '09:00', close: '14:00' }) && it.cat === 'deixalleria',
+        JSON.stringify(it).slice(0, 300));
+      const c2 = await clear(p); ok(`${tag}: an open place: nothing overlaps, no word cut, nothing wider than the screen`, !c2.bad.length && !c2.wide, c2.bad.join(' | '));
+      await (await p.$(PL(0))).screenshot({ path: join(SH, `editor-place-${w}-${lang}.png`) });
+      // A kind deleted: gone, and the container no longer takes it.
+      await openCard(p, K(4)); await p.click(`${K(4)} [data-cdel]`); await p.click(`${K(4)} [data-cdel]`); await settle(p, 2500);
+      g = G();
+      ok(`${tag}: a kind deleted: gone from the kinds, and the container that took it takes only the rest`, !g.fractions.some(f => f.id === 'rest') && cmpSame(g.containers[0].takes, ['glass']), JSON.stringify(g.containers[0].takes));
+      ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+      if (w === 1280) {   // the phone: the guest's page made from the draft
+        await settle(p, 2500); const fr = p.frames().find(f => f !== p.mainFrame() && atGuide(new URL(f.url()).pathname));
+        if (fr) await fr.waitForSelector('.gpage', { timeout: 15000 }).catch(() => {});
+        const t = fr ? await fr.evaluate(() => (document.querySelector('.gpage') || {}).innerText || '').catch(() => '') : '';
+        ok(`${tag}: the phone shows it: the daily bin said once ("Every evening: red bin (nappies and sanitary items)"), the oil "In the kitchen", the recycling centre with its hours`, /Every evening: red bin \(nappies and sanitary items\)/.test(t) && /Used cooking oil\s*\n\s*In the kitchen/.test(t) && /Recycling centre/.test(t) && !/General waste/.test(t), t.replace(/\s+/g, ' ').slice(0, 300));
+        await p.screenshot({ path: join(SH, `editor-phone-${w}.png`) });
+      }
+      await ctx.close();
+    }
+    // The guest's page of a guide made so (the last draft's shape), in German and French at 360 px: nothing overlaps.
+    { const { ctx, p, errors } = await open(browser, shaped, 360, 780);
+      const made = JSON.parse(JSON.stringify(shaped.content)), gg = made.files.garbage;
+      gg.fractions.push({ id: 'sanitary', bin: 'b1', days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], color: 'red', name: six(GD.names.sanitary), examples: six(GD.examples.sanitary) }, { id: 'oil', bin: 'in1', inside: true, days: [], name: six(GD.names.oil), examples: six(GD.examples.oil) });
+      gg.bins = { b1: { en: 'red bin', es: 'cubo rojo', fr: 'bac rouge', ca: 'cubell vermell', de: 'rote Tonne', nl: 'rode bak' }, in1: { en: 'in the kitchen', es: 'en la cocina', fr: 'dans la cuisine', ca: 'a la cuina', de: 'in der Küche', nl: 'in de keuken' } };
+      gg.items = [{ id: 'place-1', name: six(GD.centre_name), description: six({ en: 'Big things and anything else.' }), town: '', km_from_house: 3, cat: 'deixalleria', icon: 'bin', tags: [], flags: [], schedule: [{ days: ['sat'], open: '09:00', close: '14:00' }], lat: shaped.content.files.house.lat + 0.01, lng: shaped.content.files.house.lng }];
+      gg.centre = six({ en: 'For anything else, the recycling centre is about 3 km away.' });
+      await ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+        if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+        const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+      await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: made, theme: shaped.theme, status: 'published' }]));
+      for (const lang of ['de', 'fr']) {
+        await p.goto(`http://editor.test/${shaped.slug}?lang=${lang}#s/garbage`); await p.waitForSelector('.gpage', { timeout: 15000 }).catch(() => {}); await settle(p, 800);
+        const m = await p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+          for (const box of document.querySelectorAll('.gpage section, .gpage .card, .gpage .grow, .gpage .mrow summary')) { const kids = [...box.children].filter(e => e.getClientRects().length).map(e => [e, e.getBoundingClientRect()]);
+            for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`); }
+          return { bad, wide: document.documentElement.scrollWidth > innerWidth, text: document.querySelector('.gpage').innerText }; });
+        const want = lang === 'de' ? /Jeden Abend: rote Tonne \(Windeln und Hygieneartikel\)/ : /Tous les soirs\s:\sbac rouge \(couches et protections hygiéniques\)/;
+        ok(`rubbish, one shape, the guest's page in ${lang}, 360: the daily bin said once in words with no article, the oil kept in the kitchen, the centre's row; nothing overlaps or runs wider`, want.test(m.text) && /(In der Küche|Dans la cuisine)/.test(m.text) && /(Wertstoffhof|Déchetterie)/.test(m.text) && !m.bad.length && !m.wide, (m.bad.join(' | ') || '') + ' ' + m.text.replace(/\s+/g, ' ').slice(0, 200));
+        await p.screenshot({ path: join(SH, `guest-maker-shaped-page-${lang}.png`), fullPage: true });
+      }
+      ok('rubbish, one shape, the guest\'s page: no page errors', !errors.length, errors.join(' | '));
+      await ctx.close(); }
+  }
 }
 // What only the host knows, in three steps (Yohann, 25 Nov 2026, testing the builder in Spanish: "one for garbage, and then
 // another one for the rest, and then we should have a transportation section"; one step "Only you know" from 29 Oct to 1 Dec

@@ -1,5 +1,5 @@
 {
- "_doc": "Generic rubbish texts used by generate-site.py when the host says how rubbish works at the house. Every text is in the six languages and true for any house: no colour of a bin or a container, no place, no village (engine/src/modules/garbage/README.md, rule 9). du in German, je in Dutch. examples_street: what a kind says instead of its examples when it has no collection day, so it goes to a container in the street.",
+ "_doc": "Generic rubbish texts used by generate-site.py when the host says how rubbish works at the house. Every text is in the six languages and true for any house: no colour of a bin or a container, no place, no village (engine/src/modules/garbage/README.md, rule 9). du in German, je in Dutch. examples_street: what a kind says instead of its examples when it has no collection day, so it goes to a container in the street. ready: the kinds the editor offers to add (Rubbish, \"+ Add a kind of rubbish\"), in that order, each with its names and examples entry; the generator writes the first five. centre_name: the name a recycling centre added in the editor starts with.",
  "names": {
   "organic": {
    "en": "Organic",
@@ -40,6 +40,54 @@
    "ca": "Rebuig",
    "de": "Restmüll",
    "nl": "Restafval"
+  },
+  "sanitary": {
+   "en": "Nappies and sanitary items",
+   "es": "Pañales y productos higiénicos",
+   "fr": "Couches et protections hygiéniques",
+   "ca": "Bolquers i productes higiènics",
+   "de": "Windeln und Hygieneartikel",
+   "nl": "Luiers en hygiëneproducten"
+  },
+  "oil": {
+   "en": "Used cooking oil",
+   "es": "Aceite de cocina usado",
+   "fr": "Huile de cuisson usagée",
+   "ca": "Oli de cuina usat",
+   "de": "Altes Speiseöl",
+   "nl": "Gebruikte frituurolie"
+  },
+  "batteries": {
+   "en": "Batteries",
+   "es": "Pilas",
+   "fr": "Piles",
+   "ca": "Piles",
+   "de": "Batterien",
+   "nl": "Batterijen"
+  },
+  "textiles": {
+   "en": "Clothes and textiles",
+   "es": "Ropa y textiles",
+   "fr": "Vêtements et textiles",
+   "ca": "Roba i tèxtils",
+   "de": "Kleidung und Textilien",
+   "nl": "Kleding en textiel"
+  },
+  "garden": {
+   "en": "Garden waste",
+   "es": "Restos de jardín",
+   "fr": "Déchets verts",
+   "ca": "Restes de jardí",
+   "de": "Gartenabfälle",
+   "nl": "Tuinafval"
+  },
+  "bulky": {
+   "en": "Bulky items",
+   "es": "Muebles y voluminosos",
+   "fr": "Encombrants",
+   "ca": "Voluminosos",
+   "de": "Sperrmüll",
+   "nl": "Grofvuil"
   }
  },
  "examples": {
@@ -82,6 +130,54 @@
    "ca": "Tot el que no va enlloc més: objectes trencats, ceràmica, pols d'escombrar, burilles apagades.",
    "de": "Alles, was nirgendwo sonst hingehört: kaputte Gegenstände, Keramik, Kehricht, kalte Zigarettenstummel.",
    "nl": "Alles wat nergens anders thuishoort: kapotte voorwerpen, keramiek, veegvuil, gedoofde sigarettenpeuken."
+  },
+  "sanitary": {
+   "en": "Nappies, wipes, sanitary pads, tampons and cotton pads. Never down the toilet.",
+   "es": "Pañales, toallitas, compresas, tampones y discos de algodón. Nunca al váter.",
+   "fr": "Couches, lingettes, serviettes hygiéniques, tampons et cotons. Jamais dans les toilettes.",
+   "ca": "Bolquers, tovalloletes, compreses, tampons i cotons. Mai al vàter.",
+   "de": "Windeln, Feuchttücher, Binden, Tampons und Wattepads. Nie in die Toilette.",
+   "nl": "Luiers, vochtige doekjes, maandverband, tampons en wattenschijfjes. Nooit in het toilet."
+  },
+  "oil": {
+   "en": "Cooking oil once it has cooled, in a closed plastic bottle. Never down the sink.",
+   "es": "El aceite de cocina, ya frío, en una botella de plástico cerrada. Nunca por el fregadero.",
+   "fr": "L'huile de cuisson refroidie, dans une bouteille en plastique fermée. Jamais dans l'évier.",
+   "ca": "L'oli de cuina, ja fred, en una ampolla de plàstic tancada. Mai per l'aigüera.",
+   "de": "Abgekühltes Speiseöl in einer verschlossenen Plastikflasche. Nie in den Ausguss.",
+   "nl": "Afgekoelde olie in een gesloten plastic fles. Nooit door de gootsteen."
+  },
+  "batteries": {
+   "en": "Used batteries of every size, and button cells. Never with the other rubbish.",
+   "es": "Pilas usadas de todos los tamaños y pilas de botón. Nunca con el resto de la basura.",
+   "fr": "Piles usagées de toutes tailles et piles bouton. Jamais avec les autres déchets.",
+   "ca": "Piles usades de totes les mides i piles de botó. Mai amb la resta d'escombraries.",
+   "de": "Gebrauchte Batterien jeder Größe und Knopfzellen. Nie in den übrigen Müll.",
+   "nl": "Lege batterijen van elk formaat en knoopcellen. Nooit bij het andere afval."
+  },
+  "textiles": {
+   "en": "Clothes, shoes, bags, bed linen and towels, clean and in a closed bag.",
+   "es": "Ropa, zapatos, bolsos, ropa de cama y toallas, limpios y en una bolsa cerrada.",
+   "fr": "Vêtements, chaussures, sacs, linge de lit et serviettes, propres et dans un sac fermé.",
+   "ca": "Roba, sabates, bosses, roba de llit i tovalloles, nets i en una bossa tancada.",
+   "de": "Kleidung, Schuhe, Taschen, Bettwäsche und Handtücher, sauber und in einem geschlossenen Beutel.",
+   "nl": "Kleding, schoenen, tassen, beddengoed en handdoeken, schoon en in een gesloten zak."
+  },
+  "garden": {
+   "en": "Grass cuttings, leaves, small branches and dead plants. No soil or stones.",
+   "es": "Césped cortado, hojas, ramas pequeñas y plantas secas. Ni tierra ni piedras.",
+   "fr": "Tontes de gazon, feuilles, petites branches et plantes fanées. Ni terre ni pierres.",
+   "ca": "Gespa tallada, fulles, branques petites i plantes seques. Ni terra ni pedres.",
+   "de": "Rasenschnitt, Laub, kleine Äste und verwelkte Pflanzen. Keine Erde und keine Steine.",
+   "nl": "Gemaaid gras, bladeren, kleine takken en verwelkte planten. Geen aarde of stenen."
+  },
+  "bulky": {
+   "en": "Furniture, mattresses, large appliances and other big items. Never left beside the street containers.",
+   "es": "Muebles, colchones, electrodomésticos grandes y otros objetos voluminosos. Nunca junto a los contenedores de la calle.",
+   "fr": "Meubles, matelas, gros électroménager et autres objets volumineux. Jamais à côté des conteneurs de la rue.",
+   "ca": "Mobles, matalassos, electrodomèstics grans i altres objectes voluminosos. Mai al costat dels contenidors del carrer.",
+   "de": "Möbel, Matratzen, große Elektrogeräte und andere sperrige Dinge. Nie neben die Container auf der Straße stellen.",
+   "nl": "Meubels, matrassen, grote huishoudtoestellen en andere grote spullen. Nooit naast de containers op straat zetten."
   }
  },
  "examples_street": {
@@ -177,5 +273,26 @@
   "ca": "Si se't passa una recollida, guarda les bosses a dins i treu-les per a la següent. No les deixis al carrer.",
   "de": "Hast du eine Abholung verpasst, behalte die Beutel drinnen und stell sie zur nächsten raus. Lass sie nicht auf der Straße stehen.",
   "nl": "Heb je een ophaling gemist, bewaar de zakken dan binnen en zet ze bij de volgende buiten. Laat ze niet op straat staan."
+ },
+ "ready": [
+  "organic",
+  "packaging",
+  "paper",
+  "glass",
+  "rest",
+  "sanitary",
+  "oil",
+  "batteries",
+  "textiles",
+  "garden",
+  "bulky"
+ ],
+ "centre_name": {
+  "en": "Recycling centre",
+  "es": "Punto limpio",
+  "fr": "Déchetterie",
+  "ca": "Deixalleria",
+  "de": "Wertstoffhof",
+  "nl": "Recyclingpark"
  }
 }

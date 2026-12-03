@@ -139,6 +139,13 @@ assert not _re.search(r'(?m)^import ',_wsrc),'engine/src/worlds.js: an import th
 _gd=_jsn.load(open(__import__('os').path.join(_ES,'..','scripts','garbage-defaults.json'),encoding='utf-8'))
 for _need in ('names','examples','examples_street','steps_home','steps_containers','missed_home','missed_containers'): assert _need in _gd,'engine/scripts/garbage-defaults.json: '+_need+' not found'
 ENG_DATA+='const RUB_DEFAULTS = '+_jsn.dumps({k: v for k, v in _gd.items() if not k.startswith('_')},ensure_ascii=False,separators=(',',':'))+';\n'
+for _need in ('ready','centre_name'): assert _need in _gd,'engine/scripts/garbage-defaults.json: '+_need+' not found'
+# The colours a bin may have (engine/src/modules/garbage/colors.js): the editor's swatches are the guide's own palette and
+# the same rule for a kind with no colour of its own. One rule, never a second copy: RUB_COLORS.
+_rsrc=open(__import__('os').path.join(_ES,'modules','garbage','colors.js'),encoding='utf-8').read()
+assert not _re.search(r'(?m)^import ',_rsrc),'engine/src/modules/garbage/colors.js: an import the maker does not paste'
+for _need in ('export const BIN_COLORS','export const ID_COLORS','export const colorName','export const colorOf'): assert _need in _rsrc,'engine/src/modules/garbage/colors.js: '+_need+' not found'
+ENG_DATA+='const RUB_COLORS = (() => {\n'+_re.sub(r'(?m)^export ','',_rsrc)+'\nreturn { BIN_COLORS, ID_COLORS, colorName, colorOf };\n})();\n'
 ENG_DATA+=('const WK = (() => {\n'
   +'const W = (() => {\n'+_re.sub(r'(?m)^export ','',_wsrc)+'\nreturn { WORLDS, worldTokens, worldOf };\n})();\n'
   +'const P = (() => {\nconst { WORLDS } = W;\n'+_re.sub(r'(?m)^export ','',_psrc.replace("import { WORLDS } from './worlds.js';\n",''))+'\nreturn { swatches, worldFromPicture };\n})();\n'

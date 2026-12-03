@@ -2,7 +2,9 @@
 //   node --test 'engine/scripts/*.test.mjs'
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planOf, hourText, anyTime } from '../src/modules/garbage/plan.js';
+import { readFileSync } from 'node:fs';
+import { planOf, hourText, anyTime, readGarbage, fromOldShape, placesOf, dailyWords, inSentence } from '../src/modules/garbage/plan.js';
+import { colorOf, BIN_COLORS } from '../src/modules/garbage/colors.js';
 
 // A guide the maker built: organic collected on Monday and Thursday, packaging on Tuesday, paper on Wednesday, no daily bin.
 const DAYS = { 1: ['organic'], 2: ['packaging'], 3: ['paper'], 4: ['organic'] }, on = d => DAYS[d] || [];
@@ -45,4 +47,77 @@ test('anyTime: a kind with no day says "Any time" only when the guide says where
   assert.equal(anyTime('glass', { spot: true }), true);                            // its point on the guide's map (Ca La Kimberly's glass container)
   assert.equal(anyTime('paper', { containersOnly: true }), true);                  // street containers only: the page's lead says where
   assert.equal(anyTime('rest'), false);
+});
+
+// ---- Rubbish in one shape (3 Dec 2026): the rules read the data, never a kind's id ----
+const L6 = s => ({ en: s, es: s, fr: s, ca: s, de: s, nl: s });
+const kind = (id, days, more = {}) => ({ id, bin: '', days, name: L6(id), examples: L6('x'), ...more });
+const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+test('readGarbage: a bin that goes out every evening is any kind collected on all seven days, whatever its id', () => {
+  const r = readGarbage({ fractions: [kind('organic', ['mon']), kind('nappies', ALL), kind('oil', ALL)] });
+  assert.deepEqual(r.daily.map(f => f.id), ['nappies', 'oil']);
+  assert.equal(r.kinds.find(f => f.id === 'organic').daily, false);
+  assert.equal(r.allDaily, false);
+  assert.equal(readGarbage({ fractions: [kind('sanitary', ['mon', 'tue'])] }).daily.length, 0);   // the id alone makes nothing daily
+});
+
+test('readGarbage: every kind collected at the house goes out every evening: the week is one line (allDaily)', () => {
+  assert.equal(readGarbage({ fractions: [kind('rest', ALL), kind('glass', []), kind('oil', [], { inside: true })] }).allDaily, true);
+  assert.equal(readGarbage({ fractions: [kind('rest', ALL), kind('paper', ['wed'])] }).allDaily, false);
+  assert.equal(readGarbage({ fractions: [kind('glass', [])] }).allDaily, false);   // nothing collected: street containers only
+});
+
+test('readGarbage: a kind kept in the house never goes out: no day, not daily, and it does not stop "street containers only"', () => {
+  const r = readGarbage({ fractions: [kind('glass', []), kind('oil', ALL, { inside: true })] });
+  const oil = r.kinds.find(f => f.id === 'oil');
+  assert.deepEqual(oil.d, []); assert.equal(oil.daily, false); assert.equal(oil.inside, true);
+  assert.equal(r.containersOnly, true);
+  assert.equal(readGarbage({ fractions: [kind('oil', [], { inside: true })] }).containersOnly, false);   // nothing leaves the house: no street containers to speak of
+});
+
+test('fromOldShape: Ca La Kimberly\'s file in the old shape reads the same as in the new one (inside: true, centre)', () => {
+  const old = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/garbage.json', import.meta.url), 'utf8'));
+  const now = JSON.parse(JSON.stringify(old));
+  now.fractions.forEach(f => { if (f.bin === 'kitchen') f.inside = true; });
+  now.centre = now.deixalleria; delete now.deixalleria;
+  const A = readGarbage(fromOldShape(old)), B = readGarbage(fromOldShape(now)), C = readGarbage(now);
+  assert.deepEqual(A, B); assert.deepEqual(A, C);   // the new shape needs no bridge
+  assert.deepEqual(A.kinds.filter(f => f.inside).map(f => f.id), ['kitchen']);
+  assert.deepEqual(A.daily.map(f => f.id), ['sanitary']);
+  assert.equal(A.centre.en, old.deixalleria.en);
+  // A kind that says it is not inside keeps its word, whatever its bin is called.
+  assert.equal(readGarbage(fromOldShape({ fractions: [{ ...kind('x', []), bin: 'kitchen', inside: false }] })).kinds[0].inside, false);
+});
+
+test('placesOf: a place whose id is a kind\'s is that kind\'s spot; a place tied to no kind is a row; a container\'s own pin is neither', () => {
+  const kinds = [kind('glass', []), kind('oil', [])];
+  const spots = [{ raw: 'glass', lat: 41.1, lng: 1.1 }, { raw: 'oil', lat: 41.2, lng: 1.2, nomap: true }, { raw: 'centre-1', lat: 41.3, lng: 1.3 }, { raw: 'centre-2', nomap: true }, { raw: 'containers-1', lat: 41.4, lng: 1.4 }];
+  const p = placesOf(spots, kinds, [{ where: L6('lane'), takes: [], lat: 41.4, lng: 1.4 }]);
+  assert.equal(p.spot('glass').raw, 'glass');
+  assert.equal(p.spot('oil'), null);   // no position: no "On the map"
+  assert.equal(p.spot('paper'), null);
+  assert.deepEqual(p.rows.map(s => s.raw), ['centre-1', 'centre-2']);
+});
+
+test('dailyWords: no article, no gender: the bin\'s name with its kinds, else the kind\'s name', () => {
+  const red = { ...kind('sanitary', ALL), bin: 'red', name: { en: 'Sanitary textiles', de: 'Hygieneartikel' } };
+  const nap = { ...kind('nappies', ALL), name: { en: 'Nappies', de: 'Windeln' } };
+  const bins = { red: { en: 'red bin', de: 'rote Tonne' } };
+  const say = (list, lang) => dailyWords(list, { binName: f => (bins[f.bin] || {})[lang] || '', name: f => f.name[lang], lang });
+  assert.deepEqual(say([red], 'en'), { note: 'red bin (sanitary textiles)', only: 'red bin' });
+  assert.deepEqual(say([red], 'de'), { note: 'rote Tonne (Hygieneartikel)', only: 'rote Tonne' });
+  assert.deepEqual(say([nap], 'en'), { note: 'Nappies', only: 'Nappies' });
+  assert.deepEqual(say([red, nap], 'en'), { note: 'red bin (sanitary textiles), Nappies', only: 'red bin, Nappies' });
+  assert.deepEqual(say([red, { ...nap, bin: 'red' }], 'en'), { note: 'red bin (sanitary textiles, nappies)', only: 'red bin' });   // two kinds in one bin: the bin once
+  assert.equal(inSentence('WC rolls', 'en'), 'WC rolls'); assert.equal(inSentence('Glas', 'de'), 'Glas'); assert.equal(inSentence('Orgànica', 'ca'), 'orgànica');
+});
+
+test('colorOf: a kind\'s own colour from the palette, else its id\'s, else grey', () => {
+  assert.equal(colorOf({ id: 'oil', color: 'orange' }), BIN_COLORS.orange);
+  assert.equal(colorOf({ id: 'organic' }), 'var(--w-organic)');
+  assert.equal(colorOf({ id: 'organic', color: 'blue' }), BIN_COLORS.blue);
+  assert.equal(colorOf({ id: 'oil' }), BIN_COLORS.grey);
+  assert.equal(colorOf({ id: 'oil', color: 'violet' }), BIN_COLORS.grey);   // not one of the palette's
+  for (const h of Object.values(BIN_COLORS)) assert.match(h, /^#[0-9A-F]{6}$/);
 });

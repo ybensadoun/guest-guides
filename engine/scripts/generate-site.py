@@ -747,7 +747,7 @@ if rmode:
             g_items.append({'id': 'glass' if takes == ['glass'] else f'containers-{n}', 'name': L('Containers'), 'town': town, 'lat': pt[0], 'lng': pt[1],
                             'km_from_house': None, 'description': c['where'], 'gmaps': link, 'icon': 'bin'})
     (SITE / 'content/garbage.json').write_text(json.dumps({
-        '_doc': 'Generated from what the host said about rubbish. Not researched. Bins have no names (a colour is not known), so the guide names only what goes in each.',
+        '_doc': 'Generated from what the host said about rubbish. Not researched. Bins have no names (a colour is not known), so the guide names only what goes in each. In the editor the host may add: kinds (fractions; days: all seven = goes out every evening; inside: true = kept in the house, its bin naming where; bin: a key of bins; color: one of engine/src/modules/garbage/colors.js), places on the map (items: an id that is a kind\'s is that kind\'s spot, any other a row with its hours), centre (a paragraph on the recycling centre). Rules: engine/src/modules/garbage/README.md.',
         'collectionTime': t, 'bins': {}, 'fractions': fr, 'steps': steps,
         'missed': gl(GD['missed_containers'] if (r_cont and not r_home) else GD['missed_home']), 'containers': containers, 'items': g_items}, ensure_ascii=False, indent=1))
 

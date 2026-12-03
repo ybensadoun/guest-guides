@@ -9514,5 +9514,245 @@
 "ca": "Quan enviïs la guia, hi afegim el nom.",
 "es": "Cuando envíes tu guía, añadimos su nombre.",
 "fr": "Quand vous envoyez votre guide, nous ajoutons son nom."
+},
+"Collected at the house": {
+"ca": "Es recull a casa",
+"es": "Se recoge en casa",
+"fr": "Collecté à la maison"
+},
+"Taken to a container in the street": {
+"ca": "Es porta a un contenidor del carrer",
+"es": "Se lleva a un contenedor de la calle",
+"fr": "Apporté à un conteneur de la rue"
+},
+"Kept in the house": {
+"ca": "Es queda a casa",
+"es": "Se queda en casa",
+"fr": "Gardé dans la maison"
+},
+"How it leaves the house": {
+"ca": "Com surt de casa",
+"es": "Cómo sale de casa",
+"fr": "Comment il quitte la maison"
+},
+"It goes out every evening: guests see it with tonight’s bins every day.": {
+"ca": "Es treu cada vespre: els hostes el veuen cada dia amb els cubells d’aquest vespre.",
+"es": "Se saca cada noche: los huéspedes lo ven cada día con los cubos de esta noche.",
+"fr": "Il sort tous les soirs : les voyageurs le voient chaque jour avec les bacs du soir."
+},
+"Tick the mornings it is collected. Guests are told to put it out the evening before.": {
+"ca": "Marca els matins que es recull. Els hostes llegeixen que l’han de treure el vespre abans.",
+"es": "Marca las mañanas en que se recoge. A los huéspedes se les dice que lo saquen la noche antes.",
+"fr": "Cochez les matins où il est collecté. Les voyageurs lisent qu’il faut le sortir la veille au soir."
+},
+"Guests take it to the street containers you list below, any time.": {
+"ca": "Els hostes ho porten als contenidors del carrer que indiques a sota, a qualsevol hora.",
+"es": "Los huéspedes lo llevan a los contenedores de la calle que indicas abajo, a cualquier hora.",
+"fr": "Les voyageurs l’apportent aux conteneurs de la rue que vous indiquez plus bas, à toute heure."
+},
+"Where in the house": {
+"ca": "On es guarda a casa",
+"es": "Dónde se guarda en casa",
+"fr": "Où dans la maison"
+},
+"The bin’s name (optional)": {
+"ca": "Nom del cubell (opcional)",
+"es": "Nombre del cubo (opcional)",
+"fr": "Nom du bac (facultatif)"
+},
+"in the kitchen": {
+"ca": "a la cuina",
+"es": "en la cocina",
+"fr": "dans la cuisine"
+},
+"small brown bin": {
+"ca": "cubell marró petit",
+"es": "cubo marrón pequeño",
+"fr": "petit bac marron"
+},
+"Nappies": {
+"ca": "Bolquers",
+"es": "Pañales",
+"fr": "Couches"
+},
+"Shared with:": {
+"ca": "Compartit amb:",
+"es": "Compartido con:",
+"fr": "Partagé avec :"
+},
+"A new name changes it for all of them.": {
+"ca": "Un nom nou el canvia per a tots.",
+"es": "Un nombre nuevo lo cambia para todos.",
+"fr": "Un nouveau nom le change pour tous."
+},
+"Give it a bin of its own": {
+"ca": "Dona-li un cubell propi",
+"es": "Dale un cubo propio",
+"fr": "Lui donner son propre bac"
+},
+"Or kept with another kind": {
+"ca": "O es guarda amb un altre tipus",
+"es": "O se guarda con otro tipo",
+"fr": "Ou gardé avec un autre type"
+},
+"Or in the same bin as another kind": {
+"ca": "O al mateix cubell que un altre tipus",
+"es": "O en el mismo cubo que otro tipo",
+"fr": "Ou dans le même bac qu’un autre type"
+},
+"The bin’s colour": {
+"ca": "Color del cubell",
+"es": "Color del cubo",
+"fr": "Couleur du bac"
+},
+"Guests see the bin in this colour.": {
+"ca": "Els hostes veuen el cubell d’aquest color.",
+"es": "Los huéspedes ven el cubo de este color.",
+"fr": "Les voyageurs voient le bac de cette couleur."
+},
+"Brown": {
+"ca": "Marró",
+"es": "Marrón",
+"fr": "Marron"
+},
+"Yellow": {
+"ca": "Groc",
+"es": "Amarillo",
+"fr": "Jaune"
+},
+"Blue": {
+"ca": "Blau",
+"es": "Azul",
+"fr": "Bleu"
+},
+"Green": {
+"ca": "Verd",
+"es": "Verde",
+"fr": "Vert"
+},
+"Grey": {
+"ca": "Gris",
+"es": "Gris",
+"fr": "Gris"
+},
+"Black": {
+"ca": "Negre",
+"es": "Negro",
+"fr": "Noir"
+},
+"Red": {
+"ca": "Vermell",
+"es": "Rojo",
+"fr": "Rouge"
+},
+"Orange": {
+"ca": "Taronja",
+"es": "Naranja",
+"fr": "Orange"
+},
+"Delete this kind": {
+"ca": "Esborra aquest tipus",
+"es": "Borra este tipo",
+"fr": "Supprimer ce type"
+},
+"New kind": {
+"ca": "Tipus nou",
+"es": "Tipo nuevo",
+"fr": "Nouveau type"
+},
+"No collection day yet": {
+"ca": "Encara sense dia de recollida",
+"es": "Aún sin día de recogida",
+"fr": "Pas encore de jour de collecte"
+},
+"Tap a kind to add it with its usual words. You can change them after.": {
+"ca": "Toca un tipus per afegir-lo amb el text habitual. Després el pots canviar.",
+"es": "Toca un tipo para añadirlo con su texto habitual. Luego lo puedes cambiar.",
+"fr": "Touchez un type pour l’ajouter avec son texte habituel. Vous pourrez le modifier ensuite."
+},
+"Something else": {
+"ca": "Una altra cosa",
+"es": "Otra cosa",
+"fr": "Autre chose"
+},
+"You type its name and what goes in it.": {
+"ca": "N’escrius el nom i què hi va.",
+"es": "Escribes su nombre y qué va dentro.",
+"fr": "Vous écrivez son nom et ce qui y va."
+},
+"+ Add a kind of rubbish": {
+"ca": "+ Afegeix un tipus de residu",
+"es": "+ Añade un tipo de residuo",
+"fr": "+ Ajouter un type de déchet"
+},
+"No kind of rubbish yet: add the ones guests sort at the house.": {
+"ca": "Encara no hi ha cap tipus de residu: afegeix els que els hostes separen a casa.",
+"es": "Aún no hay ningún tipo de residuo: añade los que los huéspedes separan en casa.",
+"fr": "Pas encore de type de déchet : ajoutez ceux que les voyageurs trient à la maison."
+},
+"Recycling centre and other places": {
+"ca": "Deixalleria i altres llocs",
+"es": "Punto limpio y otros lugares",
+"fr": "Déchetterie et autres lieux"
+},
+"Where guests take what has no bin at the house. Each place shows with its opening hours at the end of the page, and on the guide’s map once it has a pin.": {
+"ca": "On els hostes porten el que no té cubell a casa. Cada lloc surt amb el seu horari al final de la pàgina, i al mapa de la guia quan té un punt.",
+"es": "Donde los huéspedes llevan lo que no tiene cubo en casa. Cada lugar sale con su horario al final de la página, y en el mapa de la guía cuando tiene una chincheta.",
+"fr": "Là où les voyageurs apportent ce qui n’a pas de bac à la maison. Chaque lieu apparaît avec ses horaires en bas de la page, et sur la carte du guide dès qu’il a un repère."
+},
+"+ Add a recycling centre or another place": {
+"ca": "+ Afegeix una deixalleria o un altre lloc",
+"es": "+ Añade un punto limpio u otro lugar",
+"fr": "+ Ajouter une déchetterie ou un autre lieu"
+},
+"A few words for guests": {
+"ca": "Unes paraules per als hostes",
+"es": "Unas palabras para los huéspedes",
+"fr": "Quelques mots pour les voyageurs"
+},
+"What to bring here, and when.": {
+"ca": "Què s’hi porta, i quan.",
+"es": "Qué traer aquí, y cuándo.",
+"fr": "Quoi apporter ici, et quand."
+},
+"The map needs the house’s position, from the first step.": {
+"ca": "El mapa necessita la ubicació de la casa, del primer pas.",
+"es": "El mapa necesita la ubicación de la casa, del primer paso.",
+"fr": "La carte a besoin de la position de la maison, donnée à la première étape."
+},
+"The one kind it takes (optional)": {
+"ca": "L’únic tipus que accepta (opcional)",
+"es": "El único tipo que acepta (opcional)",
+"fr": "Le seul type qu’il accepte (facultatif)"
+},
+"Its card then has a button to this place on the map.": {
+"ca": "Llavors la seva targeta té un botó cap a aquest lloc al mapa.",
+"es": "Su tarjeta tiene entonces un botón hacia este lugar en el mapa.",
+"fr": "Sa carte a alors un bouton vers ce lieu sur la carte."
+},
+"Everything, or many kinds": {
+"ca": "De tot, o molts tipus",
+"es": "De todo, o muchos tipos",
+"fr": "Tout, ou plusieurs types"
+},
+"New place": {
+"ca": "Lloc nou",
+"es": "Lugar nuevo",
+"fr": "Nouveau lieu"
+},
+"No pin yet": {
+"ca": "Encara sense punt",
+"es": "Aún sin chincheta",
+"fr": "Pas encore de repère"
+},
+"Tap the map where this place is.": {
+"ca": "Toca el mapa on és aquest lloc.",
+"es": "Toca el mapa donde está este lugar.",
+"fr": "Touchez la carte là où se trouve ce lieu."
+},
+"A few words on what to take there and how far it is. Guests see nothing while it is empty.": {
+"ca": "Unes paraules sobre què s’hi porta i a quina distància és. Els hostes no veuen res mentre estigui buit.",
+"es": "Unas palabras sobre qué llevar allí y a qué distancia está. Los huéspedes no ven nada mientras esté vacío.",
+"fr": "Quelques mots sur ce qu’on y apporte et à quelle distance il se trouve. Les voyageurs ne voient rien tant que c’est vide."
 }
 }

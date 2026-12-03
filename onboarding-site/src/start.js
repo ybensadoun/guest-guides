@@ -1377,7 +1377,7 @@ document.addEventListener('click', async e => {
    /g-app/vendor/maplibre/; no other map, no Google). pinMapHTML(key, use) gives a place for it; use says where the pin
    is (get), where to open the map with no pin yet (near: around the house, which gets no mark of its own), whether a
    link pasted before is still kept with no position known (link), and takes the pin when it changes (put, null to remove
-   it). The page is redrawn at every change, so the map itself lives outside what is redrawn and is put back into its
+   it); tap: the line that asks for the pin, for a place that is not containers (a recycling centre, 3 Dec 2026). The page is redrawn at every change, so the map itself lives outside what is redrawn and is put back into its
    place each time (pinMapScan), never made twice. Without a mouse: the map takes the arrow keys, then "Put the pin in
    the middle of the map", a button that shows when the keyboard reaches it (after the map and its zoom buttons) and is
    always there for a screen reader. No position known to open the map at, or no map to load: no map at all, the host's words say
@@ -1388,7 +1388,7 @@ function pinMapHTML(key, use) {
   const pin = use.get(), near = pin || use.near();
   if (PINMAP.dead || !near) return '';
   return `<div class="pinmap" data-pinmap="${esc(key)}"><div class="pinmap-box"></div>
-    <p class="hint pinmap-say" aria-live="polite">${pin ? 'The pin is placed. Drag it, or tap the map, to move it.' : use.link() ? 'A Google Maps link is kept for this place. Tap the map to put a pin instead.' : 'Tap the map where the containers are.'}</p>
+    <p class="hint pinmap-say" aria-live="polite">${pin ? 'The pin is placed. Drag it, or tap the map, to move it.' : use.link() ? 'A Google Maps link is kept for this place. Tap the map to put a pin instead.' : use.tap || 'Tap the map where the containers are.'}</p>
     <div class="pinmap-btns"><button type="button" class="btn small" data-pinmid="${esc(key)}">Put the pin in the middle of the map</button>${pin ? `<button type="button" class="btn small" data-pinoff="${esc(key)}">Remove the pin</button>` : ''}</div></div>`;
 }
 const pinRound = p => ({ lat: +(+p.lat).toFixed(6), lng: +(+p.lng).toFixed(6) });

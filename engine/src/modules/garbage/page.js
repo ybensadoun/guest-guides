@@ -1,24 +1,24 @@
 // The rubbish page: tonight's bins, how it works at the house, the containers, the week, what goes where, a missed day
 // (README.md, "The page").
 import { t, tx } from '../../i18n.js';
-import { GARBAGE, MAP_ITEMS } from '../../content.js';
-import { FRACTIONS, plan, collectedOn, binName, isRed, mainOf, CONTAINERS_ONLY, collectHour } from './data.js';
+import { GARBAGE, FRACTIONS, plan, collectedOn, binName, mainOf, DAILY, CONTAINERS_ONLY, ALL_DAILY, CENTRE, PLACES, dailySaid, colorOf, collectHour } from './data.js';
 import { anyTime } from './plan.js';
 import { dayName, cap } from '../../schedule.js';
 import { esc, ICON, row } from '../../ui.js';
 import { miniMap } from '../map/index.js';
 
-// The red bin (sanitary) goes out every evening, so it is stated once instead of repeated everywhere.
-const RED = FRACTIONS.find(isRed);
-const pill = f => `<span class="gpill"><i class="gdot" style="background:var(--w-${f.id})"></i>${esc(tx(f.name))}</span>`;
-const redLine = key => `<p class="gred" style="--wc:var(--w-sanitary)"><span class="gbin sm"></span>${esc(t(key))}</p>`;
-// A bin the guide gives no name says only what goes in it: never "in the" with nothing after.
-const putItem = f => `<li style="--wc:var(--w-${f.id})"><span class="gbin"></span>
-  <span><b>${esc(tx(f.name))}</b>${binName(f) ? `<small>${esc(t(isRed(f) ? 'gInEvery' : 'gIn', { bin: binName(f) }))}</small>` : ''}</span></li>`;
+// The bins that go out every evening (README.md, rule 5) are stated once instead of repeated everywhere; the line's bin is
+// the first daily kind's colour.
+const pill = f => `<span class="gpill"><i class="gdot" style="background:${colorOf(f)}"></i>${esc(tx(f.name))}</span>`;
+const dailyLine = () => `<p class="gred" style="--wc:${colorOf(DAILY[0])}"><span class="gbin sm"></span>${esc(t('gDailyNote', { bins: dailySaid().note }))}</p>`;
+// Under a bin's picture, its name and no more (rule 16: no article, no gender), ", every evening" for a daily one. A bin the
+// guide gives no name says only what goes in it (rule 8).
+const putItem = f => `<li style="--wc:${colorOf(f)}"><span class="gbin"></span>
+  <span><b>${esc(tx(f.name))}</b>${binName(f) ? `<small>${esc(f.daily ? t('gBinDaily', { bin: cap(binName(f)) }) : cap(binName(f)))}</small>` : ''}</span></li>`;
 
 // The line under a kind's name: its days, or "Any time" for a kind with no day when the guide says where it goes (there).
 function header(f, there) {
-  if (f.bin === 'kitchen') return t('gKitchen');
+  if (f.inside) return cap(binName(f));   // kept in the house: where (rule 18), never a day
   if (!f.d.length) return there ? t('gAnyTime') : '';
   if (f.d.length === 7) return t('gEveryDay');
   return f.d.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(x => cap(dayName(x, 'short'))).join(', ');
@@ -28,13 +28,12 @@ export function page(V) {
   const now = new Date();
   const p = plan(now);
   const main = mainOf(p.list);
-  const spot = id => MAP_ITEMS.find(m => m.section === 'garbage' && m.id.endsWith('-' + id));
-  const glass = spot('glass'), deix = spot('deixalleria');
+  const spot = PLACES.spot;
   const back = mainOf(p.collectedToday);
 
-  // Only what goes out this evening (13 Nov 2026): with nothing to take out (never so with a daily red bin), the header
-  // says so and no more; the week below shows the days to come.
-  const out = [...main, ...(RED ? [RED] : [])];
+  // Only what goes out this evening (13 Nov 2026): with nothing to take out (never so with a daily bin), the header says
+  // so and no more; the week below shows the days to come.
+  const out = [...main, ...DAILY];
   const hero = `<section class="ghero${out.length ? '' : ' none'}">
     <div class="ghero-hd"><b>${esc(out.length ? t(p.mode === 'now' ? 'gNow' : 'gTonight', { time: collectHour() }) : t('gNoneTonight'))}</b>
       ${out.length ? `<span class="sub2">${esc(t('gForMorning', { day: dayName(p.day) }))}</span>` : ''}</div>
@@ -61,31 +60,33 @@ export function page(V) {
     </article>`).join('')}</div></section>` : '';
 
   // Rows: the evening you put out, then the morning it is collected.
+  // Every kind collected at the house goes out every evening: the one line says it all, no seven equal rows (rule 17).
   const order = [1, 2, 3, 4, 5, 6, 0];
   const week = `<section class="gsec"><h3 class="section-h">${esc(t('gWeek'))}</h3><p class="lead">${esc(collectHour() ? t('gWeekLead', { time: String(GARBAGE.collectionTime || '').replace(/^0(\d)/, '$1') }) : t('gWeekLeadNoTime'))}</p>
-    ${RED ? redLine('gRedNote') : ''}
-    <div class="gweek">${order.map(d => {
+    ${DAILY.length ? dailyLine() : ''}
+    ${ALL_DAILY ? '' : `<div class="gweek">${order.map(d => {
       const ev = (d + 6) % 7;
       const isNext = d === p.day;
       const list = mainOf(collectedOn(d));
       return `<div class="grow${isNext ? ' next' : ''}">
         <div class="gwhen"><b>${esc(t('gEvening', { day: cap(dayName(ev)) }))}</b><small>${esc(t('gMorningOf', { day: dayName(d) }))}</small>${isNext ? `<span class="gtag">${esc(t(p.mode === 'now' ? 'today' : 'gTonightTag'))}</span>` : ''}</div>
-        <div class="gpills">${list.length ? list.map(pill).join('') : `<span class="sub2">${esc(cap(t(RED ? 'gRedOnly' : 'gNothingDay')))}</span>`}</div></div>`;
-    }).join('')}</div></section>`;
+        <div class="gpills">${list.length ? list.map(pill).join('') : `<span class="sub2">${esc(cap(DAILY.length ? t('gDailyOnly', { bins: dailySaid().only }) : t('gNothingDay')))}</span>`}</div></div>`;
+    }).join('')}</div>`}</section>`;
 
   const what = `<section class="gsec"><h3 class="section-h">${esc(t('gWhat'))}</h3>
-    <div class="list">${FRACTIONS.map(f => { const when = header(f, anyTime(f.id, { containersOnly: CONTAINERS_ONLY, containers: cont, spot: !!spot(f.id) }));
-      return `<article class="card" style="--cc:var(--w-${f.id})">
-      <div class="hd">${f.bin !== 'kitchen' ? `<span class="gbin" style="--wc:var(--w-${f.id})"></span>` : ''}<div class="hdt"><h3>${esc(tx(f.name))}</h3>${when ? `<span class="sub2">${esc(when)}</span>` : ''}</div></div>
-      ${f.bin !== 'kitchen' && binName(f) ? `<div class="where">${esc(cap(binName(f)))}</div>` : ''}
+    <div class="list">${FRACTIONS.map(f => { const there = spot(f.id), when = header(f, anyTime(f.id, { containersOnly: CONTAINERS_ONLY, containers: cont, spot: !!there }));
+      // A kind kept in the house has no bin to draw: its line says where it is kept (rule 18).
+      return `<article class="card" style="--cc:${colorOf(f)}">
+      <div class="hd">${!f.inside ? `<span class="gbin" style="--wc:${colorOf(f)}"></span>` : ''}<div class="hdt"><h3>${esc(tx(f.name))}</h3>${when ? `<span class="sub2">${esc(when)}</span>` : ''}</div></div>
+      ${!f.inside && binName(f) ? `<div class="where">${esc(cap(binName(f)))}</div>` : ''}
       <div class="note">${esc(tx(f.examples))}</div>
-      ${f.id === 'glass' && glass ? `<div class="actions"><a class="btn" href="#map/m/${encodeURIComponent(glass.id)}">${ICON.pin}${esc(t('onMap'))}</a></div>` : ''}
+      ${there ? `<div class="actions"><a class="btn" href="#map/m/${encodeURIComponent(there.id)}">${ICON.pin}${esc(t('onMap'))}</a></div>` : ''}
     </article>`; }).join('')}</div></section>`;
 
   const missed = `<section class="gsec"><h3 class="section-h">${esc(t('gMissed'))}</h3>
     <p class="note" style="margin:0">${esc(tx(GARBAGE.missed))}</p>
-    ${GARBAGE.deixalleria ? `<p class="note" style="margin:0">${esc(tx(GARBAGE.deixalleria))}</p>` : ''}
-    ${deix ? `<div class="mlist">${row(deix, { date: now, live: true })}</div>` : ''}</section>`;
+    ${tx(CENTRE) ? `<p class="note" style="margin:0">${esc(tx(CENTRE))}</p>` : ''}
+    ${PLACES.rows.length ? `<div class="mlist">${PLACES.rows.map(x => row(x, { date: now, live: true })).join('')}</div>` : ''}</section>`;
 
   V.innerHTML = `<div class="wrap gpage" style="gap:22px">
     <div><h2 class="title">${esc(t('garbage'))}</h2><p class="lead">${esc(t(CONTAINERS_ONLY ? 'gLeadContainers' : 'gLead'))}</p></div>

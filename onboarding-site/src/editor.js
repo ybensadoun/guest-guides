@@ -3,7 +3,7 @@
    (groups, tiles, rail, bottom bar), but each step shows and changes the guide's own content and look.
    Changes save as a draft (guides.draft) that guests never see: Preview shows it to the host, "Publish changes"
    makes it live. Plan and rules: docs/plan-single-editor.md */
-const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set() };
+const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false };
 const ED_LANGS = { en: 'English', es: 'Español', fr: 'Français', ca: 'Català', de: 'Deutsch', nl: 'Nederlands' };
 const ED_DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
 const ED_FONTS = [['jost', 'Jost'], ['inter', 'Inter'], ['cormorant-garamond', 'Cormorant Garamond'], ['dm-sans', 'DM Sans'], ['dm-serif-display', 'DM Serif Display', [400]], ['fraunces', 'Fraunces'], ['geist', 'Geist'], ['instrument-serif', 'Instrument Serif', [400]], ['nunito', 'Nunito'], ['outfit', 'Outfit'], ['space-grotesk', 'Space Grotesk'], ['bricolage-grotesque', 'Bricolage Grotesque']];
@@ -108,7 +108,7 @@ const cmSub = m => typeof m.sub === 'function' ? m.sub(edC()) : m.sub;
 function cf(label, path, obj, o = {}) {
   const isI = edIs18(obj) || (o.i18n && (obj == null || (typeof obj === 'object' && !Array.isArray(obj)))), num = o.type === 'number';
   const val = isI ? edShown(obj || {}) : (obj == null ? '' : obj), id = cmId(path);
-  const a = `id="${id}" data-p="${esc(path)}" data-t="${isI ? 'i18n' : num ? 'num' : 'str'}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}`;
+  const a = `id="${id}" data-p="${esc(path)}" data-t="${isI ? 'i18n' : num ? 'num' : 'str'}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.attrs || ''}`;   // attrs: more of the field's own attributes (Rubbish: data-rubbin, data-i18nfill)
   const inp = o.long ? `<textarea ${a} rows="${o.rows || 3}">${esc(val)}</textarea>` : `<input type="${o.type || 'text'}"${num ? ' step="any" inputmode="decimal"' : ''}${o.type === 'url' ? ' inputmode="url"' : ''} ${a} value="${esc(val)}">`;
   return `<div class="f${o.half ? '' : ' full'}"><label for="${id}">${esc(label)}</label>${o.hint ? `<p class="hint">${esc(o.hint)}</p>` : ''}${inp}</div>`;
 }
@@ -993,6 +993,7 @@ function cmWifi(c) {
     ${many ? '<p class="hint">Every network here uses this password.</p>' : ''}
     <button class="btn small cm-add" type="button" data-addnet>+ Add a network</button>`;
 }
+// The five kinds the builder asks about (src.html, rubbishPlan) and the generator writes, in its order.
 const ED_BINS = [['organic', 'Organic'], ['packaging', 'Packaging'], ['paper', 'Paper'], ['glass', 'Glass'], ['rest', 'General waste']];
 // How rubbish is collected, as the builder asks it (src.html, rubbishMode). The words are the answer's own, kept as they are.
 const RUB_MODES = ['Shared containers in the street', 'Bins collected at the house', 'A mix of both'];
@@ -1004,7 +1005,7 @@ const rubAtHouse = m => /house|mix/i.test(m || '');
 function cmRubEnsure(mode) {
   const f = edF(); if (f.garbage || !RUB_MODES.includes(mode)) return f.garbage;
   const D = RUB_DEFAULTS, pick = o => Object.fromEntries(edLangs().map(l => [l, o[l] || o.en])), cont = /container|mix/i.test(mode) && !rubAtHouse(mode);
-  f.garbage = { _doc: 'Made in the editor from what the host said about rubbish. Not researched. Bins have no names (a colour is not known), so the guide names only what goes in each.',
+  f.garbage = { _doc: 'Made in the editor from what the host said about rubbish. Not researched. fractions: the kinds, each with its collection mornings (days; all seven: it goes out every evening), inside (kept in the house: never goes out, its bin is where), bin (a key of bins, the names the host typed), color (one of the palette of engine/src/modules/garbage/colors.js). containers: the host\'s street containers. items: places on the guide\'s map; one whose id is a kind\'s is that kind\'s, any other is a row with its hours at the end of the page (a recycling centre). centre: a paragraph on the recycling centre, nothing shown while empty. Rules: engine/src/modules/garbage/README.md.',
     mode, collectionTime: '', bins: {},
     fractions: ED_BINS.map(([id]) => ({ id, bin: 'street', days: [], name: pick(D.names[id]), examples: pick(D.examples_street[id] || D.examples[id]) })),
     steps: (cont ? D.steps_containers : D.steps_home).map(pick), missed: pick(cont ? D.missed_containers : D.missed_home), containers: [], items: [] };
@@ -1023,25 +1024,131 @@ function cmRubPin(j) {
   return pinMapHTML('rb' + j, { get: () => cmRubPinOf(at()), near: () => (pinOk(+h().lat, +h().lng) ? { lat: +h().lat, lng: +h().lng } : null), link: () => !cmRubPinOf(at()) && /^https?:/.test((at() || {}).map || ''),
     put: pin => { const ct = at(); if (!ct) return; if (pin) { ct.lat = pin.lat; ct.lng = pin.lng; } else { delete ct.lat; delete ct.lng; } delete ct.map; cmQueue(); render(); } });
 }
+/* --- Rubbish in one shape (3 Dec 2026, engine/src/modules/garbage/README.md rules 16 to 19): a host makes here everything a
+   rubbish page can have. Each kind: its name, how it leaves the house (collected, a street container, kept in the house),
+   its days ("Every day": it goes out every evening), its bin's name (kinds may share a bin) or where in the house it is
+   kept, its bin's colour (the guide's palette, RUB_COLORS), what goes in it. Kinds are added from a short list of ready
+   ones (RUB_DEFAULTS.ready, the generator's own texts) or typed, and deleted. Places (a recycling centre): a name, a few
+   words, a pin, opening hours, the one kind it takes. --- */
+const RUB_HOW = [['house', 'Collected at the house'], ['street', 'Taken to a container in the street'], ['inside', 'Kept in the house']];
+const RUB_COLOR_NAME = { brown: 'Brown', yellow: 'Yellow', blue: 'Blue', green: 'Green', grey: 'Grey', black: 'Black', red: 'Red', orange: 'Orange' };
+// How a kind leaves the house: kept in it; collected (a day ticked, or the host just chose it, or no day ticked anywhere yet in
+// a guide collected at the house); else a street container, as guests are told (a kind with no day).
+const rubHow = (g, f, P) => f.inside ? 'inside' : (f.days || []).length || CM.rubHouse.has(P) || rubNoDays(g) ? 'house' : 'street';
+const rubUsers = (g, k) => (g.fractions || []).filter(x => x.bin === k);
+// The key a kind's bin name is typed into: its own bin when the guide names it, else a new one (made at the first letter
+// typed, rubBinUse), never another kind's.
+function rubKey(g, f) {
+  const B = g.bins || {}; if (f.bin && B[f.bin]) return f.bin;
+  let k = (f.inside ? 'in-' : 'bin-') + String(f.id).replace(/[^a-z0-9-]/gi, '').toLowerCase(), n = 1;
+  while (B[k + (n > 1 ? '-' + n : '')] || (g.fractions || []).some(x => x !== f && x.bin === k + (n > 1 ? '-' + n : ''))) n++;
+  return k + (n > 1 ? '-' + n : '');
+}
+// The first letter typed into a bin's name: the bin exists (empty in every language of the guide, so the typing fills them
+// all as any field does, edEdit) and the kind goes in it.
+function rubBinUse(t) {
+  const f = edGet(edC(), edPath(t.dataset.rubbin)), g = edF().garbage, k = t.dataset.p.split('/').pop(); if (!f || !g) return;
+  g.bins = g.bins || {}; if (!g.bins[k]) g.bins[k] = L6(''); f.bin = k;
+}
+// A kind's summary line: how it leaves the house, or its days.
+function rubMeta(g, f, P) {
+  const how = rubHow(g, f, P), d = f.days || [];
+  return how === 'inside' ? 'Kept in the house' : how === 'street' ? 'Taken to a container in the street' : d.length === 7 ? 'Every day' : d.length ? d.map(x => (ED_DAYS.find(y => y[0] === x) || [0, x])[1]).join(' ') : 'No collection day yet';
+}
+function rubKindCard(g, f, i) {
+  const P = `files/garbage/fractions/${i}`, how = rubHow(g, f, P), key = rubKey(g, f), B = g.bins || {};
+  const same = Object.keys(B).filter(k => k !== f.bin && edShown(B[k]) && rubUsers(g, k).length && rubUsers(g, k).every(x => !!x.inside === (how === 'inside')));
+  const others = f.bin && B[f.bin] ? rubUsers(g, f.bin).filter(x => x !== f) : [];
+  const daily = (f.days || []).length === 7, col = RUB_COLORS.colorName(f);
+  const binField = `${cf(how === 'inside' ? 'Where in the house' : 'The bin’s name (optional)', `files/garbage/bins/${key}`, B[key], { i18n: true, ph: how === 'inside' ? 'in the kitchen' : 'small brown bin', attrs: ` data-rubbin="${P}"` })}
+      ${others.length ? `<div class="full rb-shared"><p class="hint"><span>Shared with:</span> <span translate="no">${esc(others.map(x => edShown(x.name) || x.id).join(', '))}</span></p><p class="hint">A new name changes it for all of them.</p><div><button class="btn small" type="button" data-rubown="${P}">Give it a bin of its own</button></div></div>` : ''}
+      ${same.length ? `<div class="f full"><span class="lab" id="${cmId(P + '/samelab')}">${how === 'inside' ? 'Or kept with another kind' : 'Or in the same bin as another kind'}</span><div class="chips" role="group" aria-labelledby="${cmId(P + '/samelab')}">${same.map(k => `<button class="chip" type="button" data-rubsame="${P}" data-bin="${esc(k)}"><span translate="no">${esc(edShown(B[k]))}</span></button>`).join('')}</div></div>` : ''}`;
+  const inner = `<div class="grid">${cf('Name', P + '/name', f.name, { i18n: true, ph: 'Nappies' })}
+    <div class="f full"><span class="lab" id="${cmId(P + '/howlab')}">How it leaves the house</span><div class="chips rb-how" role="group" aria-labelledby="${cmId(P + '/howlab')}">${RUB_HOW.map(([k, l]) => `<button class="chip" type="button" data-rubhow="${P}" data-how="${k}" aria-pressed="${how === k}"><span>${l}</span></button>`).join('')}</div></div>
+    ${how === 'house' ? `<div class="f full"><span class="lab" id="${cmId(P + '/dayslab')}">Collection days</span><div class="chips" role="group" aria-labelledby="${cmId(P + '/dayslab')}">${cDays(P, f.days)}<button class="chip rb-every" type="button" data-rubevery="${P}" aria-pressed="${daily}"><span>Every day</span></button></div>
+      <p class="hint">${daily ? 'It goes out every evening: guests see it with tonight’s bins every day.' : 'Tick the mornings it is collected. Guests are told to put it out the evening before.'}</p></div>` : ''}
+    ${how === 'street' ? '<p class="hint full">Guests take it to the street containers you list below, any time.</p>' : ''}
+    ${binField}
+    ${how === 'inside' ? '' : `<div class="f full"><span class="lab" id="${cmId(P + '/collab')}">The bin’s colour</span><div class="rb-cols" role="group" aria-labelledby="${cmId(P + '/collab')}">${Object.entries(RUB_COLORS.BIN_COLORS).map(([k, h]) => `<button class="rb-col" type="button" data-rubcol="${P}" data-c="${k}" aria-pressed="${col === k}" style="--sw:${h}"><span class="sr">${RUB_COLOR_NAME[k]}</span></button>`).join('')}</div><p class="hint">Guests see the bin in this colour.</p></div>`}
+    ${cf('What goes in it', P + '/examples', f.examples, { i18n: true, long: true, rows: 2 })}</div>
+    <div><button class="btn small danger" type="button" data-cdel="${P}">Delete this kind</button></div>`;
+  return cCard(P, edShown(f.name) || 'New kind', rubMeta(g, f, P), inner, null, `<span class="rb-dot${how === 'inside' ? ' in' : ''}" style="--sw:${how === 'inside' ? 'transparent' : RUB_COLORS.BIN_COLORS[col]}" aria-hidden="true"></span>`);
+}
+// The ready kinds not in the guide yet, in the maker's language, and "Something else".
+function rubAddHTML(g) {
+  const have = new Set((g.fractions || []).map(f => f.id)), D = RUB_DEFAULTS, say = o => (o && (o[UIL] || o.en)) || '';
+  const ready = D.ready.filter(id => !have.has(id));
+  return `<div class="rb-add" id="rbAdd"><p class="hint">Tap a kind to add it with its usual words. You can change them after.</p><div class="rb-ready">${ready.map(id => `<button class="rb-k" type="button" data-rubadd="${id}"><b translate="no">${esc(say(D.names[id]))}</b><small translate="no">${esc(say(D.examples[id]))}</small></button>`).join('')}
+    <button class="rb-k rb-own" type="button" data-rubadd=""><b>Something else</b><small>You type its name and what goes in it.</small></button></div></div>`;
+}
+// The places of the guide's map that rubbish holds and the host can edit: a recycling centre, a kind's own spot. A point that
+// is a container's own pin (the generator puts one on the map for each) is edited with its containers, above.
+const rubAt = x => (pinOk(+x.lat, +x.lng) && x.lat != null ? (+x.lat).toFixed(6) + ',' + (+x.lng).toFixed(6) : '');
+const rubPlaces = g => { const pins = new Set((g.containers || []).map(rubAt).filter(Boolean)); return (g.items || []).map((it, k) => [it, k]).filter(([it]) => !(rubAt(it) && pins.has(rubAt(it)))); };
+function rubPlacePin(k) {
+  const at = () => (((edF().garbage || {}).items) || [])[k], h = () => edF().house || {};
+  return pinMapHTML('rp' + k, { get: () => { const it = at(); return it && pinOk(+it.lat, +it.lng) && it.lat != null ? { lat: +it.lat, lng: +it.lng } : null; }, near: () => (pinOk(+h().lat, +h().lng) ? { lat: +h().lat, lng: +h().lng } : null), link: () => false, tap: 'Tap the map where this place is.',
+    put: pin => { const it = at(); if (!it) return; if (pin) { it.lat = pin.lat; it.lng = pin.lng; delete it.nomap; edUpdateKm(['files', 'garbage', 'items', k]); } else { delete it.lat; delete it.lng; it.nomap = true; it.km_from_house = null; } cmQueue(); render(); } });
+}
+function rubPlaceCard(g, it, k) {
+  const P = `files/garbage/items/${k}`, kinds = g.fractions || [], mine = kinds.find(f => f.id === it.id);
+  const taken = new Set((g.items || []).filter(x => x !== it).map(x => x.id));
+  const meta = !rubAt(it) ? 'No pin yet' : mine ? edShown(mine.name) : '';   // its name says what it is
+  return cCard(P, edShown(it.name) || 'New place', meta, `<div class="grid">${cf('Name', P + '/name', it.name, { i18n: true })}${cf('A few words for guests', P + '/description', it.description, { i18n: true, long: true, rows: 2, ph: 'What to bring here, and when.' })}
+    <div class="f full"><span class="lab">Where it is</span>${rubPlacePin(k) || '<p class="hint">The map needs the house’s position, from the first step.</p>'}</div>
+    ${cSchedule(P + '/schedule', it.schedule)}
+    <div class="f full"><span class="lab" id="${cmId(P + '/kindlab')}">The one kind it takes (optional)</span><p class="hint">Its card then has a button to this place on the map.</p><div class="chips" role="group" aria-labelledby="${cmId(P + '/kindlab')}"><button class="chip" type="button" data-rubpk="${k}" data-id="" aria-pressed="${!mine}"><span>Everything, or many kinds</span></button>${kinds.filter(f => !f.inside).map(f => `<button class="chip" type="button" data-rubpk="${k}" data-id="${esc(f.id)}" aria-pressed="${it.id === f.id}"${taken.has(f.id) ? ' disabled' : ''}><span translate="no">${esc(edShown(f.name) || f.id)}</span></button>`).join('')}</div></div></div>
+    <div><button class="btn small danger" type="button" data-cdel="${P}">Delete this place</button></div>`);
+}
+// A new place: the recycling centre's name (RUB_DEFAULTS.centre_name) in the guide's languages, no pin yet, a utility of the
+// guide's map (content.js: a place of a section that is not a list of places). Its id ties it to no kind.
+function rubNewPlace(g) {
+  const ids = new Set((g.items || []).map(x => x.id)); let n = 1; while (ids.has('place-' + n)) n++;
+  return { id: 'place-' + n, name: L6(RUB_DEFAULTS.centre_name), description: L6(''), town: typeof A.town === 'string' ? A.town : '', km_from_house: null, cat: 'deixalleria', icon: 'bin', tags: [], flags: [], schedule: [], nomap: true };
+}
+// A kind added: a ready one with its usual words in the guide's languages (RUB_DEFAULTS), or "Something else" with its name
+// to type. In a guide collected at the house it starts there, its days to tick; its card opens.
+function rubAddKind(id) {
+  const g = edF().garbage; if (!g) return;
+  const a = g.fractions = g.fractions || [], D = RUB_DEFAULTS, ids = new Set(a.map(f => f.id));
+  let k = id; if (!k) { let n = 1; while (ids.has('own-' + n)) n++; k = 'own-' + n; } else if (ids.has(k) || !D.names[k]) return;
+  a.push({ id: k, bin: '', days: [], name: id ? L6(D.names[k]) : L6(''), examples: id ? L6(D.examples[k]) : L6('') });
+  const P = 'files/garbage/fractions/' + (a.length - 1);
+  if (a.some(f => (f.days || []).length) || rubAtHouse(g.mode)) CM.rubHouse.add(P);
+  CM.open.add(P); CM.rubAdd = false; cmQueue(); render();
+  setTimeout(() => { const c = document.querySelector(`details.cmi[data-open="${P}"]`); if (!c) return; c.scrollIntoView({ block: 'start' }); const x = id ? c.querySelector('summary') : document.getElementById(cmId(P + '/name')); if (x) x.focus({ preventScroll: true }); }, 0);
+}
+// How a kind leaves the house, chosen: collected (its days next), a street container (no day), kept in the house (no day,
+// its bin is where it is kept). Its bin's name goes when it moves into or out of the house: a bin is not a room.
+function rubHowSet(P, how) {
+  const f = edGet(edC(), edPath(P)); if (!f) return;
+  if (!!f.inside !== (how === 'inside')) f.bin = '';
+  if (how === 'inside') f.inside = true; else delete f.inside;
+  if (how !== 'house') { f.days = []; CM.rubHouse.delete(P); } else CM.rubHouse.add(P);
+}
+// A kind deleted: no container takes it any more, and a place that was its own is a place tied to no kind.
+function rubKindGone(f) {
+  const g = edF().garbage; if (!g || !f) return;
+  for (const ct of g.containers || []) if ((ct.takes || []).includes(f.id)) ct.takes = ct.takes.filter(x => x !== f.id);
+  const it = (g.items || []).find(x => x.id === f.id); if (it) { it.id = rubNewPlace(g).id; delete it.type; }
+}
 function cmRubbish(c) {
   if (!(c.files || {}).garbage) return `<div class="note"><div>Your guide has no Rubbish page yet. Only you know how it works at the house: answer this one question and the page is added, with its tile on the home page. Guests see it once you publish.</div></div>
     <div class="f full"><span class="lab" id="rubModeLab">How is rubbish collected where you are?</span><div class="chips" role="group" aria-labelledby="rubModeLab">${RUB_MODES.map(m => `<button class="chip" type="button" data-rubmode="${esc(m)}" aria-pressed="false"><span>${esc(m)}</span></button>`).join('')}</div></div>`;
-  const g = c.files.garbage, G = 'files/garbage', bins = ['street', ...Object.keys(g.bins || {}).filter(b => b !== 'street')];
-  // "Goes in" only where the guide names its bins: a guide the maker built names none, and the list then offered a
-  // bin collected at the house nothing but "A container in the street" (engine/src/modules/garbage/README.md).
-  const named = Object.values(g.bins || {}).some(b => edShown(b));
+  const g = c.files.garbage, G = 'files/garbage', kinds = g.fractions || [], places = rubPlaces(g), cpath = g.centre == null && g.deixalleria != null ? G + '/deixalleria' : G + '/centre';
   return `${rubNoDays(g) ? '<div class="note"><div>Tick the days each bin is collected, below. Until then, the guide tells guests to take everything to the street containers.</div></div>' : ''}<div class="grid">${cf('Bins out by (time on collection morning)', G + '/collectionTime', g.collectionTime || '', { type: 'time', half: true, hint: 'Guests are told to put each bin out the evening before.' })}</div>
-    ${(g.fractions || []).length ? `<h3 class="cm-h">What goes where</h3><div class="cm-list">${g.fractions.map((f, i) => { const P = `${G}/fractions/${i}`;
-      return cCard(P, edShown(f.name) || f.id, (f.days || []).length ? (f.days || []).map(d => (ED_DAYS.find(x => x[0] === d) || [0, d])[1]).join(' ') : 'No collection day', `<div class="grid">${cf('Name', P + '/name', f.name, { i18n: true, half: named })}
-        ${named ? `<div class="f"><label for="${cmId(P + '/bin')}">Goes in</label><select id="${cmId(P + '/bin')}" data-p="${P}/bin" data-t="str">${bins.map(b => `<option value="${esc(b)}"${f.bin === b ? ' selected' : ''}>${esc(b === 'street' ? 'A container in the street' : edShown((g.bins || {})[b]) || b)}</option>`).join('')}</select></div>` : ''}
-        <div class="f full"><span class="lab">Collection days</span><div class="chips">${cDays(P, f.days)}</div></div>${cf('What goes in it', P + '/examples', f.examples, { i18n: true, long: true, rows: 2 })}</div>`); }).join('')}</div>` : ''}
-    <h3 class="cm-h">Containers guests can use</h3><div class="cm-list">${(g.containers || []).map((ct, j) => { const P = `${G}/containers/${j}`;
-      return cCard(P, edShown(ct.where) || 'Containers ' + (j + 1), (ct.takes || []).map(id => (ED_BINS.find(b => b[0] === id) || [0, id])[1]).join(', '), `<div class="grid">${cf('Where they are', P + '/where', ct.where, { i18n: true, long: true, rows: 2 })}<div class="f full">${cmRubPin(j)}</div>
-        <div class="f full"><span class="lab">What they take</span><div class="chips">${ED_BINS.map(([id, l]) => `<button class="chip" type="button" data-ctake="${j}" data-id="${id}" aria-pressed="${(ct.takes || []).includes(id)}"><span>${l}</span></button>`).join('')}</div></div></div>
+    <h3 class="cm-h">What goes where</h3>${kinds.length ? `<div class="cm-list">${kinds.map((f, i) => rubKindCard(g, f, i)).join('')}</div>` : '<p class="hint">No kind of rubbish yet: add the ones guests sort at the house.</p>'}
+    <button class="btn small cm-add" type="button" data-rubaddopen aria-expanded="${!!CM.rubAdd}" aria-controls="rbAdd">+ Add a kind of rubbish</button>${CM.rubAdd ? rubAddHTML(g) : ''}
+    <h3 class="cm-h">Containers guests can use</h3><div class="cm-list">${(g.containers || []).map((ct, j) => { const P = `${G}/containers/${j}`, named = id => { const f = kinds.find(x => x.id === id); return f ? edShown(f.name) || id : (ED_BINS.find(b => b[0] === id) || [0, id])[1]; };
+      return cCard(P, edShown(ct.where) || 'Containers ' + (j + 1), (ct.takes || []).map(named).join(', '), `<div class="grid">${cf('Where they are', P + '/where', ct.where, { i18n: true, long: true, rows: 2 })}<div class="f full">${cmRubPin(j)}</div>
+        <div class="f full"><span class="lab">What they take</span><div class="chips">${kinds.filter(f => !f.inside).map(f => `<button class="chip" type="button" data-ctake="${j}" data-id="${esc(f.id)}" aria-pressed="${(ct.takes || []).includes(f.id)}"><span translate="no">${esc(edShown(f.name) || f.id)}</span></button>`).join('')}</div></div></div>
         <div><button class="btn small danger" type="button" data-cdel="${P}">Delete these containers</button></div>`); }).join('')}</div>
     <button class="btn small cm-add" type="button" data-addcont>+ Add containers</button>
+    <h3 class="cm-h">Recycling centre and other places</h3><p class="hint">Where guests take what has no bin at the house. Each place shows with its opening hours at the end of the page, and on the guide’s map once it has a pin.</p>
+    ${places.length ? `<div class="cm-list">${places.map(([it, k]) => rubPlaceCard(g, it, k)).join('')}</div>` : ''}
+    <button class="btn small cm-add" type="button" data-rubplace>+ Add a recycling centre or another place</button>
     ${(g.steps || []).length ? `<h3 class="cm-h">How to sort</h3>${cLines(G + '/steps', g.steps, 'Add a step')}` : ''}
-    ${g.missed || g.deixalleria ? `<div class="grid">${g.missed ? cf('If a collection is missed', G + '/missed', g.missed, { long: true }) : ''}${g.deixalleria ? cf('Recycling centre', G + '/deixalleria', g.deixalleria, { long: true }) : ''}</div>` : ''}`;
+    <div class="grid">${g.missed ? cf('If a collection is missed', G + '/missed', g.missed, { long: true }) : ''}${cf('Recycling centre', cpath, edGet(edC(), edPath(cpath)), { i18n: true, long: true, attrs: ' data-i18nfill', hint: 'A few words on what to take there and how far it is. Guests see nothing while it is empty.' })}</div>`;
 }
 // A guide with no contacts yet (its research found none, or the page was switched off) still has this step: Emergencies
 // is never left empty or "Coming soon" (engine/src/modules/contacts/README.md, rule 10). One button brings what needs no
@@ -2611,6 +2718,8 @@ document.addEventListener('input', e => {
   if (t.dataset.fdplace) return fdPlaceInput(t);   // a first draft: the town or the region
   if (t.dataset.cprice) return plPrice(t);
   if (t.dataset.ckq !== undefined) return kFilter(t);   // a kind grid's search: filters in place, nothing saved, no redraw
+  if (t.dataset.rubbin) rubBinUse(t);   // a kind's bin named: the bin exists and the kind goes in it
+  if (t.dataset.i18nfill !== undefined && t.dataset.p) { const q = edPath(t.dataset.p), o = edGet(edC(), q); if (!o || typeof o !== 'object') edSet(edC(), q, L6('')); }   // a text the guide does not have yet: one for every language, as the typing fills them
   if (t.dataset.p) return edEdit(t);
   if (t.dataset.cfilter !== undefined) { const q = t.value.toLowerCase().trim(); t.closest('.edz').querySelectorAll('details.cmi').forEach(d => { d.hidden = !!q && !d.querySelector('summary').textContent.toLowerCase().includes(q); }); }
 });
@@ -2677,6 +2786,7 @@ document.addEventListener('click', e => {
     return artStart(src, d.art === 'again' ? CM.artLast : null);
   }
   if (d.artuse !== undefined && CM.artRes) { edSet(edC(), ['files', 'house', 'photo'], CM.artRes.path); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(CM.artRes.path); CM.artRes = null; toast('Your new cover is set. Preview to see it.'); done(); return edWorldFollow('cover'); }
+  if (d.daytog && /^files\/garbage\/fractions\/\d+$/.test(d.daytog)) CM.rubHouse.add(d.daytog);   // a kind's days: it stays collected at the house, even with none ticked
   if (d.daytog) { const o = edGet(edC(), edPath(d.daytog)); if (o) { const s = new Set(o.days || []); s.has(d.d) ? s.delete(d.d) : s.add(d.d); o.days = ED_DAYS.map(x => x[0]).filter(x => s.has(x)); done(); } return; }
   if (d.cflag) { const it = edGet(edC(), edPath(d.cflag)); if (it) { const s = new Set(it.flags || []); s.has(d.f) ? s.delete(d.f) : s.add(d.f); it.flags = [...s]; done(); } return; }
   // A place (cPlace): favourite, the form behind Change, its kind, marks, set menus, open 24 hours, part of the year.
@@ -2741,6 +2851,16 @@ document.addEventListener('click', e => {
   if (d.rubmode) { cmRubEnsure(d.rubmode); return done(); }
   if (d.addcont !== undefined) { const g = edF().garbage; if (g) { (g.containers = g.containers || []).push({ where: Object.fromEntries(edLangs().map(l => [l, ''])), takes: [] }); CM.open.add('files/garbage/containers/' + (g.containers.length - 1)); done(); } return; }
   if (d.ctake !== undefined) { const ct = ((edF().garbage || {}).containers || [])[+d.ctake]; if (ct) { const s = ct.takes || []; ct.takes = s.includes(d.id) ? s.filter(x => x !== d.id) : [...s, d.id]; done(); } return; }
+  if (d.rubaddopen !== undefined) { CM.rubAdd = !CM.rubAdd; render(); if (CM.rubAdd) setTimeout(() => { const x = document.querySelector('#rbAdd .rb-k'); if (x) x.focus(); }, 0); return; }
+  if (d.rubadd !== undefined) return rubAddKind(d.rubadd);
+  if (d.rubhow) { rubHowSet(d.rubhow, d.how); return done(); }
+  if (d.rubevery) { const f = edGet(edC(), edPath(d.rubevery)); if (f) { f.days = (f.days || []).length === 7 ? [] : ED_DAYS.map(x => x[0]); CM.rubHouse.add(d.rubevery); done(); } return; }
+  if (d.rubcol) { const f = edGet(edC(), edPath(d.rubcol)); if (f) { if (f.color === d.c) delete f.color; else f.color = d.c; done(); } return; }
+  if (d.rubsame) { const f = edGet(edC(), edPath(d.rubsame)); if (f) { f.bin = d.bin; done(); } return; }
+  if (d.rubown) { const f = edGet(edC(), edPath(d.rubown)); if (f) { f.bin = ''; done(); setTimeout(() => { const x = document.querySelector(`[data-rubbin="${d.rubown}"]`); if (x) x.focus(); }, 0); } return; }
+  if (d.rubplace !== undefined) { const g = edF().garbage; if (g) { const a = g.items = g.items || []; a.push(rubNewPlace(g)); CM.open.add('files/garbage/items/' + (a.length - 1)); done(); } return; }
+  if (d.rubpk !== undefined) { const g = edF().garbage, it = g && (g.items || [])[+d.rubpk]; if (it) { const f = (g.fractions || []).find(x => x.id === d.id);
+    if (f && !(g.items || []).some(x => x !== it && x.id === f.id)) { it.id = f.id; it.type = cmClone(f.name); } else if (!f) { if ((g.fractions || []).some(x => x.id === it.id)) it.id = rubNewPlace(g).id; delete it.type; } done(); } return; }
   if (d.amput) { cmAmPut(d.amput); return done(); }
   if (d.cmcontacts) { cmContactsEnsure(); return done(); }   // Contacts with nothing in it: 112 and the page live
   if (d.addit) { if (d.addit === 'files/nightlife/items') cmNightEnsure(); if (d.addit === 'files/restaurants/items' && !cmSecRow(edC(), 'restaurants')) cmEatOn(); const a = arr(d.addit); a.push(edNewItem(a, d.addit)); CM.open.add(d.addit + '/' + (a.length - 1)); return done(); }
@@ -2753,6 +2873,7 @@ document.addEventListener('click', e => {
   if (d.cdel) {
     if (!d.now && d.sure !== '1') { const was = t.textContent; d.sure = '1'; t.textContent = 'Sure? Tap again'; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = was; } }, 4000); return; }
     const p = edPath(d.cdel), a = edGet(edC(), p.slice(0, -1));
+    if (/^files\/garbage\/fractions\/\d+$/.test(d.cdel)) { rubKindGone(edGet(edC(), p)); CM.rubHouse.clear(); }   // a kind deleted: no container takes it, its place is a place of its own
     const ev = d.cdel.startsWith('files/events/items/') && p.length === 4 && a && a[p[3]];
     if (ev && ev.auto) cmEvAutoSet({ removed: [...(evAuto().removed || []), { name: (ev.name || {}).en || edShown(ev.name), at: new Date().toISOString().slice(0, 10) }] });
     // A place's last row of hours removed: its season comes back to the place when every row removed carried the same one.
@@ -2798,6 +2919,20 @@ function cmInit() {
 .cmi>summary span{display:flex;flex-direction:column;min-width:0}
 .cmi>summary b{overflow-wrap:break-word}
 .cmi>summary small{color:var(--muted);font-size:13px}
+.cmi>summary .rb-dot{flex:none;width:16px;height:16px;border-radius:50%;background:var(--sw);border:1.5px solid rgba(0,0,0,.18);margin-right:-2px}
+.cmi>summary .rb-dot.in{border:2px dashed var(--muted)}
+.cmi>summary .rb-dot+span{flex:1}
+.rb-cols{display:flex;flex-wrap:wrap;gap:10px}
+.rb-col{width:40px;height:40px;border-radius:50%;background:var(--sw);border:1.5px solid rgba(0,0,0,.18);cursor:pointer;padding:0}
+.rb-col[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
+.rb-col:focus-visible{outline:3px solid var(--sky);outline-offset:4px}
+.rb-add{display:flex;flex-direction:column;gap:8px;margin-top:-6px}
+.rb-ready{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.rb-k{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;min-height:48px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;min-width:0}
+.rb-k b{font-size:15px;overflow-wrap:break-word}
+.rb-k small{color:var(--muted);font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rb-k:hover,.rb-k:focus-visible{border-color:var(--ink)}
+.rb-k.rb-own{border-style:dashed}
 .cm-ord{display:flex;gap:4px;margin-left:auto;flex:none}
 .cm-ord button{width:40px;height:40px;border-radius:50%;border:0;background:var(--surface);color:var(--ink);font-size:18px;line-height:1;cursor:pointer}
 .cmi[open] .cm-ord button{background:var(--sunk)}

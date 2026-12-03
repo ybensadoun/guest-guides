@@ -78,7 +78,10 @@ test('rubbish defaults: every text is in the six languages, with no colour, no "
   const GD = JSON.parse(readFileSync(resolve(ROOT, 'engine/scripts/garbage-defaults.json'), 'utf8')), texts = [];
   for (const k of ['names', 'examples', 'examples_street']) for (const [id, o] of Object.entries(GD[k])) texts.push([`${k}.${id}`, o]);
   for (const k of ['steps_home', 'steps_containers']) GD[k].forEach((o, i) => texts.push([`${k}[${i}]`, o]));
-  for (const k of ['missed_home', 'missed_containers']) texts.push([k, GD[k]]);
+  for (const k of ['missed_home', 'missed_containers', 'centre_name']) texts.push([k, GD[k]]);
+  // The kinds the editor offers to add (3 Dec 2026): each with its name and what goes in it; the generator's five first.
+  assert.deepEqual(GD.ready.slice(0, 5), ['organic', 'packaging', 'paper', 'glass', 'rest']);
+  for (const id of GD.ready) assert.ok(GD.names[id] && GD.examples[id], `ready ${id}`);
   for (const [where, o] of texts) {
     assert.deepEqual(Object.keys(o).sort(), [...SIX].sort(), where);
     for (const l of SIX) { assert.ok(String(o[l]).trim(), `${where}.${l}`); assert.ok(!o[l].includes('—'), `${where}.${l}`); }
