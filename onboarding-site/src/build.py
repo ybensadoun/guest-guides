@@ -146,6 +146,12 @@ _rsrc=open(__import__('os').path.join(_ES,'modules','garbage','colors.js'),encod
 assert not _re.search(r'(?m)^import ',_rsrc),'engine/src/modules/garbage/colors.js: an import the maker does not paste'
 for _need in ('export const BIN_COLORS','export const ID_COLORS','export const colorName','export const colorOf'): assert _need in _rsrc,'engine/src/modules/garbage/colors.js: '+_need+' not found'
 ENG_DATA+='const RUB_COLORS = (() => {\n'+_re.sub(r'(?m)^export ','',_rsrc)+'\nreturn { BIN_COLORS, ID_COLORS, colorName, colorOf };\n})();\n'
+# A bin typed with its article, read into the ways the guide says it (engine/src/modules/garbage/words.js, rule 20): the
+# editor's bin field uses the guide's own rule. One rule, never a second copy: RUB_WORDS.
+_bwsrc=open(__import__('os').path.join(_ES,'modules','garbage','words.js'),encoding='utf-8').read()
+assert not _re.search(r'(?m)^import ',_bwsrc),'engine/src/modules/garbage/words.js: an import the maker does not paste'
+assert 'export function binForms' in _bwsrc,'engine/src/modules/garbage/words.js: binForms not found'
+ENG_DATA+='const RUB_WORDS = (() => {\n'+_re.sub(r'(?m)^export ','',_bwsrc)+'\nreturn { binForms };\n})();\n'
 ENG_DATA+=('const WK = (() => {\n'
   +'const W = (() => {\n'+_re.sub(r'(?m)^export ','',_wsrc)+'\nreturn { WORLDS, worldTokens, worldOf };\n})();\n'
   +'const P = (() => {\nconst { WORLDS } = W;\n'+_re.sub(r'(?m)^export ','',_psrc.replace("import { WORLDS } from './worlds.js';\n",''))+'\nreturn { swatches, worldFromPicture };\n})();\n'

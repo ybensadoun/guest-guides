@@ -9565,10 +9565,15 @@
 "es": "en la cocina",
 "fr": "dans la cuisine"
 },
-"small brown bin": {
-"ca": "cubell marró petit",
-"es": "cubo marrón pequeño",
-"fr": "petit bac marron"
+"the small brown bin": {
+"ca": "el cubell marró petit",
+"es": "el cubo marrón pequeño",
+"fr": "le petit bac marron"
+},
+"With its article, guests read it in full sentences.": {
+"ca": "Amb l’article, els hostes el llegeixen en frases completes.",
+"es": "Con su artículo, los huéspedes lo leen en frases completas.",
+"fr": "Avec son article, les voyageurs le lisent dans des phrases complètes."
 },
 "Nappies": {
 "ca": "Bolquers",

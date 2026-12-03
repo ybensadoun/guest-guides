@@ -127,6 +127,7 @@
   "gAnyTime": "Any time",
   "gEveryDay": "Every morning",
   "gDailyNote": "Every evening: {bins}",
+  "gDailyGoes": "{bin} goes out every evening.",
   "deixalleriaChip": "Recycling centre",
   "gDeixalleria": "Recycling centre",
   "nPlaces": "{n} places",

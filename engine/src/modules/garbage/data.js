@@ -32,8 +32,12 @@ export const ALL_DAILY = R.allDaily;
 // The paragraph on the recycling centre ({ en, es, ... }), or null.
 export const CENTRE = R.centre;
 export const binName = f => tx((GARBAGE.bins || {})[f.bin]);   // '' when the guide names no bin (a guide the maker builds)
-// The daily kinds in words with no article and no gender (plan.js dailyWords): { note, only }.
-export const dailySaid = () => dailyWords(DAILY, { binName, name: f => tx(f.name), lang });
+// A named bin said in a sentence, when the guide has the words (rule 20): "in the small brown bin", "the red bin"; else ''.
+export const binIn = f => (binName(f) && tx((GARBAGE.binsIn || {})[f.bin])) || '';
+export const binThe = f => (binName(f) && tx((GARBAGE.binsThe || {})[f.bin])) || '';
+// The daily kinds in words (plan.js dailyWords): { note, only } with no article and no gender, { onlyThe, said } with the
+// bins' own articles where the guide has them.
+export const dailySaid = () => dailyWords(DAILY, { binName, binThe, name: f => tx(f.name), lang });
 // The rubbish section's places of the guide's map (plan.js placesOf): spot(id), a kind's; rows, the places tied to no kind.
 const OWN = SPOTS.filter(s => s.section === 'garbage').map(s => ({ ...s, raw: s.id.slice(s.section.length + 1) }));
 export const PLACES = placesOf(OWN, FRACTIONS, GARBAGE.containers || []);

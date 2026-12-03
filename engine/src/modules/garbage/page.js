@@ -1,7 +1,7 @@
 // The rubbish page: tonight's bins, how it works at the house, the containers, the week, what goes where, a missed day
 // (README.md, "The page").
 import { t, tx } from '../../i18n.js';
-import { GARBAGE, FRACTIONS, plan, collectedOn, binName, mainOf, DAILY, CONTAINERS_ONLY, ALL_DAILY, CENTRE, PLACES, dailySaid, colorOf, collectHour } from './data.js';
+import { GARBAGE, FRACTIONS, plan, collectedOn, binName, binIn, mainOf, DAILY, CONTAINERS_ONLY, ALL_DAILY, CENTRE, PLACES, dailySaid, colorOf, collectHour } from './data.js';
 import { anyTime } from './plan.js';
 import { dayName, cap } from '../../schedule.js';
 import { esc, ICON, row } from '../../ui.js';
@@ -10,11 +10,15 @@ import { miniMap } from '../map/index.js';
 // The bins that go out every evening (README.md, rule 5) are stated once instead of repeated everywhere; the line's bin is
 // the first daily kind's colour.
 const pill = f => `<span class="gpill"><i class="gdot" style="background:${colorOf(f)}"></i>${esc(tx(f.name))}</span>`;
-const dailyLine = () => `<p class="gred" style="--wc:${colorOf(DAILY[0])}"><span class="gbin sm"></span>${esc(t('gDailyNote', { bins: dailySaid().note }))}</p>`;
-// Under a bin's picture, its name and no more (rule 16: no article, no gender), ", every evening" for a daily one. A bin the
-// guide gives no name says only what goes in it (rule 8).
-const putItem = f => `<li style="--wc:${colorOf(f)}"><span class="gbin"></span>
-  <span><b>${esc(tx(f.name))}</b>${binName(f) ? `<small>${esc(f.daily ? t('gBinDaily', { bin: cap(binName(f)) }) : cap(binName(f)))}</small>` : ''}</span></li>`;
+// With the bins' own articles (rule 20), a full sentence per bin: "The red bin (sanitary textiles) goes out every evening."
+const dailyLine = () => { const w = dailySaid();
+  return `<p class="gred" style="--wc:${colorOf(DAILY[0])}"><span class="gbin sm"></span>${esc(w.said ? w.said.map(s => t('gDailyGoes', { bin: s })).join(' ') : t('gDailyNote', { bins: w.note }))}</p>`; };
+// Under a bin's picture, where the kind goes: the guide's own words when it has them ("in the small brown bin", rule 20),
+// else the bin's name and no more (rule 16: no article, no gender); ", every evening" for a daily one. A bin the guide gives
+// no name says only what goes in it (rule 8).
+const putItem = f => { const said = binIn(f) || cap(binName(f));
+  return `<li style="--wc:${colorOf(f)}"><span class="gbin"></span>
+  <span><b>${esc(tx(f.name))}</b>${said ? `<small>${esc(f.daily ? t('gBinDaily', { bin: said }) : said)}</small>` : ''}</span></li>`; };
 
 // The line under a kind's name: its days, or "Any time" for a kind with no day when the guide says where it goes (there).
 function header(f, there) {
@@ -70,7 +74,7 @@ export function page(V) {
       const list = mainOf(collectedOn(d));
       return `<div class="grow${isNext ? ' next' : ''}">
         <div class="gwhen"><b>${esc(t('gEvening', { day: cap(dayName(ev)) }))}</b><small>${esc(t('gMorningOf', { day: dayName(d) }))}</small>${isNext ? `<span class="gtag">${esc(t(p.mode === 'now' ? 'today' : 'gTonightTag'))}</span>` : ''}</div>
-        <div class="gpills">${list.length ? list.map(pill).join('') : `<span class="sub2">${esc(cap(DAILY.length ? t('gDailyOnly', { bins: dailySaid().only }) : t('gNothingDay')))}</span>`}</div></div>`;
+        <div class="gpills">${list.length ? list.map(pill).join('') : `<span class="sub2">${esc(cap(DAILY.length ? t('gDailyOnly', { bins: dailySaid().only, the: dailySaid().onlyThe }) : t('gNothingDay')))}</span>`}</div></div>`;
     }).join('')}</div>`}</section>`;
 
   const what = `<section class="gsec"><h3 class="section-h">${esc(t('gWhat'))}</h3>

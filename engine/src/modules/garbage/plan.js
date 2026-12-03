@@ -58,9 +58,15 @@ export const inSentence = (s, lang) => !s || lang === 'de' || /^.\p{Lu}/u.test(s
 // The daily kinds in words that need no article and no gender (rule 16): grouped by their bin, a named bin with the kinds
 // it takes ("red bin (sanitary textiles)"), else the kind's own name ("Nappies"). note: for "Every evening: ..."; only: for
 // a row of the week with nothing else ("red bin only"). binName(f): the bin's name in the guide's language, '' when none.
-export function dailyWords(daily, { binName, name, lang }) {
+// A guide may also say a bin with its article (binThe(f): "the red bin", rule 20): then onlyThe says it so ("solo el cubo
+// rojo"), and, when every daily bin has one, said holds one full sentence's subject per bin ("The red bin (sanitary
+// textiles)") for "... goes out every evening."; null otherwise.
+export function dailyWords(daily, { binName, binThe = () => '', name, lang }) {
   const groups = [];
-  for (const f of daily) { const b = binName(f), g = b && groups.find(x => x.bin === b); if (g) g.kinds.push(f); else groups.push({ bin: b, kinds: [f] }); }
-  return { note: groups.map(g => g.bin ? `${g.bin} (${g.kinds.map(f => inSentence(name(f), lang)).join(', ')})` : name(g.kinds[0])).join(', '),
-    only: groups.map(g => g.bin || name(g.kinds[0])).join(', ') };
+  for (const f of daily) { const b = binName(f), g = b && groups.find(x => x.bin === b); if (g) g.kinds.push(f); else groups.push({ bin: b, the: (b && binThe(f)) || '', kinds: [f] }); }
+  const kinds = g => g.kinds.map(f => inSentence(name(f), lang)).join(', ');
+  return { note: groups.map(g => g.bin ? `${g.bin} (${kinds(g)})` : name(g.kinds[0])).join(', '),
+    only: groups.map(g => g.bin || name(g.kinds[0])).join(', '),
+    onlyThe: groups.map(g => g.the || g.bin || name(g.kinds[0])).join(', '),
+    said: groups.length && groups.every(g => g.the) ? groups.map(g => `${g.the.charAt(0).toLocaleUpperCase(lang)}${g.the.slice(1)} (${kinds(g)})`) : null };
 }

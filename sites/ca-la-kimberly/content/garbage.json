@@ -1,5 +1,5 @@
 {
-  "_doc": "Garbage section. Collection is door to door, in the morning from collectionTime. fractions[] are the kinds of rubbish: days are collection mornings (mon..sun), the app shows them the evening before; all seven days = a bin that goes out every evening; inside: true = kept in the house, never put out (its bin names where); bin = a key of bins (the bin's name, no article); color (optional) = one of engine/src/modules/garbage/colors.js. items[] are map points (spot shape, see restaurants.json): an id that is a kind's id is that kind's place, any other is a row with its hours at the end. centre = a paragraph on the recycling centre. Rules: engine/src/modules/garbage/README.md.",
+  "_doc": "Garbage section. Collection is door to door, in the morning from collectionTime. fractions[] are the kinds of rubbish: days are collection mornings (mon..sun), the app shows them the evening before; all seven days = a bin that goes out every evening; inside: true = kept in the house, never put out (its bin names where); bin = a key of bins (the bin's name, no article); binsIn and binsThe (optional, by the same keys) say a bin in a sentence: where a kind goes (\"in the small brown bin\") and the bin with its article (\"the red bin\"); color (optional) = one of engine/src/modules/garbage/colors.js. items[] are map points (spot shape, see restaurants.json): an id that is a kind's id is that kind's place, any other is a row with its hours at the end. centre = a paragraph on the recycling centre. Rules: engine/src/modules/garbage/README.md.",
   "collectionTime": "06:00",
   "bins": {
     "grey": {
@@ -41,6 +41,42 @@
       "ca": "a la cuina",
       "de": "in der Küche",
       "nl": "in de keuken"
+    }
+  },
+  "binsIn": {
+    "grey": {
+      "en": "in the big grey bin",
+      "es": "en el contenedor gris grande",
+      "fr": "dans le grand bac gris",
+      "ca": "al contenidor gris gran",
+      "de": "in die große graue Tonne",
+      "nl": "in de grote grijze container"
+    },
+    "brown": {
+      "en": "in the small brown bin",
+      "es": "en el cubo marrón pequeño",
+      "fr": "dans le petit bac marron",
+      "ca": "al cubell marró petit",
+      "de": "in die kleine braune Tonne",
+      "nl": "in de kleine bruine bak"
+    },
+    "red": {
+      "en": "in the red bin",
+      "es": "en el cubo rojo",
+      "fr": "dans le bac rouge",
+      "ca": "al cubell vermell",
+      "de": "in die rote Tonne",
+      "nl": "in de rode bak"
+    }
+  },
+  "binsThe": {
+    "red": {
+      "en": "the red bin",
+      "es": "el cubo rojo",
+      "fr": "le bac rouge",
+      "ca": "el cubell vermell",
+      "de": "die rote Tonne",
+      "nl": "de rode bak"
     }
   },
   "fractions": [

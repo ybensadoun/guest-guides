@@ -101,7 +101,7 @@ test('dailyWords: no article, no gender: the bin\'s name with its kinds, else th
   const red = { ...kind('sanitary', ALL), bin: 'red', name: { en: 'Sanitary textiles', de: 'Hygieneartikel' } };
   const nap = { ...kind('nappies', ALL), name: { en: 'Nappies', de: 'Windeln' } };
   const bins = { red: { en: 'red bin', de: 'rote Tonne' } };
-  const say = (list, lang) => dailyWords(list, { binName: f => (bins[f.bin] || {})[lang] || '', name: f => f.name[lang], lang });
+  const say = (list, lang) => { const { note, only } = dailyWords(list, { binName: f => (bins[f.bin] || {})[lang] || '', name: f => f.name[lang], lang }); return { note, only }; };
   assert.deepEqual(say([red], 'en'), { note: 'red bin (sanitary textiles)', only: 'red bin' });
   assert.deepEqual(say([red], 'de'), { note: 'rote Tonne (Hygieneartikel)', only: 'rote Tonne' });
   assert.deepEqual(say([nap], 'en'), { note: 'Nappies', only: 'Nappies' });
@@ -117,4 +117,39 @@ test('colorOf: a kind\'s own colour from the palette, else its id\'s, else grey'
   assert.equal(colorOf({ id: 'oil' }), BIN_COLORS.grey);
   assert.equal(colorOf({ id: 'oil', color: 'violet' }), BIN_COLORS.grey);   // not one of the palette's
   for (const h of Object.values(BIN_COLORS)) assert.match(h, /^#[0-9A-F]{6}$/);
+});
+
+// Rule 20: a bin said with its article, where the guide has the words.
+test('dailyWords with the bins\' articles: a full sentence\'s subject per bin, and "only" with the article; without, the plain words', async () => {
+  const daily = [{ id: 'sanitary', bin: 'red' }], name = () => 'Sanitary textiles';
+  const plain = dailyWords(daily, { binName: () => 'red bin', name, lang: 'en' });
+  assert.equal(plain.said, null); assert.equal(plain.onlyThe, 'red bin'); assert.equal(plain.note, 'red bin (sanitary textiles)');
+  const w = dailyWords(daily, { binName: () => 'cubo rojo', binThe: () => 'el cubo rojo', name: () => 'Textiles sanitarios', lang: 'es' });
+  assert.deepEqual(w.said, ['El cubo rojo (textiles sanitarios)']); assert.equal(w.onlyThe, 'el cubo rojo'); assert.equal(w.only, 'cubo rojo');
+  // Two daily bins, one without its article: no half sentence, the plain line for both.
+  const two = dailyWords([{ id: 'a', bin: 'x' }, { id: 'b', bin: 'y' }], { binName: f => f.bin, binThe: f => f.bin === 'x' ? 'the x' : '', name: f => f.id, lang: 'en' });
+  assert.equal(two.said, null); assert.equal(two.onlyThe, 'the x, y');
+});
+
+test('binForms: a bin typed with its article gives the name, the article form and where a kind goes, in six languages; Ca La Kimberly\'s own words come out of it', async () => {
+  const { binForms } = await import('../src/modules/garbage/words.js');
+  assert.deepEqual(binForms('the small brown bin', 'en'), { name: 'small brown bin', the: 'the small brown bin', in: 'in the small brown bin' });
+  assert.deepEqual(binForms('red bin', 'en'), { name: 'red bin', the: '', in: '' });   // no article: the name only
+  assert.deepEqual(binForms('  The   red bin ', 'en'), { name: 'red bin', the: 'the red bin', in: 'in the red bin' });
+  assert.deepEqual(binForms("l'ancienne poubelle", 'fr'), { name: 'ancienne poubelle', the: "l'ancienne poubelle", in: "dans l'ancienne poubelle" });
+  assert.equal(binForms('la galleda groga', 'ca').in, 'a la galleda groga'); assert.equal(binForms('els cubells', 'ca').in, 'als cubells');
+  assert.deepEqual(binForms('der gelbe Sack', 'de'), { name: 'gelber Sack', the: 'der gelbe Sack', in: 'in den gelben Sack' });
+  assert.equal(binForms('das kleine Fass', 'de').name, 'kleines Fass');
+  assert.deepEqual(binForms('the', 'en'), { name: 'the', the: '', in: '' }); assert.deepEqual(binForms('', 'en'), { name: '', the: '', in: '' });
+  // Ca La Kimberly's file, written by hand before the rule: every bin said in a sentence is what the rule makes of the bin with its article.
+  const g = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/garbage.json', import.meta.url), 'utf8'));
+  const art = { en: 'the', es: 'el', fr: 'le', ca: 'el', de: 'die', nl: 'de' };
+  for (const [k, said] of Object.entries(g.binsIn)) for (const l of Object.keys(art)) {
+    const w = binForms(`${art[l]} ${g.bins[k][l]}`, l);
+    assert.equal(w.in, said[l], `${k} ${l}`); assert.equal(w.name, g.bins[k][l]);
+    if (g.binsThe[k]) assert.equal(w.the, g.binsThe[k][l]);
+  }
+  // Every bin a collected kind of Ca La Kimberly goes out in has its sentence, and the daily one its article.
+  for (const f of g.fractions.filter(f => !f.inside && f.days.length)) assert.ok(g.binsIn[f.bin], f.id);
+  assert.ok(g.binsThe.red);
 });

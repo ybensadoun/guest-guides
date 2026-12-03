@@ -4571,11 +4571,15 @@ async function gRubbish() {
       // A ready kind, every day, its bin named and coloured.
       await p.click('[data-rubadd="sanitary"]'); await settle(p, 400);
       await p.click(`${K(5)} [data-rubevery]`); await settle(p, 300);
-      await p.fill(`${K(5)} [data-rubbin]`, w === 1280 ? 'red bin' : lang === 'fr' ? 'bac rouge' : 'cubell vermell'); await settle(p, 300);
+      await p.fill(`${K(5)} [data-rubbin]`, w === 1280 ? 'the red bin' : lang === 'fr' ? 'bac rouge' : 'cubell vermell'); await settle(p, 300);   // 1280: typed with its article (rule 20); 360: without
       await p.click(`${K(5)} [data-rubcol][data-c="red"]`); await settle(p, 2500);
       let g = G(), san = g.fractions[5] || {};
       ok(`${tag}: a ready kind added with its usual words in every language of the guide, ticked Every day, its bin named in every language and red`, san.id === 'sanitary' && san.days.length === 7 && san.color === 'red' && cmpSame(san.name, six(GD.names.sanitary)) && !!san.bin && L.every(l => (g.bins[san.bin] || {})[l]),
         JSON.stringify({ id: san.id, days: san.days, color: san.color, bin: san.bin, name: g.bins[san.bin] }));
+      { const b = san.bin, The = (g.binsThe || {})[b], In = (g.binsIn || {})[b];
+        ok(`${tag}: a bin typed with its article is kept three ways (its name, "the red bin", "in the red bin") and the field still shows what was typed; typed with no article, only the name`,
+          w === 1280 ? (g.bins[b] || {}).en === 'red bin' && (The || {}).en === 'the red bin' && (In || {}).en === 'in the red bin' && await p.$eval(`${K(5)} [data-rubbin]`, x => x.value) === 'the red bin' : !The && !In && !!(g.bins[b] || {}).en,
+          JSON.stringify({ name: g.bins[b], the: The, in: In })); }
       const hint = await textNow(p, `${K(5)} .cmb`);
       ok(`${tag}: its card says it goes out every evening, its row says Every day`, /goes out every evening|sort tous les soirs|treu cada vespre/i.test(hint) && /Every day|Tous les jours|Cada dia/.test(await textNow(p, `${K(5)} summary`)), hint.slice(0, 200));
       const c1 = await clear(p); ok(`${tag}: an open kind: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
@@ -4606,7 +4610,7 @@ async function gRubbish() {
         await settle(p, 2500); const fr = p.frames().find(f => f !== p.mainFrame() && atGuide(new URL(f.url()).pathname));
         if (fr) await fr.waitForSelector('.gpage', { timeout: 15000 }).catch(() => {});
         const t = fr ? await fr.evaluate(() => (document.querySelector('.gpage') || {}).innerText || '').catch(() => '') : '';
-        ok(`${tag}: the phone shows it: the daily bin said once ("Every evening: red bin (nappies and sanitary items)"), the oil "In the kitchen", the recycling centre with its hours`, /Every evening: red bin \(nappies and sanitary items\)/.test(t) && /Used cooking oil\s*\n\s*In the kitchen/.test(t) && /Recycling centre/.test(t) && !/General waste/.test(t), t.replace(/\s+/g, ' ').slice(0, 300));
+        ok(`${tag}: the phone shows it: the daily bin said once in a full sentence, its article typed ("The red bin (nappies and sanitary items) goes out every evening."), the oil "In the kitchen", the recycling centre with its hours`, /The red bin \(nappies and sanitary items\) goes out every evening\./.test(t) && /Used cooking oil\s*\n\s*In the kitchen/.test(t) && /Recycling centre/.test(t) && !/General waste/.test(t), t.replace(/\s+/g, ' ').slice(0, 300));
         await p.screenshot({ path: join(SH, `editor-phone-${w}.png`) });
       }
       await ctx.close();

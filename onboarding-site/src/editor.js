@@ -1050,6 +1050,24 @@ function rubBinUse(t) {
   const f = edGet(edC(), edPath(t.dataset.rubbin)), g = edF().garbage, k = t.dataset.p.split('/').pop(); if (!f || !g) return;
   g.bins = g.bins || {}; if (!g.bins[k]) g.bins[k] = L6(''); f.bin = k;
 }
+// A bin typed with its article ("the small brown bin") is kept the three ways the guide says a bin (the guide's own rule,
+// engine/src/modules/garbage/words.js, rubbish rule 20): its name alone (bins), with its article (binsThe) and where a kind
+// goes (binsIn), so guests read full sentences ("in the small brown bin", "The red bin goes out every evening."). Typed
+// with no article, the guide keeps to the name. Each is written as any typed text (edEdit: the language being edited, and
+// the languages not translated yet). Never for a place in the house ("in the kitchen").
+function rubBinWords(t) {
+  const f = edGet(edC(), edPath(t.dataset.rubbin)), g = edF().garbage, k = t.dataset.p.split('/').pop(), o = g && (g.bins || {})[k];
+  if (!f || !o || f.inside) return;
+  const typed = t.value, w = RUB_WORDS.binForms(typed, CM.lang);
+  for (const l of Object.keys(o)) if (o[l] === typed) o[l] = w.name;
+  for (const [map, val] of [['binsThe', w.the], ['binsIn', w.in]]) {
+    const M = g[map] = g[map] || {}, x = M[k] = M[k] || L6(''), shown = edShown(x);
+    for (const l of Object.keys(x)) if (l === CM.lang || x[l] === shown || x[l] === '') x[l] = val;
+    if (!Object.values(x).some(Boolean)) delete M[k];
+    if (!Object.keys(M).length) delete g[map];
+  }
+  cmQueue();
+}
 // A kind's summary line: how it leaves the house, or its days.
 function rubMeta(g, f, P) {
   const how = rubHow(g, f, P), d = f.days || [];
@@ -1060,7 +1078,8 @@ function rubKindCard(g, f, i) {
   const same = Object.keys(B).filter(k => k !== f.bin && edShown(B[k]) && rubUsers(g, k).length && rubUsers(g, k).every(x => !!x.inside === (how === 'inside')));
   const others = f.bin && B[f.bin] ? rubUsers(g, f.bin).filter(x => x !== f) : [];
   const daily = (f.days || []).length === 7, col = RUB_COLORS.colorName(f);
-  const binField = `${cf(how === 'inside' ? 'Where in the house' : 'The bin’s name (optional)', `files/garbage/bins/${key}`, B[key], { i18n: true, ph: how === 'inside' ? 'in the kitchen' : 'small brown bin', attrs: ` data-rubbin="${P}"` })}
+  const the = how !== 'inside' && (g.binsThe || {})[key];   // typed with its article: shown as typed
+  const binField = `${cf(how === 'inside' ? 'Where in the house' : 'The bin’s name (optional)', `files/garbage/bins/${key}`, the && edShown(the) ? the : B[key], { i18n: true, ph: how === 'inside' ? 'in the kitchen' : 'the small brown bin', hint: how === 'inside' ? '' : 'With its article, guests read it in full sentences.', attrs: ` data-rubbin="${P}"` })}
       ${others.length ? `<div class="full rb-shared"><p class="hint"><span>Shared with:</span> <span translate="no">${esc(others.map(x => edShown(x.name) || x.id).join(', '))}</span></p><p class="hint">A new name changes it for all of them.</p><div><button class="btn small" type="button" data-rubown="${P}">Give it a bin of its own</button></div></div>` : ''}
       ${same.length ? `<div class="f full"><span class="lab" id="${cmId(P + '/samelab')}">${how === 'inside' ? 'Or kept with another kind' : 'Or in the same bin as another kind'}</span><div class="chips" role="group" aria-labelledby="${cmId(P + '/samelab')}">${same.map(k => `<button class="chip" type="button" data-rubsame="${P}" data-bin="${esc(k)}"><span translate="no">${esc(edShown(B[k]))}</span></button>`).join('')}</div></div>` : ''}`;
   const inner = `<div class="grid">${cf('Name', P + '/name', f.name, { i18n: true, ph: 'Nappies' })}
@@ -2718,7 +2737,7 @@ document.addEventListener('input', e => {
   if (t.dataset.fdplace) return fdPlaceInput(t);   // a first draft: the town or the region
   if (t.dataset.cprice) return plPrice(t);
   if (t.dataset.ckq !== undefined) return kFilter(t);   // a kind grid's search: filters in place, nothing saved, no redraw
-  if (t.dataset.rubbin) rubBinUse(t);   // a kind's bin named: the bin exists and the kind goes in it
+  if (t.dataset.rubbin) { rubBinUse(t); edEdit(t); return rubBinWords(t); }   // a kind's bin named: the bin exists, the kind goes in it, and a bin typed with its article is kept in the guide's three ways
   if (t.dataset.i18nfill !== undefined && t.dataset.p) { const q = edPath(t.dataset.p), o = edGet(edC(), q); if (!o || typeof o !== 'object') edSet(edC(), q, L6('')); }   // a text the guide does not have yet: one for every language, as the typing fills them
   if (t.dataset.p) return edEdit(t);
   if (t.dataset.cfilter !== undefined) { const q = t.value.toLowerCase().trim(); t.closest('.edz').querySelectorAll('details.cmi').forEach(d => { d.hidden = !!q && !d.querySelector('summary').textContent.toLowerCase().includes(q); }); }
