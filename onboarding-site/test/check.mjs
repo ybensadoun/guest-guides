@@ -243,7 +243,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5415,6 +5415,127 @@ async function gLayout() {
     await ctx.close();
   }
 }
+// ---- The cards of the home page (3 Dec 2026, the audit's gap 4; engine/src/modules/highlights/README.md rules 4, 9, 10, 13
+// and 14): in the step Home page, Ca La Kimberly's two cards have a field for every one of theirs; the bar is shown first in
+// Eat and drink and its switch says so; the pizzeria's switch moves it there and back (one card per list), its icon picker
+// changes its icon; "Another place" offers a pizza or delivery card, with the pizza icon, no switch until it has a position,
+// and its optional fields as "+" buttons; a card deleted takes its list's "first" with it. Nothing overlaps at 1280 px in
+// English and at 360 px in French and Catalan. Then a guest's pages in German at 360 px of a guide whose host shows a pizza
+// card first in Eat and drink: on top of the list, its green pin on the list's map, its own page. Saves are answered here
+// and kept in memory: nothing reaches the database. Pictures in shots/home-cards/.
+async function gHomeCards() {
+  const SH = join(SHOTS, 'home-cards'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'], six = o => Object.fromEntries(L.map(l => [l, o[l] || o.en]));
+  // The cards' drawings (engine/src/modules/highlights/icons.js QI), read as text (its plan.js reads schedule.js, which only
+  // Vite loads): a drawing is known by its first path's "d".
+  const qiSrc = readFileSync(join(ROOT, 'engine/src/modules/highlights/icons.js'), 'utf8'), dOf = k => ((qiSrc.match(new RegExp(`\\n {2}${k}: '<path d="([^"]+)"`)) || [])[1] || '');
+  const pizzaPath = dOf('pizza'), mugOfShop = dOf('shop'), D = 'e => ((e.querySelector("svg path") || { getAttribute: () => "" }).getAttribute("d") || "")';
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const Q0 = base.content.files.quick.items, iShop = Q0.findIndex(q => q.id === 'shop'), iPizza = Q0.findIndex(q => q.id === 'pizza');
+  const eat0 = base.content.files.sections.sections.find(s => s.id === 'restaurants');
+  const C = i => `details.cmi[data-open="files/quick/items/${i}"]`;
+  const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+    if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+    const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  const openCard = async (p, sel) => { await p.$eval(`${sel} > summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 300); };
+  const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+    for (const box of document.querySelectorAll('.edz details.cmi[open] .cmb, .edz details.cmi[open] .cmb .grid, .edz details.cmi > summary, .edz .cm-swrow, .edz .cm-icons, .edz .qf-more, .edz .hb-pick, .edz .hb-opts, .edz .chips, .edz .cm-times')) {
+      const kids = [...box.children].filter(e => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map(e => [e, e.getBoundingClientRect()]);
+      for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`);
+      for (const [e, r] of kids) if (r.right > box.getBoundingClientRect().right + 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const e of document.querySelectorAll('.edz label, .edz .lab, .edz .cm-sw-label, .edz .cmi > summary b, .edz .qf-more .btn, .edz .hb-pick .btn, .edz .hb-opt b')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+  const sw = (p, i) => p.$$eval(`${C(i)} [data-qfirst]`, els => els.map(e => [e.dataset.sec, e.getAttribute('aria-checked'), (e.closest('.cm-swrow').querySelector('.hint') || {}).textContent || '']));
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }), tag = `home cards, ${w} ${lang}`; await noPics(ctx);
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; else if ('draft' in j && !j.draft) last = null; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      return route.fallback(); });
+    await p.goto(`http://editor.test/?lang=${lang}#tiles`); await ready(p); await settle(p, 900);
+    const F = () => (last || { content: base.content }).content.files, eatNow = () => F().sections.sections.find(s => s.id === 'restaurants');
+    // Ca La Kimberly's cards: a field for each of their fields (the position as Find it and the pin; hours as rows), the icon
+    // drawn in the row; the bar is shown first in Eat and drink (its row says so, its switch is on).
+    await openCard(p, C(iShop)); await openCard(p, C(iPizza));
+    const fieldsOf = i => p.$$eval(`${C(i)} [data-p], ${C(i)} [data-gsp], ${C(i)} [data-gm]`, els => [...new Set(els.map(e => e.dataset.gsp || e.dataset.gm ? 'lat' : e.dataset.p.split('/').slice(4).join('/').replace(/\/\d+(\/|$)/g, '/n$1')))]);
+    const want = q => Object.keys(q).filter(k => !['id', 'lng', 'wide', 'verify', 'icon', 'from'].includes(k)).map(k => k === 'schedule' ? 'schedule/n/open' : k === 'alt' ? 'alt/n/phone' : k);
+    for (const i of [iShop, iPizza]) { const f = await fieldsOf(i), miss = want(Q0[i]).filter(k => !f.includes(k));
+      ok(`${tag}: ${Q0[i].id}'s card has a field for every one of its fields (${want(Q0[i]).join(', ')})`, !miss.length, 'missing: ' + miss.join() + ' / ' + f.join()); }
+    const rowIcon = await p.$eval(`${C(iPizza)} > summary .hg-dot`, new Function('return ' + D)()).catch(() => '');
+    ok(`${tag}: a card's row shows its icon as the guide draws it (the pizzeria's pizza)`, !!pizzaPath && rowIcon === pizzaPath, rowIcon.slice(0, 60));
+    const s0 = await sw(p, iShop), s1 = await sw(p, iPizza), meta0 = await p.$eval(`${C(iShop)} > summary small`, e => e.textContent).catch(() => '');
+    ok(`${tag}: the bar is shown first in Eat and drink: its switch on, its row says so`, cmpSame(s0.map(x => x.slice(0, 2)), [['restaurants', 'true']]) && /Eat and drink|Manger et boire|Menjar i beure/.test(meta0), JSON.stringify(s0) + ' ' + meta0);
+    ok(`${tag}: the pizzeria (a position, the pizza icon) has the switch, off, and says another card is shown first there now`, cmpSame(s1.map(x => x.slice(0, 2)), [['restaurants', 'false']]) && /Another card|Une autre fiche|una altra targeta/.test(s1[0][2]), JSON.stringify(s1));
+    const shopFields = await p.$$eval(`${C(iShop)} [data-qfadd]`, els => els.map(e => e.dataset.k));
+    ok(`${tag}: a field the card does not have is a "+" button (the bar: website, other numbers)`, cmpSame(shopFields, ['web', 'alt']), shopFields.join());
+    await (await p.$(`${C(iPizza)} [data-qfirst]`)).scrollIntoViewIfNeeded();
+    if (w === 1280 || lang === 'fr' || lang === 'ca') await (await p.$(C(iPizza))).screenshot({ path: join(SH, `editor-card-${w}-${lang}.png`) });
+    const c0 = await clear(p); ok(`${tag}: the two cards open: nothing overlaps, no word cut, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+    // The pizzeria shown first: Eat and drink names it, the bar's switch goes off; off again: none; the bar back.
+    await p.click(`${C(iPizza)} [data-qfirst="files/quick/items/${iPizza}"]`); await settle(p, 2500);
+    const a = eatNow().highlight, sa = await sw(p, iShop);
+    await p.click(`${C(iPizza)} [data-qfirst="files/quick/items/${iPizza}"]`); await settle(p, 2500);
+    const b = eatNow(); await p.click(`${C(iShop)} [data-qfirst="files/quick/items/${iShop}"]`); await settle(p, 2500);
+    ok(`${tag}: switched on for the pizzeria, Eat and drink shows it first and the bar's switch is off; off, none; on for the bar, back as it was`, a === 'pizza' && sa[0][1] === 'false' && !('highlight' in b) && eatNow().highlight === 'shop' && cmpSame({ ...eatNow() }, { ...eat0 }), JSON.stringify({ a, b, now: eatNow() }));
+    // The icon picker: the cards' own icons, the pizzeria's pressed; another picked is written on the card, then back.
+    const ic = await p.$$eval(`${C(iPizza)} [data-icopick]`, els => els.map(e => [e.dataset.v, e.getAttribute('aria-pressed')]));
+    ok(`${tag}: the icon picker offers the cards' own icons, the pizzeria's pressed`, cmpSame(ic.map(x => x[0]), ['food', 'shop', 'pizza', 'todo', 'nightlife']) && cmpSame(ic.filter(x => x[1] === 'true').map(x => x[0]), ['pizza']), JSON.stringify(ic));
+    await p.click(`${C(iPizza)} [data-icopick][data-v="food"]`); await settle(p, 2500); const ia = F().quick.items[iPizza].icon;
+    await p.click(`${C(iPizza)} [data-icopick][data-v="pizza"]`); await settle(p, 2500);
+    ok(`${tag}: an icon picked is the card's own ("food"), then the pizza again`, ia === 'food' && F().quick.items[iPizza].icon === 'pizza', JSON.stringify([ia, F().quick.items[iPizza].icon]));
+    // "Another place": a pizza or delivery card, with the pizza icon, open, with no switch until it has a position, its
+    // optional fields as "+" buttons; one added ("Other numbers") is a field, its first name ready to type.
+    await p.$eval('[data-hbadd="own"]', e => e.scrollIntoView({ block: 'center' })); await p.click('[data-hbadd="own"]'); await settle(p, 400);
+    const own = await p.$$eval('[data-hbown]', els => els.map(e => e.dataset.hbown));
+    ok(`${tag}: "Another place" offers a bar or restaurant, a shop, and a pizza or delivery place`, cmpSame(own, ['food', 'shop', 'pizza']), own.join());
+    await (await p.$('.hb-addp')).scrollIntoViewIfNeeded(); await (await p.$('.hb-addp')).screenshot({ path: join(SH, `editor-add-list-${w}-${lang}.png`) });
+    const c1 = await clear(p); ok(`${tag}: the add list: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
+    await p.click('[data-hbown="pizza"]'); await settle(p, 2500);
+    const items = F().quick.items, ni = items.length - 1, nq = items[ni];
+    await openCard(p, C(ni));
+    const nsw = await sw(p, ni), nmore = await p.$$eval(`${C(ni)} [data-qfadd]`, els => els.map(e => e.dataset.k)), nIcon = await p.$eval(`${C(ni)} > summary .hg-dot`, new Function('return ' + D)()).catch(() => '');
+    ok(`${tag}: a pizza or delivery card is added with the pizza icon, open, no switch until it has a position, its optional fields as "+" buttons`,
+      items.length === Q0.length + 1 && nq.icon === 'pizza' && /^pizza-/.test(nq.id) && nIcon === pizzaPath && !nsw.length && cmpSame(nmore, ['web', 'hours', 'price', 'priceNote', 'alt']), JSON.stringify({ nq: { id: nq.id, icon: nq.icon }, nsw, nmore }));
+    await p.click(`${C(ni)} [data-qfadd][data-k="alt"]`); await settle(p, 2500);
+    const fa = await p.evaluate(() => (document.activeElement || {}).dataset ? document.activeElement.dataset.p || '' : '');
+    ok(`${tag}: "+ Other numbers" makes the field, its first name ready to type`, Array.isArray(F().quick.items[ni].alt) && F().quick.items[ni].alt.length === 1 && fa === `files/quick/items/${ni}/alt/0/name` && !(await p.$(`${C(ni)} [data-qfadd][data-k="alt"]`)), fa);
+    const c2 = await clear(p); ok(`${tag}: a new card open: nothing overlaps, no word cut, nothing wider than the screen`, !c2.bad.length && !c2.wide, c2.bad.join(' | '));
+    if (w === 1280) {
+      // A card shown first, then deleted: its list shows none first (editor.js qfTidy), the other lists untouched.
+      await p.click(`${C(iPizza)} [data-qfirst="files/quick/items/${iPizza}"]`); await settle(p, 2500); const was = eatNow().highlight;
+      const del = `${C(iPizza)} [data-cdel="files/quick/items/${iPizza}"]`; await p.click(del); await settle(p, 300); await p.click(del); await settle(p, 2500);
+      ok(`${tag}: the card shown first deleted: Eat and drink shows none first, the bar stays`, was === 'pizza' && !('highlight' in eatNow()) && F().quick.items.some(q => q.id === 'shop') && !F().quick.items.some(q => q.id === 'pizza'), JSON.stringify(eatNow()));
+    }
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // A guest's pages in German at 360 px: a guide whose host made a pizza card and shows it first in Eat and drink (no other
+  // card): on top of the list, wide, with the pizza icon; its green pin on the list's small map; its own page.
+  { const { ctx, p, errors } = await open(browser, base, 360, 780); await noPics(ctx); await viewerOn(ctx);
+    const made = JSON.parse(JSON.stringify(base.content)), P0 = Q0[iPizza];
+    made.files.quick.items = [{ id: 'pizza-mz1', icon: 'pizza', name: six({ en: 'Pizza delivery', de: 'Pizza-Lieferung' }), sub: six({ en: 'Forn de la Plaça\nAbout 30 min', de: 'Forn de la Plaça\nEtwa 30 Min.' }), title: six({ en: 'Forn de la Plaça' }),
+      kind: six({ en: 'Pizzeria', de: 'Pizzeria' }), what: six({ en: 'Wood-fired pizzas, delivered to the house.', de: 'Holzofenpizza, ans Haus geliefert.' }), phone: '977 00 00 00', lat: P0.lat, lng: P0.lng, schedule: P0.schedule }];
+    made.files.sections.sections.find(s => s.id === 'restaurants').highlight = 'pizza-mz1';
+    await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: made, theme: base.theme, status: 'published' }]));
+    await p.goto(`http://editor.test/${base.slug}?lang=de#s/restaurants`); await p.waitForSelector('.mlist', { timeout: 15000 }).catch(() => {}); await settle(p, 800);
+    await p.waitForSelector('#secmap .mk .pin', { timeout: 8000 }).catch(() => {}); await settle(p, 1500);
+    const g = await p.evaluate(() => { const d = e => ((e && e.querySelector('svg path')) || { getAttribute: () => '' }).getAttribute('d') || '', v = document.querySelector('#view') || document.body, top = v.querySelector('.qcalls .qcall');
+      const pins = [...document.querySelectorAll('#secmap .mk .pin')].filter(x => /--cc:\s*var\(--green\)/.test(x.getAttribute('style') || ''));
+      return { top: top ? { q: top.dataset.q, href: top.getAttribute('href'), wide: top.classList.contains('wide'), name: (top.querySelector('b') || {}).textContent, icon: d(top.querySelector('.qi')), first: !!(top.closest('.qcalls') && !top.closest('.qcalls').previousElementSibling) } : null,
+        green: pins.map(d), wide: document.documentElement.scrollWidth > innerWidth }; });
+    ok('home cards, the guest\'s Eat and drink in de, 360: the host\'s pizza card on top of the list, wide, with the pizza icon, opening its page',
+      g.top && g.top.q === 'pizza-mz1' && g.top.href === '#p/pizza-mz1' && g.top.wide && g.top.name === 'Pizza-Lieferung' && g.top.icon === pizzaPath && !g.wide, JSON.stringify(g.top));
+    ok('home cards, the guest\'s Eat and drink: the card\'s green pin on the list\'s map, with its own icon (not the shop\'s)', g.green.length === 1 && g.green[0] === pizzaPath && g.green[0] !== mugOfShop, JSON.stringify(g.green.map(x => x.slice(0, 40))));
+    await p.screenshot({ path: join(SH, 'guest-eat-360-de.png'), fullPage: true });
+    await p.goto(`http://editor.test/${base.slug}?lang=de#p/pizza-mz1`); await p.waitForSelector('.place .pl-head', { timeout: 15000 }).catch(() => {}); await settle(p, 1500);
+    const pg = await p.evaluate(() => ({ title: (document.querySelector('.place .title') || {}).textContent, icon: ((document.querySelector('.place .pl-head .qi svg path')) || { getAttribute: () => '' }).getAttribute('d') || '', call: !!document.querySelector('.place .ccall'), wide: document.documentElement.scrollWidth > innerWidth }));
+    ok('home cards, the card\'s own page in de, 360: its title, the pizza icon, Call; nothing wider than the screen', pg.title === 'Forn de la Plaça' && pg.icon === pizzaPath && pg.call && !pg.wide, JSON.stringify(pg));
+    await p.screenshot({ path: join(SH, 'guest-card-page-360-de.png'), fullPage: true });
+    ok('home cards, the guest\'s pages: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
+
 // ---- Home page (the step "tiles", 15 Nov 2026): the board of the guide's Home (onboarding-site/src/board.js; its rules in
 // engine/src/modules/README.md, "The arranger (maker)"). The board is checked against the engine's own frame, imported here
 // from engine/src (frame.js, the modules' offers, season.js), on the guide as engine/src/content.js reads it. At 1280 and

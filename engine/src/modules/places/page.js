@@ -34,11 +34,13 @@ export function page(V, sec) {
   const gchips = groups.length > 1 ? `<div class="gchips" role="group">${['all', ...groups].map(g => `<button class="gchip" data-sgroup="${g}" data-sec="${id}" aria-pressed="${g === gsel}"${g !== 'all' && toneOf(g) ? ` style="--cc:var(--tone-${toneOf(g)})"` : ''}>${esc(t('g_' + g))}<span class="n">${g === 'all' ? all.length : all.filter(s => s.group === g).length}</span></button>`).join('')}</div>` : '';
   V.dataset.secf = gsel + '|' + ofsel;
   const now = new Date();
-  // A Home highlight shown on top of the page ("highlight" in sections.json), e.g. the bar next door (modules/highlights).
+  // The card the list shows first ("highlight" in sections.json), e.g. the bar next door: on top of the page, and its green
+  // pin on the list's small map (modules/highlights, README rule 13).
   const hl = pageCard(sec.highlight);
   // The small map and the choice of distance only when some place of the list has a pin (README rule 31): a list of places
   // with no position (the maker's sample guide's) shows neither an empty map nor a switch that changes nothing.
-  const pinned = anyPinned(all) || (id === 'restaurants' && mapPin('shop').length > 0);
+  const first = mapPin(sec.highlight);   // the card the list shows first, its green pin (modules/highlights, README rule 13)
+  const pinned = anyPinned(all) || first.length > 0;
   const body = all.length ? `${hl}${pinned ? `<a class="pl-map secmap" href="#map" data-mapcat="${esc(all[0].cat)}" aria-label="${esc(t('openMap'))}"><div id="secmap"></div><span class="pl-map-cta">${ICON.pin}${esc(t('openMap'))}</span></a>` : ''}
       ${gchips}${filters}${anyPinned(all) ? sortRow({ small: true }) : ''}
       ${l.length ? `<div class="mlist">${l.map((m, i) => (i === k3 ? `<h3 class="mgh">${esc(t('f_noHours'))}</h3>` : '') + row(m, { date: now, live: true, gcard: true, words: true })).join('')}</div>` : `<p class="empty">${esc(t('f_noneOpen'))}</p>`}` : `<div class="empty">${esc(t('soon'))}</div>`;
@@ -47,6 +49,6 @@ export function page(V, sec) {
   sectionFrame(V, sec, body);
   const box = V.querySelector('#secmap');
   if (box && oldMap && prevF === V.dataset.secf) box.replaceWith(oldMap);
-  else if (box) { const gs = (V.dataset.secf || '').split('|')[0]; const extra = id === 'restaurants' ? mapPin('shop') : [];
-    overviewMap(box, pinsOf(id, gs).concat(extra)); }
+  else if (box) { const gs = (V.dataset.secf || '').split('|')[0];
+    overviewMap(box, pinsOf(id, gs).concat(first)); }
 }

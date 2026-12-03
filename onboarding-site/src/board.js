@@ -55,6 +55,7 @@ function hbWrite(change) {
 // A placement the guide no longer has (a card removed, a section switched off) leaves the file, so that it always passes
 // the frame's check (engine/scripts/check-content.js). Run before every save (cmQueue).
 function hbTidy() {
+  qfTidy();   // a list that names a card no longer there shows none first (editor.js)
   const h = hbOwn(); if (!h || typeof h !== 'object') return;
   const G = hbGuide(true), seen = new Set();
   for (const g of FR.GROUPS) h[g] = (Array.isArray(h[g]) ? h[g] : []).filter(p => { const th = FR.thing(p, G); if (!th) return false; const k = FR.keyOf(th); if (seen.has(k)) return false; seen.add(k); if (!th.sizes.includes(p.size)) p.size = th.sizes.includes('half') ? 'half' : th.sizes[0]; if (p.widget && p.widget !== th.widget) delete p.widget; return true; });
@@ -145,7 +146,7 @@ function hbOffers(R) {
     const items = ((f[id] || {}).items) || [], all = items.filter(it => edShown(it.name)), free = items.map((it, i) => ({ it, i })).filter(({ it }) => edShown(it.name) && !cPinned(it));
     if (on(id) && free.length) out.push({ k: id, title, sub: sub.replace('{n}', all.length), look: id, free });
   }
-  out.push({ k: 'own', title: 'Another place', sub: 'A bar, restaurant or shop that is not in your lists, in your own words', look: 'quick' });
+  out.push({ k: 'own', title: 'Another place', sub: 'A bar, restaurant, shop or pizza delivery that is not in your lists, in your own words', look: 'quick' });
   const tr = G.sections.find(s => s.kind === 'transport' && s.status === 'live'), T = tr && f[tr.file || tr.id];
   if (tr && T && !T.tile && ((T.taxis || []).length || (T.stations || []).length)) out.push({ k: 'tr', title: 'Getting around', sub: 'As a card: taxis and stations, one tap away', look: 'transport' });
   const ev = G.sections.find(s => s.kind === 'events'), evTh = ev && FR.thing({ kind: 'section', id: ev.id }, G);

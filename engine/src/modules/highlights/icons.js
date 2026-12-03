@@ -1,9 +1,11 @@
 // The highlights' icons, picked by the card's "icon" (taxi, train, bus, food, shop, pizza; todo and nightlife, the star and
 // the moon of Things to do and Nightlife, for a place of those lists shown on the home page from the maker's Home page step,
-// 15 Nov 2026), else its id or the id's first part ("taxi-2"): plan.js iconKey. Also drawn on Getting around's page and on the shop's pin of the Eat and drink map.
+// 15 Nov 2026), else its id or the id's first part ("taxi-2"): plan.js iconKey. Also drawn on Getting around's page and on the
+// green pin of the card a list shows first, on that list's small map (README rule 13). The maker pastes QI (build.py, as
+// ENG_QI) for the icon a host picks for a card in the step Home page: never a second copy of a drawing.
 import { iconKey } from './plan.js';
 
-const QI = {
+export const QI = {
   bus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3M16 18v3"/><circle cx="8" cy="14.5" r=".8" fill="currentColor"/><circle cx="16" cy="14.5" r=".8" fill="currentColor"/>',
   train: '<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2M8 16l-1 4h10l-1-4"/><circle cx="9" cy="13" r=".8" fill="currentColor"/><circle cx="15" cy="13" r=".8" fill="currentColor"/>',
   metro: '<rect x="5" y="2.5" width="14" height="15" rx="2"/><path d="M8 5.5h8"/><rect x="7.5" y="8" width="9" height="4.5" rx="1"/><circle cx="8.5" cy="15" r=".8" fill="currentColor"/><circle cx="15.5" cy="15" r=".8" fill="currentColor"/><path d="M8 17.5l-2.5 4M16 17.5l2.5 4"/>',   // Getting around's page head when its first stop is a metro (never a card's: transport/plan.js iconOf)
