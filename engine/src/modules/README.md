@@ -158,6 +158,27 @@ also `w-live`. The More page shows the same groups.
 | Every module in every size, measured and pictured | `node engine/scripts/frame-check.mjs <site> [picture folder]` |
 | The arranger, the maker's step Home page | `onboarding-site/src/board.js` (this frame pasted as `FR` by `onboarding-site/src/build.py`; checked by the group `home-page` of `onboarding-site/test/check.mjs`) |
 
+## A guide's own lines (3 Dec 2026, Yohann: "Move to the gaps")
+A guide's i18n (`sites/<site>/i18n/<lang>.json`, a row's `content.i18n`) holds its own words for any of the engine's
+strings, language by language, over `engine/src/i18n` (`engine/src/i18n.js`); a language without the key shows the engine's.
+Nothing in the engine changed for the maker to write them: the rules are which ones a host writes, and where.
+1. The line under a section's title is `<its row's labelKey>Lead` (`views/section.js` `sectionFrame`), for every module
+   that draws its page with it. The host writes it for a list of places (Eat and drink, Attractions, Nightlife), Local
+   events and the house guide, in that section's own step of the editor, the key read from the guide's own section row
+   (never a section's id or a guide's name). Getting around has its own (`transport.json` `lead`); markets draw no line there.
+2. The big map's name (`mapLabel`, `modules/map/view.js`) is read aloud by a screen reader and shown nowhere. The host
+   writes it in Name and languages: the map has no step of its own, and it is a name like the guide's and the house's.
+3. Optional and out of the way: one "+" per step until the guide holds the line in one of its languages, then a field
+   whose placeholder is the engine's line in the language being edited (pasted into the maker as `OL_W` by
+   `onboarding-site/src/build.py`). Typed: into that language and every language still holding the same words or none, as
+   every text of the editor. Emptied: the key leaves those languages, so guests get the engine's line back; an empty
+   string is never written. A language with its own words keeps them. The editor's "Translate missing texts" reaches only
+   a guide's files, never its i18n (as for the town and region): a line is put in another language by switching "You are
+   editing in"; "Finish my guide" on a first draft does translate a changed i18n line (`worker/finish-merge.mjs`).
+4. Ca La Kimberly's `noneDay` and `stayWhere` are drawn by no code of the engine (the markets' empty day is `mkNoneDay`,
+   the house guide's line is `houseGuideLead`): guests never see them, so the maker offers no field for them.
+Code: `onboarding-site/src/editor.js` (`olHTML`, `olEdit`); checked by the group `own-lines` of `onboarding-site/test/check.mjs`.
+
 ## Not built yet
 
 - Every part of the guide is a module since 14 Nov 2026 (proposal 22, step 2). What each module has not moved yet (its

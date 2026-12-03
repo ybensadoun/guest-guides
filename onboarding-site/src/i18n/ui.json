@@ -10119,5 +10119,30 @@
 "ca": "A la targeta. Una línia nova comença on prems Retorn.",
 "es": "En la tarjeta. Una línea nueva empieza donde pulsas Intro.",
 "fr": "Sur la fiche. Une nouvelle ligne commence là où vous appuyez sur Entrée."
+},
+"Your own line under the title": {
+"ca": "La teva línia sota el títol",
+"es": "Tu línea bajo el título",
+"fr": "Votre ligne sous le titre"
+},
+"Leave it empty and guests see the line in grey.": {
+"ca": "Si la deixes buida, els hostes veuen la línia en gris.",
+"es": "Si la dejas vacía, los huéspedes ven la línea en gris.",
+"fr": "Laissée vide, les voyageurs voient la ligne en gris."
+},
+"A name for the map": {
+"ca": "Un nom per al mapa",
+"es": "Un nombre para el mapa",
+"fr": "Un nom pour la carte"
+},
+"Name of the map, read aloud": {
+"ca": "Nom del mapa, llegit en veu alta",
+"es": "Nombre del mapa, leído en voz alta",
+"fr": "Nom de la carte, lu à voix haute"
+},
+"Guests who use a screen reader hear it on the big map. It is not shown on the page. Leave it empty and they hear the name in grey.": {
+"ca": "Els hostes que fan servir un lector de pantalla el senten al mapa gran. No es veu a la pàgina. Si el deixes buit, senten el nom en gris.",
+"es": "Los huéspedes que usan un lector de pantalla lo oyen en el mapa grande. No se ve en la página. Si lo dejas vacío, oyen el nombre en gris.",
+"fr": "Les voyageurs qui utilisent un lecteur d’écran l’entendent sur la grande carte. Il n’apparaît pas sur la page. Laissé vide, ils entendent le nom en gris."
 }
 }
