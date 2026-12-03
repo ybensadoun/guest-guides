@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { keyAmenities, shortSummary, longWords, latestQuotes, barK, wifiPayload, wifiShown, netLabel, qrCaption, smallOf } from '../src/modules/house/plan.js';
+import { keyAmenities, shortSummary, longWords, latestQuotes, barK, wifiPayload, wifiShown, netLabel, qrCaption, smallOf, factsWide, roomsShown } from '../src/modules/house/plan.js';
 
 const tx = v => (v && typeof v === 'object' ? v.en : v || '');
 const item = en => ({ en, es: en + ' (es)' });
@@ -80,4 +80,23 @@ test('smallOf: a room photo of a page with small copies shows guide/s/<name>, in
   assert.equal(smallOf('guide/living-1.jpg', undefined), 'guide/living-1.jpg');   // an older guide: no small copies were made
   assert.equal(smallOf('https://x.example/guide-assets/abc/host/own-photo.jpg', 'guide/s/'), 'https://x.example/guide-assets/abc/host/own-photo.jpg');   // added in the editor
   assert.equal(smallOf('house.jpg', 'guide/s/'), 'house.jpg'); assert.equal(smallOf('guide/s/living-1.jpg', 'guide/s/'), 'guide/s/living-1.jpg');
+});
+
+test('the facts\' grid never has an empty cell: a fact alone in its row takes the whole row (rule 23)', () => {
+  const F = false, T = true;
+  assert.deepEqual(factsWide([F, F, F, F]), [F, F, F, F]);   // Ca La Kimberly's four: as before
+  assert.deepEqual(factsWide([]), []);
+  assert.deepEqual(factsWide([F]), [T]);
+  assert.deepEqual(factsWide([F, F, F]), [F, F, T]);   // the maker's usual three: the third across
+  assert.deepEqual(factsWide([F, T, F, F]), [T, T, F, F]);   // a long one after one short: that one across too
+  assert.deepEqual(factsWide([F, F, T, F]), [F, F, T, T]);
+  assert.deepEqual(factsWide([T, T]), [T, T]);
+  // Every row full: count the cells.
+  for (const l of [[F, F, F, F, F], [T, F, F, T, F], [F, T, F, T, F, F, F]]) { let col = 0, holes = 0; factsWide(l).forEach(w => { if (w) { if (col) holes++; col = 0; } else col = 1 - col; }); assert.equal(holes + col, 0, JSON.stringify(l)); }
+});
+
+test('the photo tour shows the rooms with a photo, in their order (rule 24)', () => {
+  const r = (n, photos) => ({ room: { en: n }, photos });
+  assert.deepEqual(roomsShown([r('Kitchen', ['a.jpg']), r('Bedroom 4', []), r('Attic', undefined), null, r('Pool', ['b.jpg', 'c.jpg'])]).map(x => x.room.en), ['Kitchen', 'Pool']);
+  assert.deepEqual(roomsShown(undefined), []); assert.deepEqual(roomsShown([]), []);
 });

@@ -89,3 +89,15 @@ export function listPlan(all, { kind, labelled, sgroup, openf, featf }, sort, no
   const k3 = ofsel === 'any' ? -1 : list.findIndex(s => st(s) === 3);
   return { groups, gsel, timed, ofsel, byGroup, feats, fsel, byFeat, nNow, nLater, list, k3 };
 }
+
+// A place's "wiki" as a link (README.md rule 33, 3 Dec 2026): words to look up are Wikipedia's article in the guest's
+// language l (its search goes straight to the article; Ca La Kimberly's towns, "Altafulla": search: true); a web address
+// the host pasted in the maker is linked as it is, named Wikipedia when it is one of Wikipedia's pages (wiki: true), else
+// "Read more". Nothing, or an address that does not read as one, is no link (null): guests never get a dead button.
+export function wikiLink(w, l) {
+  const s = typeof w === 'string' ? w.trim() : '';
+  if (!s) return null;
+  if (!/^https?:\/\//i.test(s)) return { href: `https://${l}.wikipedia.org/w/index.php?search=${encodeURIComponent(s)}&go=Go`, wiki: true, search: true };
+  let host = ''; try { host = new URL(s).hostname; } catch (e) { return null; }
+  return host ? { href: s, wiki: /(^|\.)wikipedia\.org$/i.test(host), search: false } : null;
+}

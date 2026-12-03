@@ -3,7 +3,7 @@
    (groups, tiles, rail, bottom bar), but each step shows and changes the guide's own content and look.
    Changes save as a draft (guides.draft) that guests never see: Preview shows it to the host, "Publish changes"
    makes it live. Plan and rules: docs/plan-single-editor.md */
-const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false, olOpen: new Set() };
+const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false, olOpen: new Set(), plOpen: new Set(), hrAdd: false };
 const ED_LANGS = { en: 'English', es: 'Español', fr: 'Français', ca: 'Català', de: 'Deutsch', nl: 'Nederlands' };
 const ED_DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
 const ED_FONTS = [['jost', 'Jost'], ['inter', 'Inter'], ['cormorant-garamond', 'Cormorant Garamond'], ['dm-sans', 'DM Sans'], ['dm-serif-display', 'DM Serif Display', [400]], ['fraunces', 'Fraunces'], ['geist', 'Geist'], ['instrument-serif', 'Instrument Serif', [400]], ['nunito', 'Nunito'], ['outfit', 'Outfit'], ['space-grotesk', 'Space Grotesk'], ['bricolage-grotesque', 'Bricolage Grotesque']];
@@ -197,6 +197,30 @@ const PL_TONE = { red: '#D52B1E', blue: '#1D4FA0', orange: '#EC6A1C', purple: '#
 I.clock = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
 I.globe = svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>');
 I.euro = svg('<path d="M17 6.5A6.5 6.5 0 1 0 17 17.5"/><path d="M4 10.5h9M4 13.5h9"/>');
+I.book = svg('<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/>');
+// A place's optional fields (3 Dec 2026, the audit's gap 6): a quiet "+" while the place has none (the Home cards' way,
+// QF_MORE), a field once it has one; emptied, the key goes (plOptGone), so guests never get an empty line or a dead button.
+// wiki: a page to read more, pasted as a web address (http or https, else not written: plWiki). Guests see "Wikipedia" for
+// one of Wikipedia's pages, else "Read more" (engine/src/modules/places/README.md rule 33). Ca La Kimberly's towns hold
+// words to look up instead: shown as they are, kept until the host pastes an address or empties the field.
+const PL_MORE = [['hours', 'Opening hours, in words'], ['priceNote', 'About the price'], ['wiki', 'Wikipedia page']];
+const plUrlOk = s => { const x = String(s || '').trim(); if (!/^https?:\/\//i.test(x)) return false; try { return !!new URL(x).hostname; } catch (e) { return false; } };
+function plOptGone(t) {
+  const q = edPath(t.dataset.p), k = q[q.length - 1], it = edGet(edC(), q.slice(0, -1)), o = it && it[k];
+  if (o && typeof o === 'object' && Object.values(o).every(v => !String(v || '').trim())) { delete it[k]; CM.plOpen.delete(t.dataset.p); }
+}
+function plWiki(t) {
+  const p = t.dataset.cwiki, it = edGet(edC(), edPath(p)), v = t.value.trim(), f = t.closest('.f'), bad = !!v && !plUrlOk(v);
+  if (f) { const h = f.querySelector('.pl-wbad'); if (h) h.hidden = !bad; t.setAttribute('aria-invalid', String(bad)); }
+  if (!it || bad) return;   // not a web address: nothing written, the field says why
+  if (v) it.wiki = v; else { delete it.wiki; CM.plOpen.delete(p + '/wiki'); }
+  cmQueue();
+}
+function plWikiField(p, it) {
+  const id = cmId(p + '/wiki'), v = typeof it.wiki === 'string' ? it.wiki : '', words = !!v.trim() && !plUrlOk(v);
+  return `<div class="f full"><label for="${id}">Wikipedia page</label><p class="hint">${words ? 'Guests get the Wikipedia article for these words, in their own language. Paste a web address to link a page of your choice.' : 'Paste its web address. Guests see a Wikipedia button, or Read more for another page.'}</p>
+    <input type="url" inputmode="url" id="${id}" data-cwiki="${esc(p)}" placeholder="https://" value="${esc(v)}" translate="no"><p class="hint err pl-wbad" hidden>Paste a web address that starts with https://</p></div>`;
+}
 // The engine's words in the maker's language (French spaces as the guide's typo() puts them).
 function engT(k, p) {
   let x = (ENG_T[UIL] || {})[k] || ENG_T.en[k] || k; if (p != null) x = x.split('{p}').join(p);
@@ -263,6 +287,7 @@ function plFound(p, sec, it) {
   if (price.length || pn) out.push(wide(I.euro, (price.length ? `<span translate="no">${esc(price.join(' · '))}</span>` : '') + (pn ? say(pn, 1) : '')));
   if (it.phone) out.push(line(I.phone, `<a href="tel:${esc(String(it.phone).replace(/[^\d+]/g, ''))}" translate="no">${esc(it.phone)}</a>`));
   if (it.url) out.push(line(I.globe, `<a href="${esc(/^https?:/.test(it.url) ? it.url : 'https://' + it.url)}" target="_blank" rel="noopener" translate="no">${esc(plHost(it.url))}</a>`));
+  if (typeof it.wiki === 'string' && it.wiki.trim()) { const w = it.wiki.trim(), u = plUrlOk(w); out.push(line(I.book, u ? `<a href="${esc(w)}" target="_blank" rel="noopener" translate="no">${esc(/(^|\.)wikipedia\.org$/i.test(plHost(w)) ? 'Wikipedia' : plHost(w))}</a>` : `<span translate="no">Wikipedia · ${esc(w)}</span>`)); }
   const mk = plMarks(sec, it); if (mk.length) out.push(line(I.tag, `<span class="pl-mks">${mk.map(m => `<span class="pl-mk" translate="no">${esc(plMark(m))}</span>`).join('')}</span>`, " pl-lm"));
   const open = CM.chg.has(p);
   // Its facts being looked up (job place-facts, below): one calm line in place of the lines, the form open or not. Then, at
@@ -409,18 +434,20 @@ function plKinds(p, sec, it) {
 function plForm(p, sec, it, rest, where) {
   const sm = it.setMenus || [], [pf, pt] = String(it.price || '').split('-').map(x => x.trim());
   const smOpt = (k, cur) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(ENG_T.en['ff_' + k] ? engT('ff_' + k) : engT('sm_' + k).replace(/\s*(€\s*\{p\}|\{p\}\s*€)\s*/g, ' ').trim())}</option>`;
-  const hasOwn = k => k in it;
+  const hasOwn = k => k in it || CM.plOpen.has(`${p}/${k}`), more = PL_MORE.filter(([k]) => !hasOwn(k));   // plOpen: a "+" just pressed, the field ready before anything is typed
   return `<div class="pl-form grid">
     ${kRow(p, plTile(sec, it, true), `<span class="pl-kn" translate="no">${esc(plKindName(sec, it.icon, UIL))}</span>`, () => plKinds(p, sec, it))}
     ${cf('Line under the name', `${p}/type`, it.type, { i18n: true, long: false })}
     <div class="f full"><span class="lab">Marks</span><div class="chips pl-marks">${PL_MARKS[sec].map(m => { const [t, k] = m, on = (t === 't' ? it.tags || [] : it.flags || []).includes(k); return `<button class="chip" type="button" ${t === 't' ? `data-ctag="${p}" data-m="${k}"` : `data-cflag="${p}" data-f="${k}"`} aria-pressed="${on}"><span translate="no">${esc(plMark(m))}</span></button>`; }).join('')}</div></div>
     <div class="f full"><span class="lab">Price per person</span><div class="pl-price"><span>From</span><input type="number" step="any" min="0" inputmode="decimal" id="${cmId(p + '/pf')}" data-cprice="${p}" data-end="from" aria-label="From" value="${esc(pf || '')}"><span>to</span><input type="number" step="any" min="0" inputmode="decimal" id="${cmId(p + '/pt')}" data-cprice="${p}" data-end="to" aria-label="to" value="${esc(pt || '')}"><span>€</span></div></div>
-    ${hasOwn('priceNote') ? cf('About the price', `${p}/priceNote`, it.priceNote, { long: true, rows: 2 }) : ''}
+    ${hasOwn('priceNote') ? cf('About the price', `${p}/priceNote`, it.priceNote, { i18n: true, long: true, rows: 2, attrs: ' data-i18nfill data-plopt' }) : ''}
     ${sec === 'eat' ? `<div class="f full"><span class="lab">Set menus</span>${sm.map((m, k) => `<div class="pl-sm"><select id="${cmId(`${p}/setMenus/${k}/kind`)}" data-p="${p}/setMenus/${k}/kind" data-t="str" aria-label="Set menus" translate="no">${[...new Set(['menuDia', 'tasting', m.kind])].filter(Boolean).map(x => smOpt(x, m.kind)).join('')}</select><input type="text" inputmode="decimal" id="${cmId(`${p}/setMenus/${k}/price`)}" data-p="${p}/setMenus/${k}/price" data-t="str" aria-label="Price (€)" placeholder="12-15" value="${esc(m.price || '')}"><button class="cm-x" type="button" data-csmdel="${p}/setMenus/${k}" aria-label="Remove this set menu">×</button></div>`).join('')}<button class="btn small pl-add" type="button" data-csmadd="${p}">+ Add a set menu</button></div>` : ''}
     ${cf('Phone', `${p}/phone`, it.phone, { type: 'tel', half: true })}${cf('Official website', `${p}/url`, it.url, { type: 'url', half: true })}
     <div class="full">${cSwitch(`data-calways="${p}"`, 'Open 24 hours', !!it.always)}</div>
     ${it.always ? '' : cSchedule(`${p}/schedule`, it.schedule, true, false, plSeason(`${p}/season`, plOwnSeason(it) || (plSeasonOf(it) || { ranges: [{}] }).ranges[0]))}
-    ${hasOwn('hours') ? cf('Opening hours, in words', `${p}/hours`, it.hours, { long: true, rows: 2 }) : ''}
+    ${hasOwn('hours') ? cf('Opening hours, in words', `${p}/hours`, it.hours, { i18n: true, long: true, rows: 2, attrs: ' data-i18nfill data-plopt' }) : ''}
+    ${hasOwn('wiki') ? plWikiField(p, it) : ''}
+    ${more.length ? `<div class="f full"><span class="lab">Add</span><div class="qf-more">${more.map(([k, n]) => `<button class="btn small" type="button" data-pladd="${p}" data-k="${k}"><span aria-hidden="true">+ </span>${esc(n)}</button>`).join('')}</div></div>` : ''}
     <div class="full">${cSwitch(`data-cflag="${p}" data-f="check"`, 'Check before going', (it.flags || []).includes('check'), 'Tells guests to check the hours or the dates before they go.')}</div>
     <div class="f full pl-sub"><span class="lab">Where it is</span></div>
     ${['town', 'place', 'address', 'comarca'].filter(k => hasOwn(k) && (edIs18(it[k]) || typeof it[k] === 'string')).map(k => cf(cLabel(k), `${p}/${k}`, it[k], { ...cOpt(it, k), half: true })).join('')}
@@ -600,6 +627,7 @@ function edNewItem(arr, path) {
   const n = clear(clone); n.id = 'custom-' + Date.now().toString(36);
   if ('lat' in n) { n.lat = h.lat || 0; n.lng = h.lng || 0; n.km_from_house = null; n.nomap = true; }   // no position yet: never "0 km", never a pin at the house
   for (const k of ['verify', 'always', 'gid', 'pos', 'checked', 'hoursSource', 'rating', 'topPick', 'wiki', 'sources', 'setMenus', 'filled', 'look']) delete n[k];   // look: the first place's "Is it still open?" is not the new one's
+  if (PL_SEC[path]) for (const k of ['hours', 'priceNote']) delete n[k];   // a place's optional fields: a "+" each (plForm, PL_MORE), never the first place's empty ones
   Object.assign(n, cmClone(ED_NEW_DEFAULT[path] || {}));
   const fl = path && n.category ? edGet(edC(), edPath(path).slice(0, -1)) : null;   // the market's category is one of the file's, as in cmFindAdd
   if (fl) { fl.categories = fl.categories || []; if (!fl.categories.includes(n.category)) fl.categories.push(n.category); }
@@ -973,13 +1001,45 @@ function cmHousePage(c) {
   return `${CM.fd ? fdReviewsHTML() : ''}<div class="grid">${cf('Summary', P + '/summary', hp.summary, { i18n: true })}${cf('Description', P + '/description', hp.description, { long: true, rows: 6, i18n: true })}
     ${cf('Rating (stars)', P + '/rating/stars', (hp.rating || {}).stars, { type: 'number', half: true })}${cf('Number of reviews', P + '/rating/count', (hp.rating || {}).count, { type: 'number', half: true })}
     ${cf('Listing link', P + '/url', hp.url, { type: 'url' })}${cf('Listing photos link', P + '/photosUrl', hp.photosUrl, { type: 'url' })}</div>
-    <h3 class="cm-h">Highlights</h3><div class="cm-list">${(hp.highlights || []).map((h, i) => cCard(`${P}/highlights/${i}`, edShown(h.t) || 'New highlight', edShown(h.s), `<div class="grid">${cf('Highlight', `${P}/highlights/${i}/t`, h.t, { i18n: true })}${cf('Detail', `${P}/highlights/${i}/s`, h.s, { i18n: true, long: true, rows: 2 })}</div><div><button class="btn small danger" type="button" data-cdel="${P}/highlights/${i}">Delete this highlight</button></div>`)).join('')}</div>
+    <h3 class="cm-h">Highlights</h3><div class="cm-list">${(hp.highlights || []).map((h, i) => { const q = `${P}/highlights/${i}`, lab = cmId(q + '/iconlab');
+      return cCard(q, edShown(h.t) || 'New highlight', edShown(h.s), `<div class="grid">${cf('Highlight', `${q}/t`, h.t, { i18n: true })}${cf('Detail', `${q}/s`, h.s, { i18n: true, long: true, rows: 2 })}</div>
+        <div class="f full"><span class="lab" id="${lab}">Icon</span>${cIconPick(q + '/icon', ENG_FACT_ICON, h.icon, hgTone('blue'), FACT_NAME, lab)}<p class="hint">${ENG_FACT_ICON[h.icon] ? 'Tap it again to show the words alone.' : 'No icon: guests see the words alone.'}</p></div>
+        <div><button class="btn small danger" type="button" data-cdel="${q}">Delete this highlight</button></div>`, null, hpDot(h)); }).join('')}</div>
     <button class="btn small cm-add" type="button" data-addit="${P}/highlights">+ Add a highlight</button>
     ${hp.beds ? `<h3 class="cm-h">Beds</h3>${cLines(P + '/beds', hp.beds, 'Add a bed')}` : ''}
     <h3 class="cm-h">Amenities</h3><div class="cm-list">${(hp.amenities || []).map((g, i) => cCard(`${P}/amenities/${i}`, edShown(g.t), cmCount((g.items || []).length, 'item', 'items'), `<div class="grid">${cf('Group title', `${P}/amenities/${i}/t`, g.t, { i18n: true })}</div>${cLines(`${P}/amenities/${i}/items`, g.items, 'Add an item')}`)).join('')}</div>
     <div class="f full cm-amfind"><label class="lab" for="cmAmQ">Add an amenity</label><input type="search" id="cmAmQ" autocomplete="off" placeholder="Dishwasher, cot, sea view…"><p class="hint">It goes into its group, in every language of the guide.</p><div class="am-res" id="cmAmRes" aria-live="polite"></div></div>
     <h3 class="cm-h">Photos</h3>${cPhotos(P + '/photos', hp.photos)}
-    ${(hp.tour || []).length ? `<h3 class="cm-h">Photos by room</h3><div class="cm-list">${hp.tour.map((r, i) => cCard(`${P}/tour/${i}`, edShown(r.room), cmCount((r.photos || []).length, 'photo', 'photos'), `<div class="grid">${cf('Room name', `${P}/tour/${i}/room`, r.room, { i18n: true })}</div>${cPhotos(`${P}/tour/${i}/photos`, r.photos)}`, [i, hp.tour.length])).join('')}</div>` : ''}`;
+    <h3 class="cm-h">Photos by room</h3>${(hp.tour || []).length ? `<div class="cm-list">${hp.tour.map((r, i) => { const n = (r.photos || []).length;
+      return cCard(`${P}/tour/${i}`, edShown(r.room) || 'New room', cmCount(n, 'photo', 'photos'), `<div class="grid">${cf('Room name', `${P}/tour/${i}/room`, r.room, { i18n: true, attrs: ' data-i18nfill' })}</div>${cPhotos(`${P}/tour/${i}/photos`, r.photos)}
+        <div><button class="btn small danger" type="button" data-cdel="${P}/tour/${i}">Delete this room</button></div>`, [i, hp.tour.length], '', { t: 'Guests do not see this room yet: add a photo.', c: n ? 'hg-ok' : '' }); }).join('')}</div>` : ''}
+    <button class="btn small cm-add" type="button" data-hraddopen aria-expanded="${!!CM.hrAdd}" aria-controls="hrAdd">+ Add a room</button>${CM.hrAdd ? hrAddHTML(hp.tour || []) : ''}`;
+}
+// The house page's facts (3 Dec 2026, the audit's gap 7): each its icon from the guide's one table (engine/src/modules/house/
+// icons.js FACT_ICON, pasted by build.py as ENG_FACT_ICON), drawn on the guide's blue as the page draws it; the icon picked
+// again goes, and the fact shows its words alone (house/README.md rule 23).
+const FACT_NAME = { pool: 'Pool', flame: 'Barbecue', desk: 'Workspace', view: 'View' };
+const hpDot = h => { const c = hgTone('blue'), svg = ENG_FACT_ICON[h.icon]; return svg ? `<span class="hg-dot" style="--cc:${c.bg};--ci:${c.fg}" aria-hidden="true">${svg}</span>` : '<span class="hg-dot hp-none" aria-hidden="true"></span>'; };
+// "+ Add a room" (house/README.md rule 24): the builder's names for rooms (HR_ROOMS, the generator's words in six languages),
+// numbered when the guide has that room already ("Bedroom 4", as the builder numbers them), then one the host names. A room
+// is { room, photos } as the generator writes it; guests see it once it has a photo.
+function hrName(tour, x) {
+  const L0 = edLangs()[0] || 'en', b = x.t[L0] || x.t.en, rx = new RegExp('^' + b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?: (\\d+))?$', 'i');
+  const ns = tour.map(r => String(((r && r.room) || {})[L0] || '').trim().match(rx)).filter(Boolean).map(m => +(m[1] || 1));
+  return ns.length ? Math.max(...ns) + 1 : 0;
+}
+function hrAddHTML(tour) {
+  const say = (x, n) => `${x.t[UIL] || x.t.en}${n ? ' ' + n : ''}`;
+  return `<div class="rb-add" id="hrAdd"><p class="hint">Tap a room to add it with its name in every language. Then add its photos.</p><div class="rb-ready">${HR_ROOMS.map((x, i) => `<button class="rb-k hr-k" type="button" data-hradd="${i}"><b translate="no">${esc(say(x, hrName(tour, x)))}</b></button>`).join('')}
+    <button class="rb-k rb-own hr-k" type="button" data-hradd=""><b>Another room</b><small>You type its name.</small></button></div></div>`;
+}
+function hrAddRoom(k) {
+  const hp = (edF() || {})['house-page']; if (!hp) return;
+  const tour = hp.tour = Array.isArray(hp.tour) ? hp.tour : [], x = k === '' ? null : HR_ROOMS[+k]; if (k !== '' && !x) return;
+  const n = x ? hrName(tour, x) : 0, room = Object.fromEntries(edLangs().map(l => [l, x ? `${x.t[l] || x.t.en}${n ? ' ' + n : ''}` : '']));
+  tour.push({ room, photos: [] });
+  const P = `files/house-page/tour/${tour.length - 1}`; CM.open.add(P); CM.hrAdd = false; cmQueue(); render();
+  setTimeout(() => { const c = document.querySelector(`details.cmi[data-open="${P}"]`); if (!c) return; c.scrollIntoView({ block: 'start' }); const f = x ? c.querySelector('.cm-file') : document.getElementById(cmId(P + '/room')); if (f) f.focus({ preventScroll: true }); }, 0);
 }
 // Amenities from the builder's list (engine/src/amenities.json), already named in every language: into the group of the
 // same name (Ca La Kimberly's own groups too), or a new group at its place in the list's order.
@@ -3010,12 +3070,14 @@ document.addEventListener('input', e => {
   if (t.dataset.cslug !== undefined) return edSlugInput(t);   // a first draft's web address
   if (t.dataset.fdk) return fdKnownInput(t);   // a first draft: arrival or local tips, into the house guide and the answers
   if (t.dataset.fdplace) return fdPlaceInput(t);
-  if (t.dataset.ol) return olEdit(t);   // a guide's own line (olHTML)   // a first draft: the town or the region
+  if (t.dataset.ol) return olEdit(t);
+  if (t.dataset.cwiki) return plWiki(t);   // a place's page to read more: written only as a web address   // a guide's own line (olHTML)   // a first draft: the town or the region
   if (t.dataset.cprice) return plPrice(t);
   if (t.dataset.ckq !== undefined) return kFilter(t);   // a kind grid's search: filters in place, nothing saved, no redraw
   if (t.dataset.rubbin) { rubBinUse(t); edEdit(t); return rubBinWords(t); }   // a kind's bin named: the bin exists, the kind goes in it, and a bin typed with its article is kept in the guide's three ways
   if (t.dataset.cgtitle !== undefined && !t.value.trim()) { const g = edGet(edC(), edPath(t.dataset.p).slice(0, -1)); if (g) delete g.title; return cmQueue(); }   // a group's heading emptied: the guide's word comes back (Contacts, rule 12)
   if (t.dataset.i18nfill !== undefined && t.dataset.p) { const q = edPath(t.dataset.p), o = edGet(edC(), q); if (!o || typeof o !== 'object') edSet(edC(), q, L6('')); }   // a text the guide does not have yet: one for every language, as the typing fills them
+  if (t.dataset.plopt !== undefined) { edEdit(t); return plOptGone(t); }   // a place's hours or price in words: emptied, the key goes
   if (t.dataset.p) return edEdit(t);
   if (t.dataset.cfilter !== undefined) { const q = t.value.toLowerCase().trim(); t.closest('.edz').querySelectorAll('details.cmi').forEach(d => { d.hidden = !!q && !d.querySelector('summary').textContent.toLowerCase().includes(q); }); }
 });
@@ -3122,6 +3184,7 @@ document.addEventListener('click', e => {
   if (d.cpin) { cmPin(d.cpin); return done(); }
   if (d.qfirst) { qfFirst(d.qfirst, d.sec); return done(); }   // a card shown first in a list (cTile)
   if (d.oladd) { CM.olOpen.add(d.oladd); render(); const x = document.getElementById('c_ol_' + d.oladd); if (x) x.focus(); return; }   // a guide's own line: its field, ready to type (olHTML)
+  if (d.pladd) { CM.plOpen.add(`${d.pladd}/${d.k}`); render(); const x = document.getElementById(cmId(`${d.pladd}/${d.k}`)); if (x) x.focus(); return; }   // a place's optional field (plForm, PL_MORE)
   if (d.qfadd) { const it = edGet(edC(), edPath(d.qfadd)), m = QF_MORE.find(x => x[0] === d.k); if (it && m && !(d.k in it)) { it[d.k] = m[2](); done(); const x = document.getElementById(cmId(d.qfadd + '/' + (d.k === 'alt' ? 'alt/0/name' : d.k))); if (x) x.focus(); } return; }   // an optional field of a card (cTile)
   if (d.evreach !== undefined) { if ((evAuto().reach === 'city') !== (d.evreach === 'city')) cmEvAutoSet({ reach: d.evreach === 'city' ? 'city' : 'car' }); return; }
   if (d.evauto !== undefined) { const on = !evAuto().on; cmEvAutoSet({ on, skip: evAuto().skip || [], want: evAuto().want || [] }).then(() => { if (on && !evAuto().last) cmEvRun(); }); return; }
@@ -3166,11 +3229,13 @@ document.addEventListener('click', e => {
   if (d.addit) { if (d.addit === 'files/nightlife/items') cmNightEnsure(); if (d.addit === 'files/restaurants/items' && !cmSecRow(edC(), 'restaurants')) cmEatOn(); const a = arr(d.addit); a.push(edNewItem(a, d.addit)); CM.open.add(d.addit + '/' + (a.length - 1)); return done(); }
   if (d.hgaddopen !== undefined) { CM.hgAdd = !CM.hgAdd; render(); if (CM.hgAdd) setTimeout(() => { const x = document.querySelector('#hgAdd .hg-k'); if (x) x.focus(); }, 0); return; }
   if (d.hgadd !== undefined) return hgAddPart(d.hgadd);
+  if (d.hraddopen !== undefined) { CM.hrAdd = !CM.hrAdd; render(); if (CM.hrAdd) setTimeout(() => { const x = document.querySelector('#hrAdd .hr-k'); if (x) x.focus(); }, 0); return; }   // the house page: "+ Add a room"
+  if (d.hradd !== undefined) return hrAddRoom(d.hradd);
   if (d.cgaddopen !== undefined) { CM.cgAdd = !CM.cgAdd; render(); if (CM.cgAdd) setTimeout(() => { const x = document.querySelector('#cgAdd .cg-k'); if (x) x.focus(); }, 0); return; }   // Contacts: "+ Add a group"
   if (d.cgadd !== undefined) return cgAdd(d.cgadd);
   if (d.cgmove) { cgMove(+d.cgmove, Number(d.dir)); return done(); }
   if (d.hglink) { hgLinkToggle(d.hglink, d.sec); return done(); }
-  if (d.icopick) { edSet(edC(), edPath(d.icopick), d.v); return done(); }   // an icon picked (cIconPick)
+  if (d.icopick) { const q = edPath(d.icopick); if (/^files\/house-page\/highlights\/\d+\/icon$/.test(d.icopick) && edGet(edC(), q) === d.v) delete edGet(edC(), q.slice(0, -1)).icon; else edSet(edC(), q, d.v); return done(); }   // an icon picked (cIconPick); a fact's, picked again, goes   // an icon picked (cIconPick)
   if (d.tonepick) { edSet(edC(), edPath(d.tonepick), d.v); return done(); }   // a colour picked (cTonePick)
   if (d.addnet !== undefined) { const pr = edC().private = edC().private || {}, w = pr.wifi = pr.wifi || { password: '', networks: [] }, blank = () => ({ ssid: '', label: Object.fromEntries(edLangs().map(l => [l, ''])) });   // the first network's fields show before anything is typed: it gets its place, then the new one
     w.networks = w.networks || []; if (!w.networks.length) w.networks.push(blank()); w.networks.push(blank()); return done(); }
@@ -3250,6 +3315,7 @@ function cmInit() {
 .hg-k>span:not(.hg-dot){display:flex;flex-direction:column;gap:2px;min-width:0}
 .hg-dot,.cmi>summary .hg-dot{flex:none;width:32px;height:32px;border-radius:8px;background:var(--cc);color:var(--ci,#fff);display:grid;place-items:center}
 .hg-dot svg{width:19px;height:19px;stroke-width:2.2}
+.hg-dot.hp-none,.cmi>summary .hg-dot.hp-none{background:none;border:1.5px dashed var(--line)}   /* a house page fact with no icon: its words alone */
 .cmi>summary .hg-dot+span{flex:1}
 .cm-icons{display:flex;flex-wrap:wrap;gap:8px}
 .qf-more{display:flex;flex-wrap:wrap;gap:8px}   /* a card's optional fields not there yet (cTile) */

@@ -243,7 +243,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5656,6 +5656,215 @@ async function gOwnLines() {
     ok(`own lines, a guest's pages (${name}): no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
+}
+
+// ---- A place's small fields (3 Dec 2026, the audit's gap 6; editor.js PL_MORE, plOptGone, plWiki; engine/src/modules/places/
+// README.md rule 33): on every place of Attractions, Eat and drink and Nightlife, "Opening hours, in words", "About the price"
+// and a Wikipedia page are a quiet "+" until the place has them, a field once it has; a "+" opens the field ready to type; a
+// text typed goes into every language, emptied the key goes; a page that is not a web address is not written and the field
+// says why; a web address is. Ca La Kimberly's places show their own (a town's words to look up, kept). A new place has the
+// three "+". Nothing overlaps at 1280 px in English and at 360 px in French and Catalan. Then a guest's Things to do in German
+// at 360 px with a place holding the three fields, drawn as Ca La Kimberly's are, a page of Wikipedia named Wikipedia and
+// another page "Mehr erfahren". Saves are answered here and kept in memory: nothing reaches the database. Pictures in
+// shots/place-fields/.
+async function gPlaceFields() {
+  const SH = join(SHOTS, 'place-fields'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'], six = o => Object.fromEntries(L.map(l => [l, o[l] || o.en]));
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const T0 = base.content.files.todo.items, ib = T0.findIndex(x => x.id === 'bowling'), ia = T0.findIndex(x => x.id === 'altafulla');
+  const BP = `files/todo/items/${ib}`, AP = `files/todo/items/${ia}`, C = p => `details.cmi[data-open="${p}"]`;
+  const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+    if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+    const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  const clear = (p, sel) => p.evaluate(sel => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [], c = document.querySelector(sel);
+    if (!c) return { bad: ['no card'], wide: false };
+    for (const box of [c, ...c.querySelectorAll('.cmb, .grid, .pl-form, .f, .qf-more, .pl-found, .pl-ls')]) {
+      const kids = [...box.children].filter(e => e.getClientRects().length && !e.hidden && getComputedStyle(e).position !== 'absolute').map(e => [e, e.getBoundingClientRect()]);
+      for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`);
+      for (const [e, r] of kids) if (r.right > box.getBoundingClientRect().right + 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const e of c.querySelectorAll('label, .lab, .qf-more .btn, summary b')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    for (const e of c.querySelectorAll('.qf-more .btn')) { const rg = document.createRange(); rg.selectNodeContents(e.lastChild); const tops = [...rg.getClientRects()].map(r => r.top); if (tops.length && Math.max(...tops) - Math.min(...tops) > 4) bad.push('two lines: ' + e.textContent); }
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; }, sel);
+  const openChange = async (p, path) => { await p.$eval(`${C(path)} > summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 300);
+    if (!(await p.$(`${C(path)} .pl-form`))) { await p.click(`${C(path)} [data-cchg="${path}"]`); await settle(p, 300); } };
+  const adds = (p, path) => p.$$eval(`${C(path)} [data-pladd]`, els => els.map(e => e.dataset.k));
+  const focused = p => p.evaluate(() => { const a = document.activeElement || {}; return (a.dataset && (a.dataset.p || a.dataset.cwiki)) || ''; });
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }), tag = `place fields, ${w} ${lang}`; await noPics(ctx);
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; else if ('draft' in j && !j.draft) last = null; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      return route.fallback(); });
+    await p.goto(`http://editor.test/?lang=${lang}#todo`); await ready(p); await settle(p, 900);
+    const B = () => (last || { content: base.content }).content.files.todo.items[ib], langs = base.content.site.languages || L;
+    // Ca La Kimberly's Altafulla: its words to look up in the Wikipedia field, said as such; the two other fields as "+".
+    await openChange(p, AP);
+    const al = await p.evaluate(sel => { const f = document.querySelector(sel + ' [data-cwiki]'); return f ? { v: f.value, hint: f.closest('.f').querySelector('.hint').textContent } : null; }, C(AP));
+    ok(`${tag}: Altafulla's Wikipedia words are in their field, said to give the article in the guest's language; its other two fields are "+"`, al && al.v === T0[ia].wiki && /article|l’article|l'article|l’article de la Viquip/.test(al.hint) && cmpSame(await adds(p, AP), ['hours', 'priceNote']), JSON.stringify(al));
+    // A place with none of the three: three quiet "+", on one line each, nothing overlaps.
+    await openChange(p, BP);
+    ok(`${tag}: a place with none of them (the bowling) has the three as "+" buttons and no empty field`, cmpSame(await adds(p, BP), ['hours', 'priceNote', 'wiki']) && !(await p.$(`${C(BP)} [data-p="${BP}/hours"], ${C(BP)} [data-cwiki]`)));
+    await (await p.$(`${C(BP)} .qf-more`)).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-plus-${w}-${lang}.png`) });
+    const c0 = await clear(p, C(BP)); ok(`${tag}: the place's form with the "+" buttons: nothing overlaps, no word cut, a button on one line, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+    // "+ Opening hours, in words": the field, ready to type; typed, in every language of the guide.
+    await p.click(`${C(BP)} [data-pladd][data-k="hours"]`); await settle(p, 300);
+    const f1 = await focused(p); const hrs = 'Bookings for groups only on Mondays.';
+    await p.keyboard.type(hrs); await settle(p, 2500);
+    ok(`${tag}: "+ Opening hours, in words" opens its field ready to type; the words go into every language of the guide; its "+" is gone`, f1 === `${BP}/hours` && langs.every(l => (B().hours || {})[l] === hrs) && !(await adds(p, BP)).includes('hours'), JSON.stringify({ f1, hours: B().hours }));
+    await p.click(`${C(BP)} [data-pladd][data-k="priceNote"]`); await settle(p, 300);
+    const f2 = await focused(p); const pn = 'About 8 € a game, shoes included.';
+    await p.keyboard.type(pn); await settle(p, 2500);
+    ok(`${tag}: "+ About the price" the same`, f2 === `${BP}/priceNote` && langs.every(l => (B().priceNote || {})[l] === pn), JSON.stringify({ f2, pn: B().priceNote }));
+    // The Wikipedia page: words that are no web address are not written, the field says why; an address is.
+    await p.click(`${C(BP)} [data-pladd][data-k="wiki"]`); await settle(p, 300);
+    const f3 = await focused(p); await p.keyboard.type('El Vendrell'); await settle(p, 2500);
+    const bad = await p.$eval(`${C(BP)} .pl-wbad`, e => !e.hidden && e.getClientRects().length > 0).catch(() => false), w1 = B().wiki;
+    await p.screenshot({ path: join(SH, `editor-wiki-not-an-address-${w}-${lang}.png`) });
+    const url = 'https://es.wikipedia.org/wiki/El_Vendrell';
+    await p.fill(`${C(BP)} [data-cwiki]`, url); await settle(p, 2500);
+    const good = await p.$eval(`${C(BP)} .pl-wbad`, e => e.hidden).catch(() => false);
+    ok(`${tag}: "+ Wikipedia page": words that are no web address are not written and the field says so; an address is written as it is`, f3 === BP && bad && w1 === undefined && B().wiki === url && good, JSON.stringify({ f3, bad, w1, now: B().wiki }));
+    await (await p.$(`${C(BP)} [data-cwiki]`)).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-fields-${w}-${lang}.png`) });
+    if (w === 1280 || lang === 'fr' || lang === 'ca') await p.locator(C(BP)).screenshot({ path: join(SH, `editor-card-${w}-${lang}.png`), style: '#navbar{visibility:hidden}' });
+    const c1 = await clear(p, C(BP)); ok(`${tag}: the three fields filled: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
+    // Emptied: the keys go; back on the step, the "+" again.
+    await p.fill(`${C(BP)} [data-p="${BP}/hours"]`, ''); await p.fill(`${C(BP)} [data-cwiki]`, ''); await p.fill(`${C(BP)} [data-p="${BP}/priceNote"]`, ''); await settle(p, 2500);
+    const gone = ['hours', 'priceNote', 'wiki'].filter(k => k in B());
+    await go(p, '#restaurants'); await go(p, '#todo'); await openChange(p, BP);
+    ok(`${tag}: emptied, the three keys leave the place (guests never get an empty line or a dead button), and the "+" are back`, !gone.length && cmpSame(await adds(p, BP), ['hours', 'priceNote', 'wiki']), gone.join());
+    if (w === 1280) {   // a new place: the three "+"
+      await p.click('[data-addit="files/todo/items"]'); await settle(p, 600);
+      const np = `files/todo/items/${T0.length}`; await openChange(p, np);
+      ok(`${tag}: a new place has the three "+" too`, cmpSame(await adds(p, np), ['hours', 'priceNote', 'wiki']));
+    }
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // A guest's Things to do in German at 360 px: the bowling with the three fields (a page of Wikipedia) and the karting with a
+  // page that is not Wikipedia's: the opened rows show the hours in words and the price note as Ca La Kimberly's places do,
+  // the buttons "Wikipedia" and "Mehr erfahren"; Altafulla keeps its search in German.
+  { const { ctx, p, errors } = await open(browser, base, 360, 780); await noPics(ctx); await viewerOn(ctx);
+    const made = JSON.parse(JSON.stringify(base.content)), T = made.files.todo.items, ik = T.findIndex(x => x.id === 'karting-vendrell');
+    Object.assign(T[ib], { hours: six({ en: 'Groups only on Mondays.', de: 'Montags nur für Gruppen.' }), priceNote: six({ en: 'About 8 € a game.', de: 'Etwa 8 € pro Spiel.' }), wiki: 'https://de.wikipedia.org/wiki/Bowling' });
+    T[ik].wiki = 'https://www.example.org/karting';
+    await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: made, theme: base.theme, status: 'published' }]));
+    await p.goto(`http://editor.test/${base.slug}?lang=de#s/todo`); await p.waitForSelector('.mlist', { timeout: 15000 }).catch(() => {}); await settle(p, 800);
+    const row = id => p.evaluate(async id => { const r = document.querySelector(`details.mrow[data-id="todo-${id}"]`); if (!r) return null; if (!r.open) r.querySelector('summary').click(); await new Promise(x => setTimeout(x, 300));
+      return { hn: [...r.querySelectorAll('.mbody > .hnote:not(.pnote)')].map(e => e.textContent), pn: [...r.querySelectorAll('.pnote')].map(e => e.textContent), btns: [...r.querySelectorAll('.actions a')].map(a => [a.textContent.trim(), a.getAttribute('href')]),
+        order: [...r.querySelector('.mbody').children].map(e => e.className.split(' ')[0] || e.tagName) }; }, id);
+    const b = await row('bowling'), k = await row('karting-vendrell'), a = await row('altafulla');
+    ok('place fields, a guest\'s Things to do in de, 360: the place shows its hours in words, then its comment, then the price note, and a Wikipedia button to the page pasted',
+      b && cmpSame(b.hn, ['Montags nur für Gruppen.']) && b.pn.length === 1 && /^Etwa 8\s€ pro Spiel\.$/.test(b.pn[0]) && b.btns.some(([t, u]) => t === 'Wikipedia' && u === 'https://de.wikipedia.org/wiki/Bowling') && b.order.indexOf('hnote') < b.order.indexOf('note'), JSON.stringify(b));
+    ok('place fields, the guest\'s side: a page that is not Wikipedia\'s is "Mehr erfahren"; Altafulla\'s words still search Wikipedia in German',
+      k && k.btns.some(([t, u]) => t === 'Mehr erfahren' && u === 'https://www.example.org/karting') && a && a.btns.some(([t, u]) => t === 'Wikipedia' && u === 'https://de.wikipedia.org/w/index.php?search=Altafulla&go=Go'), JSON.stringify({ k: k && k.btns, a: a && a.btns }));
+    await (await p.$('details.mrow[data-id="todo-bowling"]')).scrollIntoViewIfNeeded(); await (await p.$('details.mrow[data-id="todo-bowling"]')).screenshot({ path: join(SH, 'guest-place-360-de.png') });
+    ok('place fields, the guest\'s page: nothing wider than the screen, no page errors', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
+
+// ---- The house page's facts and rooms (3 Dec 2026, the audit's gap 7; editor.js cmHousePage, hrAddRoom; engine/src/modules/
+// house/README.md rules 23 and 24): a fact's icon from the guide's one table (the four, Ca La Kimberly's pressed), another
+// picked is written, picked again it goes; "+ Add a room" offers the builder's room names in the maker's language, numbered
+// after the guide's own ("Bedroom 4"), then "Another room"; a room added is { room in every language, photos: [] }, open, its
+// row saying guests do not see it yet; a photo added with the editor's control; a room deleted after one confirmation. Nothing
+// overlaps at 1280 px in English and at 360 px in French and Catalan. Then a guest's house page in German at 360 px: a new
+// room with a photo shows, one with none leaves no heading; a fact's chosen icon is drawn, one with none has no circle; three
+// facts leave no hole. Saves are answered here and kept in memory. Pictures in shots/house-rooms/.
+async function gHouseRooms() {
+  const SH = join(SHOTS, 'house-rooms'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'], six = o => Object.fromEntries(L.map(l => [l, o[l] || o.en]));
+  const GW = JSON.parse(readFileSync(join(ROOT, 'engine/scripts/generator-words.json'), 'utf8')), NUM = GW.numbered;
+  const icSrc = readFileSync(join(ROOT, 'engine/src/modules/house/icons.js'), 'utf8'), ICONS = [...icSrc.matchAll(/\n {2}(\w+): /g)].map(m => m[1]);
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const HP0 = base.content.files['house-page'], P = 'files/house-page', C = p => `details.cmi[data-open="${p}"]`;
+  const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+    if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+    const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  const openCard = async (p, sel) => { await p.$eval(`${sel} > summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 300); };
+  const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+    for (const box of document.querySelectorAll('.edz details.cmi[open] .cmb, .edz details.cmi > summary, .edz .rb-ready, .edz .cm-icons, .edz .thumbs')) {
+      const kids = [...box.children].filter(e => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map(e => [e, e.getBoundingClientRect()]);
+      for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`);
+      for (const [e, r] of kids) if (r.right > box.getBoundingClientRect().right + 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const e of document.querySelectorAll('.edz .rb-k b, .edz .rb-k small, .edz label, .edz .lab, .edz .cm-h, .edz .cmi > summary b, .edz .cm-add')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    for (const e of document.querySelectorAll('.edz [data-hraddopen], .edz [data-cdel^="files/house-page/tour/"]')) { const rg = document.createRange(); rg.selectNodeContents(e); const tops = [...rg.getClientRects()].map(r => r.top); if (tops.length && Math.max(...tops) - Math.min(...tops) > 4) bad.push('two lines: ' + e.textContent); }
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }), tag = `house rooms, ${w} ${lang}`; await noPics(ctx);
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; else if ('draft' in j && !j.draft) last = null; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      return route.fallback(); });
+    await p.goto(`http://editor.test/?lang=${lang}#housepage`); await ready(p); await settle(p, 900);
+    const HP = () => (last || { content: base.content }).content.files['house-page'], langs = base.content.site.languages || L, L0 = langs[0];
+    // The facts: each row shows its icon; the picker offers the table's icons, the fact's own pressed.
+    const H0 = `${P}/highlights/0`; await openCard(p, C(H0));
+    const ic = await p.$$eval(`${C(H0)} [data-icopick]`, els => els.map(e => [e.dataset.v, e.getAttribute('aria-pressed'), !!e.querySelector('svg')]));
+    const rowDots = await p.$$eval(`details.cmi[data-open^="${P}/highlights/"] > summary`, ss => ss.map(s => !!s.querySelector('.hg-dot svg')));
+    ok(`${tag}: a fact's icon picker offers the guide's table (${ICONS.join(', ')}), Ca La Kimberly's own pressed; each fact's row shows its icon`, cmpSame(ic.map(x => x[0]), ICONS) && ic.every(x => x[2]) && cmpSame(ic.filter(x => x[1] === 'true').map(x => x[0]), [HP0.highlights[0].icon]) && rowDots.length === HP0.highlights.length && rowDots.every(Boolean), JSON.stringify({ ic, rowDots }));
+    const other = ICONS.find(k => k !== HP0.highlights[0].icon);
+    await p.click(`${C(H0)} [data-icopick][data-v="${other}"]`); await settle(p, 2500); const i1 = HP().highlights[0].icon;
+    await p.click(`${C(H0)} [data-icopick][data-v="${other}"]`); await settle(p, 2500); const i2 = 'icon' in HP().highlights[0];
+    const noneDot = await p.$eval(`${C(H0)} > summary .hg-dot`, e => e.classList.contains('hp-none') && !e.querySelector('svg')).catch(() => false);
+    await p.click(`${C(H0)} [data-icopick][data-v="${HP0.highlights[0].icon}"]`); await settle(p, 2500);
+    ok(`${tag}: another icon picked is the fact's; picked again it goes (its row an empty outline), then its own back`, i1 === other && !i2 && noneDot && HP().highlights[0].icon === HP0.highlights[0].icon, JSON.stringify({ i1, i2, noneDot }));
+    await (await p.$(`${C(H0)} .cm-icons`)).scrollIntoViewIfNeeded(); if (w === 1280 || lang !== 'en') await p.screenshot({ path: join(SH, `editor-fact-icon-${w}-${lang}.png`) });
+    const c0 = await clear(p); ok(`${tag}: a fact open with its icons: nothing overlaps, no word cut, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+    // "+ Add a room": the builder's names in the maker's language, a bedroom after Ca La Kimberly's three as "Bedroom 4".
+    const n0 = (HP0.tour || []).length;
+    await p.$eval('[data-hraddopen]', e => e.scrollIntoView({ block: 'center' })); await p.click('[data-hraddopen]'); await settle(p, 300);
+    const list = await p.$$eval('#hrAdd [data-hradd]', els => els.map(e => [e.dataset.hradd, e.querySelector('b').textContent.trim()]));
+    const nth = b => { const rx = new RegExp('^' + GW.lines[b][L0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?: (\\d+))?$', 'i'), ns = (HP0.tour || []).map(r => String((r.room || {})[L0] || '').match(rx)).filter(Boolean).map(m => +(m[1] || 1)); return ns.length ? Math.max(...ns) + 1 : 0; };
+    const want = NUM.map(b => `${GW.lines[b][lang] || GW.lines[b].en}${nth(b) ? ' ' + nth(b) : ''}`);
+    ok(`${tag}: "+ Add a room" offers the builder's rooms in the maker's language, numbered after the guide's own (${want[2]}), then "Another room"`, cmpSame(list.map(x => x[1]), [...want, list[list.length - 1][1]]) && list[list.length - 1][0] === '' && nth('Bedroom') > 1, JSON.stringify(list));
+    await (await p.$('#hrAdd')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-add-list-${w}-${lang}.png`) });
+    const c1 = await clear(p); ok(`${tag}: the list of rooms: nothing overlaps, no word cut, the button on one line, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
+    const bi = NUM.indexOf('Bedroom'); await p.click(`#hrAdd [data-hradd="${bi}"]`); await settle(p, 2500);
+    let T = HP().tour || [], R = T[T.length - 1] || {}, RP = `${P}/tour/${T.length - 1}`;
+    const note = await p.$eval(`${C(RP)} > summary .pl-hid`, e => !e.classList.contains('hg-ok') && getComputedStyle(e).display !== 'none').catch(() => null);
+    ok(`${tag}: a bedroom added: "${GW.lines.Bedroom[L0]} ${nth('Bedroom')}" in every language of the guide, no photo yet, at the end, open; its row says guests do not see it yet`,
+      T.length === n0 + 1 && langs.every(l => R.room[l] === `${GW.lines.Bedroom[l]} ${nth('Bedroom')}`) && cmpSame(R.photos, []) && await p.$eval(C(RP), d => d.open) && note === true, JSON.stringify({ R, note }));
+    // Its photo, with the editor's own control (the upload answered here); the row's note goes.
+    await p.setInputFiles(`${C(RP)} input[data-phadd="${RP}/photos"]`, { name: 'room.png', mimeType: 'image/png', buffer: PNG4 }); await settle(p, 2500);
+    T = HP().tour; const ph = (T[T.length - 1].photos || []);
+    const note2 = await p.$eval(`${C(RP)} > summary .pl-hid`, e => e.classList.contains('hg-ok')).catch(() => null);
+    ok(`${tag}: a photo added with the editor's control is the room's; its row no longer says guests do not see it`, ph.length === 1 && /^guide\/u-.+\.jpg$/.test(ph[0]) && note2 === true, JSON.stringify({ ph, note2 }));
+    // "Another room": its name field ready to type, typed in every language.
+    await p.$eval('[data-hraddopen]', e => e.scrollIntoView({ block: 'center' })); await p.click('[data-hraddopen]'); await settle(p, 300); await p.click('#hrAdd [data-hradd=""]'); await settle(p, 400);
+    const f = await p.evaluate(() => (document.activeElement || {}).dataset ? document.activeElement.dataset.p || '' : ''); const named = 'Games room';
+    await p.keyboard.type(named); await settle(p, 2500); T = HP().tour; const R2 = T[T.length - 1], RP2 = `${P}/tour/${T.length - 1}`;
+    ok(`${tag}: "Another room": a room of the host's, its name ready to type and written in every language`, f === `${RP2}/room` && langs.every(l => R2.room[l] === named) && cmpSame(R2.photos, []), JSON.stringify({ f, R2 }));
+    await p.locator(C(RP2)).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-room-${w}-${lang}.png`) });
+    if (w === 1280 || lang !== 'en') await p.locator(C(RP)).screenshot({ path: join(SH, `editor-room-card-${w}-${lang}.png`), style: '#navbar{visibility:hidden}' });
+    const c2 = await clear(p); ok(`${tag}: the new rooms open: nothing overlaps, no word cut, nothing wider than the screen`, !c2.bad.length && !c2.wide, c2.bad.join(' | '));
+    // Deleted after one confirmation.
+    const del = `${C(RP2)} [data-cdel="${RP2}"]`; await p.click(del); await settle(p, 300); const asked = await p.$eval(del, e => e.textContent).catch(() => '');
+    const still = HP().tour.length; await p.click(del); await settle(p, 2500);
+    ok(`${tag}: "Delete this room" asks once, then the room is gone, the others kept`, /Sure|Vraiment|Segur/i.test(asked) && still === n0 + 2 && HP().tour.length === n0 + 1 && HP().tour[n0].room[L0] === R.room[L0], asked);
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // A guest's house page in German at 360 px: three facts (one with no icon, one with the view's), a new room with a photo and
+  // one with none.
+  { const { ctx, p, errors } = await open(browser, base, 360, 780); await noPics(ctx); await viewerOn(ctx);
+    const made = JSON.parse(JSON.stringify(base.content)), hp = made.files['house-page'], pic = (hp.tour || [])[0].photos[0];
+    hp.highlights = [{ ...hp.highlights[0] }, { icon: 'view', t: six({ en: 'Sea views', de: 'Meerblick' }) }, { t: six({ en: 'Free parking', de: 'Kostenloses Parken' }), s: six({ en: 'In the street', de: 'Auf der Straße' }) }];
+    hp.tour = [...hp.tour, { room: six({ en: 'Bedroom 4', de: 'Schlafzimmer 4' }), photos: [pic] }, { room: six({ en: 'Games room', de: 'Spielzimmer' }), photos: [] }];
+    await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: made, theme: base.theme, status: 'published' }]));
+    await p.goto(`http://editor.test/${base.slug}?lang=de#s/house`); await p.waitForSelector('.hhl', { timeout: 15000 }).catch(() => {}); await settle(p, 1200);
+    const g = await p.evaluate(() => { const hl = [...document.querySelectorAll('.hhl > div')], b = hl.map(e => e.getBoundingClientRect()), box = document.querySelector('.hhl').getBoundingClientRect();
+      const rows = [...new Set(b.map(r => Math.round(r.top)))].map(t => b.filter(r => Math.round(r.top) === t));
+      return { dots: hl.map(e => { const d = e.querySelector('.dot path'); return d ? d.getAttribute('d').slice(0, 12) : null; }), full: rows.every(r => Math.abs(r.reduce((s, x) => s + x.width, 0) + (r.length - 1) * 10 - box.width) < 2),
+        rooms: [...document.querySelectorAll('.tour h4')].map(e => e.textContent), empty: [...document.querySelectorAll('.tour .gphotos')].filter(e => !e.children.length).length, wide: document.documentElement.scrollWidth > innerWidth }; });
+    const viewD = (icSrc.match(/view: GI\('<path d="([^"]{12})/) || [])[1];
+    ok('house rooms, a guest\'s house page in de, 360: three facts fill their rows (no hole), the view\'s icon drawn, a fact with no icon has no circle', g.full && g.dots.length === 3 && !!g.dots[0] && g.dots[1] === viewD && g.dots[2] === null && !g.wide, JSON.stringify(g));
+    ok('house rooms, the guest\'s photo tour: the new room with a photo shows under its name, the room with none leaves no heading and no empty row', g.rooms.includes('Schlafzimmer 4') && !g.rooms.includes('Spielzimmer') && g.empty === 0, JSON.stringify(g.rooms.slice(-3)));
+    await (await p.$('.hhl')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, 'guest-facts-360-de.png') });
+    await p.screenshot({ path: join(SH, 'guest-house-360-de.png'), fullPage: true });
+    ok('house rooms, the guest\'s page: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
 }
 
 // ---- Home page (the step "tiles", 15 Nov 2026): the board of the guide's Home (onboarding-site/src/board.js; its rules in

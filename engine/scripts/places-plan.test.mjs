@@ -16,7 +16,7 @@ const KINDS = readFileSync(new URL('../src/kinds.json', import.meta.url), 'utf8'
 const fromSchedule = ctx => /\/engine\/src\/schedule\.js$/.test(ctx.parentURL || '');
 registerHooks({ resolve: (spec, ctx, next) => (fromSchedule(ctx) && spec === './i18n.js' ? { url: 'data:text/javascript,' + encodeURIComponent(I18N), shortCircuit: true }
   : fromSchedule(ctx) && spec === './kinds.json' ? { url: 'data:text/javascript,' + encodeURIComponent('export default ' + KINDS), shortCircuit: true } : next(spec, ctx)) });
-const { readSpots, shownNow, stateOf, FEATS, FEAT_LISTS, listOf, listPlan } = await import('../src/modules/places/plan.js');
+const { readSpots, shownNow, stateOf, FEATS, FEAT_LISTS, listOf, listPlan, wikiLink } = await import('../src/modules/places/plan.js');
 
 const D = (y, m, d, h = 12, mi = 0) => new Date(y, m - 1, d, h, mi);
 const SAT = D(2026, 11, 14, 11, 30), MON = D(2026, 11, 16, 15, 30);
@@ -162,4 +162,13 @@ test('listPlan: a quick-filter group, the feature filters (all of them at once),
   const gNow = plan(LIST, { sgroup: 'fun', openf: 'now' });         // the counts follow the group and the features
   assert.equal(gNow.nNow, 1); assert.equal(gNow.nLater, 0);
   assert.deepEqual(ids(gNow.list), ['open']);
+});
+
+test('a place\'s "wiki": words are a Wikipedia search in the guest\'s language, a pasted address is linked as it is (rule 33)', () => {
+  // Ca La Kimberly's towns: words, the search address exactly as the guide always drew it.
+  assert.deepEqual(wikiLink('Montblanc Conca de Barberà', 'de'), { href: 'https://de.wikipedia.org/w/index.php?search=Montblanc%20Conca%20de%20Barber%C3%A0&go=Go', wiki: true, search: true });
+  assert.deepEqual(wikiLink('https://es.wikipedia.org/wiki/Altafulla', 'de'), { href: 'https://es.wikipedia.org/wiki/Altafulla', wiki: true, search: false });
+  assert.deepEqual(wikiLink(' https://www.patrimoni.gencat.cat/ca/coleccio/castell-daltafulla ', 'fr'), { href: 'https://www.patrimoni.gencat.cat/ca/coleccio/castell-daltafulla', wiki: false, search: false });
+  assert.equal(wikiLink('https://wikipedia.org.example.com/x', 'en').wiki, false);   // only Wikipedia's own hosts say Wikipedia
+  for (const x of ['', '   ', null, undefined, 3, 'https://', 'http:// x']) assert.equal(wikiLink(x, 'en'), null, String(x));
 });

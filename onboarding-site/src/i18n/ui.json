@@ -10144,5 +10144,80 @@
 "ca": "Els hostes que fan servir un lector de pantalla el senten al mapa gran. No es veu a la pàgina. Si el deixes buit, senten el nom en gris.",
 "es": "Los huéspedes que usan un lector de pantalla lo oyen en el mapa grande. No se ve en la página. Si lo dejas vacío, oyen el nombre en gris.",
 "fr": "Les voyageurs qui utilisent un lecteur d’écran l’entendent sur la grande carte. Il n’apparaît pas sur la page. Laissé vide, ils entendent le nom en gris."
+},
+"Wikipedia page": {
+"ca": "Pàgina de Viquipèdia",
+"es": "Página de Wikipedia",
+"fr": "Page Wikipédia"
+},
+"Guests get the Wikipedia article for these words, in their own language. Paste a web address to link a page of your choice.": {
+"ca": "Els hostes veuen l’article de la Viquipèdia d’aquestes paraules, en la seva llengua. Enganxa una adreça web per enllaçar la pàgina que vulguis.",
+"es": "Los huéspedes ven el artículo de Wikipedia de estas palabras, en su idioma. Pega una dirección web para enlazar la página que quieras.",
+"fr": "Les voyageurs voient l’article Wikipédia de ces mots, dans leur langue. Collez une adresse web pour mettre le lien vers la page de votre choix."
+},
+"Paste its web address. Guests see a Wikipedia button, or Read more for another page.": {
+"ca": "Enganxa’n l’adreça web. Els hostes veuen un botó Wikipedia, o Més informació per a una altra pàgina.",
+"es": "Pega su dirección web. Los huéspedes ven un botón Wikipedia, o Leer más para otra página.",
+"fr": "Collez son adresse web. Les voyageurs voient un bouton Wikipédia, ou En savoir plus pour une autre page."
+},
+"Paste a web address that starts with https://": {
+"ca": "Enganxa una adreça web que comenci per https://",
+"es": "Pega una dirección web que empiece por https://",
+"fr": "Collez une adresse web qui commence par https://"
+},
+"Barbecue": {
+"ca": "Barbacoa",
+"es": "Barbacoa",
+"fr": "Barbecue"
+},
+"Workspace": {
+"ca": "Espai de treball",
+"es": "Zona de trabajo",
+"fr": "Espace de travail"
+},
+"Tap it again to show the words alone.": {
+"ca": "Torna-hi a tocar per mostrar només les paraules.",
+"es": "Tócalo otra vez para mostrar solo las palabras.",
+"fr": "Touchez-la à nouveau pour n’afficher que les mots."
+},
+"No icon: guests see the words alone.": {
+"ca": "Sense icona: els hostes veuen només les paraules.",
+"es": "Sin icono: los huéspedes ven solo las palabras.",
+"fr": "Sans icône : les voyageurs voient seulement les mots."
+},
+"New room": {
+"ca": "Estança nova",
+"es": "Estancia nueva",
+"fr": "Nouvelle pièce"
+},
+"Delete this room": {
+"ca": "Esborra aquesta estança",
+"es": "Borra esta estancia",
+"fr": "Supprimer cette pièce"
+},
+"+ Add a room": {
+"ca": "+ Afegeix una estança",
+"es": "+ Añade una estancia",
+"fr": "+ Ajouter une pièce"
+},
+"Guests do not see this room yet: add a photo.": {
+"ca": "Els hostes encara no veuen aquesta estança: afegeix-hi una foto.",
+"es": "Los huéspedes aún no ven esta estancia: añade una foto.",
+"fr": "Les voyageurs ne voient pas encore cette pièce : ajoutez une photo."
+},
+"Tap a room to add it with its name in every language. Then add its photos.": {
+"ca": "Toca una estança per afegir-la amb el seu nom en cada llengua. Després afegeix-hi les fotos.",
+"es": "Toca una estancia para añadirla con su nombre en cada idioma. Después añade sus fotos.",
+"fr": "Touchez une pièce pour l’ajouter avec son nom dans chaque langue. Ajoutez ensuite ses photos."
+},
+"Another room": {
+"ca": "Una altra estança",
+"es": "Otra estancia",
+"fr": "Une autre pièce"
+},
+"You type its name.": {
+"ca": "N’escrius el nom.",
+"es": "Escribes su nombre.",
+"fr": "Vous écrivez son nom."
 }
 }
