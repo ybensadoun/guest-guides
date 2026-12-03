@@ -30,6 +30,6 @@ export function pageCard(id) {
   return hq ? `<div class="qcalls"><a class="qcall wide" data-q="${hq.id}" href="#p/${hq.id}"><span class="qi">${icon(hq)}</span><span class="qt"><b>${esc(tx(hq.name))}</b>${hq.sub ? `<small>${esc(tx(hq.sub))}</small>` : ''}</span></a></div>` : '';
 }
 
-// The card's pin on a list's map, in green with its icon, when it has a position and is shown today (the shop next door on
-// Eat and drink's map: README.md, "Still Ca La Kimberly's own").
-export const mapPin = id => QUICK.filter(q => q.id === id && q.lat && quickShown(q)).map(q => ({ lat: q.lat, lng: q.lng, pinHtml: icon(id), pinColor: 'var(--green)' }));
+// The pin of the card a list shows first, on that list's small map: green, with the card's own icon, when it has a position
+// (not 0, 0; not run out: nomap) and is shown today (README rule 13); [] when the list names none.
+export const mapPin = id => (id ? QUICK.filter(q => q.id === id && q.lat && !q.nomap && quickShown(q)) : []).map(q => ({ lat: q.lat, lng: q.lng, pinHtml: icon(q), pinColor: 'var(--green)' }));

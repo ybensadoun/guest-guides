@@ -153,6 +153,7 @@ const cLabel = k => C_LBL[k] || k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, 
 const cName = it => edShown(it.name) || edShown(it.title) || edShown(it.where) || (it.id && !String(it.id).startsWith('custom-') ? it.id : 'New');
 function cItem(base, it, i, what) {
   if (PL_SEC[base]) return cPlace(base, it, i);
+  if (base === QF) return cTile(base, it, i);   // a card of the home page
   if (what === 'contact') return cContact(base, it, i);
   if (base === MK_PATH) return cMarket(base, it, i);
   const p = `${base}/${i}`, ord = k => { const n = C_ORDER.indexOf(k); return n < 0 ? 99 : n; };
@@ -1359,12 +1360,78 @@ function cContact(base, it, i) {
 }
 // A card of the host's own words on the home page (Home page, "Another place", board.js).
 // Taxis, stations and bus stops are in Getting around; a place from a list is pinned with cmPin.
-const ED_TILES = [['food', 'Add a bar or restaurant', 'Restaurant', { phone: '', lat: 0, lng: 0, gmaps: '' }], ['shop', 'Add a shop', 'Shop', { phone: '', lat: 0, lng: 0, gmaps: '' }]];
+// A pizza or delivery card (3 Dec 2026): Ca La Kimberly's pizzeria that delivers, with the guide's pizza icon.
+const ED_TILES = [['food', 'Add a bar or restaurant', 'Restaurant', { phone: '', lat: 0, lng: 0, gmaps: '' }], ['shop', 'Add a shop', 'Shop', { phone: '', lat: 0, lng: 0, gmaps: '' }], ['pizza', 'Add a pizza or delivery place', 'Pizza delivery', { phone: '', lat: 0, lng: 0, gmaps: '' }]];
 function edAddTile(icon) {
   const f = edF(), q = f.quick = f.quick || { items: [] }; q.items = q.items || [];
   const [, , kind, extra] = ED_TILES.find(t => t[0] === icon), L = x => Object.fromEntries(edLangs().map(l => [l, x]));
   q.items.push({ id: `${icon}-${Date.now().toString(36)}`, icon, name: L(kind), sub: L(''), title: L(''), kind: L(kind), what: L(''), ...cmClone(extra) });
   CM.open.add('files/quick/items/' + (q.items.length - 1));
+}
+/* --- A card of the home page (files/quick/items; engine/src/modules/highlights, README rules 4, 9, 10, 13 and 14), 3 Dec
+   2026: what guests read on the card and on its page, its icon, where it is, and whether a list shows it first. It holds
+   every field of Ca La Kimberly's two cards; a field a card does not have yet is a small "+" button, out of the way. --- */
+const QF = 'files/quick/items';
+// The icons a host may pick: the cards' own drawings of places (ENG_QI, pasted from the engine). Taxis, trains and buses are
+// Getting around's.
+const QF_ICONS = ['food', 'shop', 'pizza', 'todo', 'nightlife'];
+const QF_ICON_NAME = { food: 'Bar or restaurant', shop: 'Shop', pizza: 'Pizza or delivery', todo: 'Something to do', nightlife: 'Nightlife' };
+// The list a card may be shown first in, by its icon, and the switch's words.
+const QF_LIST = { food: 'restaurants', shop: 'restaurants', pizza: 'restaurants', todo: 'todo', nightlife: 'nightlife' };
+const QF_FIRST = { restaurants: 'Show it first in Eat and drink', todo: 'Show it first in Attractions', nightlife: 'Show it first in Nightlife' };
+// The optional fields, offered as "+" buttons while the card has none: [key, button, its empty value].
+const QF_MORE = [['web', 'Website', () => ''], ['hours', 'Opening hours, in words', () => L6('')], ['price', 'Price (€)', () => ''], ['priceNote', 'About the price', () => L6('')], ['alt', 'Other numbers', () => [{ name: L6(''), phone: '' }]]];
+// The card's icon on its colour, as the guide draws it (app.css .qcall .qi, by the card's id: ENG_TILE.card), in the guide's
+// colour world.
+function qfCol(it) { const C = hbTok(), [bg, fg] = ENG_TILE.card[it.id] || ENG_TILE.card._; return { bg: C.v(`var(${bg})`), fg: fg ? C.v(`var(${fg})`) : '#fff' }; }
+const qfDot = it => { const c = qfCol(it); return `<span class="hg-dot" style="--cc:${c.bg};--ci:${c.fg}" aria-hidden="true">${ENG_QI.svg(ENG_QI.key(it))}</span>`; };
+// A list of the host's places that guests see: live and switched on.
+const qfListOn = id => { const r = cmSecRow(edC(), id); return !!r && r.kind === 'spots' && r.status === 'live' && cmOnSec(id); };
+const qfPlaced = it => typeof it.lat === 'number' && typeof it.lng === 'number' && !(it.lat === 0 && it.lng === 0) && !it.nomap;
+// "Show it first in ...": the list of the card's icon, while that list is live and the card has a position; and any list that
+// names it already, so that it can be switched off. One card per list (the section's "highlight").
+function qfFirstHTML(p, it) {
+  const rows = (((edF().sections || {}).sections) || []), named = rows.filter(r => r.highlight === it.id && QF_FIRST[r.id]).map(r => r.id);
+  const ids = [...new Set([QF_LIST[ENG_QI.key(it)], ...named])].filter(id => id && (named.includes(id) || (qfPlaced(it) && qfListOn(id))));
+  const items = ((edF().quick || {}).items) || [];
+  return ids.map(id => { const r = cmSecRow(edC(), id), on = r.highlight === it.id, other = !on && items.some(q => q.id === r.highlight);
+    return `<div class="full">${cSwitch(`data-qfirst="${p}" data-sec="${id}"`, QF_FIRST[id], on, other ? 'Another card is shown first there now. Switching this on puts this one in its place.' : 'Guests see it on top of that page and as a green pin on its maps.')}</div>`; }).join('');
+}
+function qfFirst(p, id) {
+  const it = edGet(edC(), edPath(p)), r = cmSecRow(edC(), id); if (!it || !r) return;
+  if (r.highlight === it.id) delete r.highlight; else r.highlight = it.id;
+}
+// A list that names a card no longer there shows none first. Run before every save (board.js hbTidy).
+function qfTidy() {
+  const ids = new Set(((((edC().files || {}).quick || {}).items) || []).map(q => q.id));
+  for (const r of ((((edC().files || {}).sections || {}).sections) || [])) if (r && r.highlight && !ids.has(r.highlight)) delete r.highlight;
+}
+function cTile(base, it, i) {
+  const p = `${base}/${i}`, str = x => (x == null || typeof x === 'object' ? '' : String(x)), has = k => k in it, lab = cmId(p + '/iconlab');
+  const { find, pin } = cWhere(p, it), key = ENG_QI.key(it), icons = Object.fromEntries(QF_ICONS.map(k => [k, ENG_QI.svg(k)]));
+  const where = 'lat' in it ? find + pin : '';
+  const firstOn = (((edF().sections || {}).sections) || []).filter(r => r.highlight === it.id && QF_FIRST[r.id]).map(r => (ED_SEC[r.id] || [])[0] || (CSTEPS.find(m => m.sec === r.id) || {}).title || r.id);
+  const meta = [cKm(it), ...firstOn.map(n => `shown first in ${n}`)].filter(Boolean).join(' · ');
+  const alt = has('alt') ? `<div class="f full"><span class="lab">Other numbers</span>${(it.alt || []).map((a, j) => `<div class="cm-dayrow"><div class="grid" style="flex:1">${cf('Name', `${p}/alt/${j}/name`, a.name, { i18n: true, half: true })}${cf('Phone', `${p}/alt/${j}/phone`, a.phone || '', { type: 'tel', half: true })}</div><button class="cm-x" type="button" data-cdel="${p}/alt/${j}" data-now="1" aria-label="Remove this number">×</button></div>`).join('')}
+      <button class="btn small cm-add" type="button" data-addalt="${p}/alt">+ Add another number</button></div>` : '';
+  const more = QF_MORE.filter(([k]) => !has(k));
+  return cCard(p, cName(it), meta, `<div class="grid">
+    ${cf('Name', `${p}/name`, it.name, { i18n: true, attrs: ' data-i18nfill' })}
+    ${cf('Line under the name', `${p}/sub`, it.sub, { i18n: true, long: true, rows: 2, hint: 'On the card. A new line starts where you press Enter.' })}
+    <div class="f full"><span class="lab" id="${lab}">Icon</span>${cIconPick(p + '/icon', icons, key, qfCol(it), QF_ICON_NAME, lab)}</div>
+    ${cf('Title on its page', `${p}/title`, it.title, { i18n: true })}
+    ${cf('Kind', `${p}/kind`, it.kind, { i18n: true })}
+    ${cf('What guests need to know', `${p}/what`, it.what, { i18n: true, long: true, rows: 3, attrs: ' data-i18nfill' })}
+    ${cf('Phone', `${p}/phone`, str(it.phone), { type: 'tel' })}
+    ${has('web') ? cf('Website', `${p}/web`, str(it.web), { type: 'url', ph: 'https://' }) : ''}
+    ${where}${'map' in it ? cf('Map link', `${p}/map`, str(it.map), { type: 'url' }) : ''}${'gmaps' in it && str(it.gmaps) ? cf('Google Maps link', `${p}/gmaps`, str(it.gmaps), { type: 'url' }) : ''}
+    ${qfFirstHTML(p, it)}
+    ${has('hours') ? cf('Opening hours, in words', `${p}/hours`, it.hours, { i18n: true, long: true, rows: 2 }) : ''}
+    ${cSchedule(`${p}/schedule`, Array.isArray(it.schedule) ? it.schedule : [])}
+    ${has('price') ? cf('Price (€)', `${p}/price`, str(it.price), { half: true, ph: '5-10' }) : ''}${has('priceNote') ? cf('About the price', `${p}/priceNote`, it.priceNote, { i18n: true, long: true, rows: 2 }) : ''}
+    ${alt}
+    ${more.length ? `<div class="f full"><span class="lab">Add</span><div class="qf-more">${more.map(([k, n]) => `<button class="btn small" type="button" data-qfadd="${p}" data-k="${k}"><span aria-hidden="true">+ </span>${esc(n)}</button>`).join('')}</div></div>` : ''}</div>
+    <div><button class="btn small danger" type="button" data-cdel="${p}">Delete this tile</button></div>`, null, qfDot(it));
 }
 function cmPlaces(path, what) {
   const arr = edGet(edC(), edPath(path)) || [], fdl = CM.fd && CM_FD_LINE[path] ? cmFdLine(path) : '', items = arr.map((it, i) => cItem(path, it, i, what)).join('');
@@ -3014,6 +3081,8 @@ document.addEventListener('click', e => {
   if (d.phmove) { const p = edPath(d.phmove), i = p[p.length - 1], a = edGet(edC(), p.slice(0, -1)), j = i + Number(d.dir); if (Array.isArray(a) && j >= 0 && j < a.length) { [a[i], a[j]] = [a[j], a[i]]; done(); } return; }
   if (d.addtile) { edAddTile(d.addtile); return done(); }
   if (d.cpin) { cmPin(d.cpin); return done(); }
+  if (d.qfirst) { qfFirst(d.qfirst, d.sec); return done(); }   // a card shown first in a list (cTile)
+  if (d.qfadd) { const it = edGet(edC(), edPath(d.qfadd)), m = QF_MORE.find(x => x[0] === d.k); if (it && m && !(d.k in it)) { it[d.k] = m[2](); done(); const x = document.getElementById(cmId(d.qfadd + '/' + (d.k === 'alt' ? 'alt/0/name' : d.k))); if (x) x.focus(); } return; }   // an optional field of a card (cTile)
   if (d.evreach !== undefined) { if ((evAuto().reach === 'city') !== (d.evreach === 'city')) cmEvAutoSet({ reach: d.evreach === 'city' ? 'city' : 'car' }); return; }
   if (d.evauto !== undefined) { const on = !evAuto().on; cmEvAutoSet({ on, skip: evAuto().skip || [], want: evAuto().want || [] }).then(() => { if (on && !evAuto().last) cmEvRun(); }); return; }
   if (d.evadd) return cmEvTopic(d.evadd);
@@ -3143,6 +3212,7 @@ function cmInit() {
 .hg-dot svg{width:19px;height:19px;stroke-width:2.2}
 .cmi>summary .hg-dot+span{flex:1}
 .cm-icons{display:flex;flex-wrap:wrap;gap:8px}
+.qf-more{display:flex;flex-wrap:wrap;gap:8px}   /* a card's optional fields not there yet (cTile) */
 .cm-ico{width:44px;height:44px;border-radius:10px;border:0;background:var(--cc);color:var(--ci,#fff);display:grid;place-items:center;cursor:pointer;padding:0}
 .cm-ico svg{width:22px;height:22px;stroke-width:2.2}
 .cm-ico[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}

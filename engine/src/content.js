@@ -5,6 +5,9 @@ import { readMarkets, noneFound } from './modules/markets/plan.js';
 import { readSpots, shownNow } from './modules/places/plan.js';
 import { cardOf } from './modules/transport/plan.js';
 import { wifiShown } from './modules/house/plan.js';
+import { firstPoints } from './modules/highlights/plan.js';
+import { QI } from './modules/highlights/icons.js';
+import { hav } from './hav.js';
 const get = name => files[name];
 export { SITE };
 // Modules switched off in site.json ("modules": { "events": false }) disappear everywhere: tile, page, map pins.
@@ -54,16 +57,12 @@ export const SECTIONS = get('sections').sections.filter(s => MODULE_ON(s.id)).ma
 export const SPOTS = readSpots(SECTIONS, { slots, slug });
 
 export const MAP_CATS = [...CATS, ...new Set(SPOTS.map(s => s.cat))];
-// The local bar & shop next door (a Home quick tile) also belongs on the map, under Eat.
 const QUICK_ON = MODULE_ON('quick');
 const QUICK_FILE = QUICK_ON ? locate(get('quick')) : null;
-const QSHOP = (QUICK_FILE?.items || []).filter(q => q.id === 'shop' && q.lat && !q.nomap).map(q => ({
-  id: 'quick-shop', kind: 'spot', section: 'restaurants', cat: 'restaurants', icon: 'mug', tone: 'green',
-  name: q.name, type: q.kind, town: HOUSE.name, km: 0.1, lat: q.lat, lng: q.lng, gid: q.gid,
-  description: q.what, hours: q.hours, price: q.price, priceNote: q.priceNote, gmaps: q.gmaps, phone: q.phone || undefined, flags: [], tags: [], season: q.season,
-  groupKey: HOUSE.name, groupSlug: slug(HOUSE.name) + '-bar', s: slots(q.schedule)
-}));
-export const MAP_ITEMS = [...MARKETS.filter(m => !m.nomap), ...SPOTS.filter(s => !s.nomap), ...QSHOP];
+// The card a list shows first (a section's "highlight": modules/highlights/plan.js firstPoints, README rule 13) is also a
+// point of the guide's map, under that list.
+const FIRST = firstPoints(SECTIONS, QUICK_FILE?.items || [], { house: HOUSE, slots, slug, hav, known: QI });
+export const MAP_ITEMS = [...MARKETS.filter(m => !m.nomap), ...SPOTS.filter(s => !s.nomap), ...FIRST];
 // Closed for the season and opening more than 30 days from now: not shown to guests (modules/places/plan.js shownNow; a
 // Home card: modules/highlights). Markets have no season of this kind (their own rows say their days).
 export const mapItems = (now = new Date()) => MAP_ITEMS.filter(m => m.kind === 'market' || shownNow(m, now));
@@ -75,7 +74,7 @@ export const GARBAGE = get('garbage');
 export const REVIEWS = (MODULE_ON('reviews') && get('reviews')) || null;
 
 // The white cards on Home (pizza, taxi, the shop next door): content/quick.json, read once here because the map shares
-// the shop; drawn by the highlights module (modules/highlights).
+// the card a list shows first; drawn by the highlights module (modules/highlights).
 export const QUICK_ALL = QUICK_FILE?.items || [];
 // Getting around (section kind "transport", content/transport.json): taxis, then stations and stops, on their own page
 // (modules/transport). Its "tile" puts its card among the white cards of Home (the section tile then stays off the Home

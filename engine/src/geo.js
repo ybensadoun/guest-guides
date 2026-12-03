@@ -1,11 +1,9 @@
 import { st } from './state.js';
 import { lang } from './i18n.js';
 
-export function hav(a, b, c, d) {
-  const R = 6371, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r;
-  const h = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+// The straight line between two positions, in km: its own file (hav.js, no import) so that content.js can use it too.
+import { hav } from './hav.js';
+export { hav };
 // Rough road distance: straight line x 1.3, same rule as the house distances.
 export const kmMe = m => (st.me && !m.nomap ? Math.max(1, Math.round(hav(st.me.lat, st.me.lng, m.lat, m.lng) * 1.3)) : null);
 

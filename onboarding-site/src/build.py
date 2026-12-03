@@ -191,6 +191,16 @@ _hsrc=open(__import__('os').path.join(_MD,'highlights','fit.js'),encoding='utf-8
 assert not _re.search(r'(?m)^import ',_hsrc),'engine/src/modules/highlights/fit.js: an import the maker does not paste'
 assert 'export const longForHalf' in _hsrc,'engine/src/modules/highlights/fit.js: longForHalf not found'
 ENG_DATA+='const HLFIT = (() => {\n'+_re.sub(r'(?m)^export ','',_hsrc)+'\nreturn { longForHalf };\n})();\n'
+# A card's icons and the icon a card takes (engine/src/modules/highlights/icons.js QI and qsvg, plan.js iconKey): the
+# step Home page draws a card's icon and offers the cards' own icons to pick, as the guide draws them. One drawing, one rule,
+# never a second copy: ENG_QI.svg(key), ENG_QI.key(card), ENG_QI.QI.
+_qsrc=open(__import__('os').path.join(_MD,'highlights','icons.js'),encoding='utf-8').read()
+_psrc=open(__import__('os').path.join(_MD,'highlights','plan.js'),encoding='utf-8').read()
+_qa=_qsrc.index('export const QI = {'); _qb=_qsrc.index('\n};',_qa)
+_qs=_re.search(r'(?m)^const qsvg = [^\n]*;$',_qsrc); _qk=_re.search(r'(?m)^export const iconKey = [^\n]*;$',_psrc)
+assert _qs and _qk,'engine/src/modules/highlights/icons.js or plan.js: qsvg or iconKey not as expected'
+ENG_DATA+=('const ENG_QI = (() => {\n'+_qsrc[_qa:_qb+3].replace('export const QI = {','const QI = {')+'\n'+_qs.group(0)+'\n'
+  +_qk.group(0).replace('export const iconKey','const iconKey')+'\nreturn { QI, svg: k => qsvg(QI[k] || QI.shop), key: q => iconKey(q || {}, QI) };\n})();\n')
 # Two names of one place, and the sort of place a name says (engine/src/place-sort.js): the worker's rule for a kept
 # card (worker/places.mjs re-exports it) and the deck's for "one place, one card". One rule, never a second copy: PSORT.
 _ssrc=open(__import__('os').path.join(_ES,'place-sort.js'),encoding='utf-8').read()

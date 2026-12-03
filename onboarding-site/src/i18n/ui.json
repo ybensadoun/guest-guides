@@ -10059,5 +10059,65 @@
 "ca": "Els hostes veuen aquest enllaç quan té una adreça web que comença per https://.",
 "es": "Los huéspedes ven este enlace cuando tiene una dirección web que empieza por https://.",
 "fr": "Les voyageurs voient ce lien une fois qu’il a une adresse web commençant par https://."
+},
+"+ Add a pizza or delivery place": {
+"ca": "+ Afegeix menjar a domicili",
+"es": "+ Añadir comida a domicilio",
+"fr": "+ Ajouter une livraison de repas"
+},
+"Add a pizza or delivery place": {
+"ca": "Afegeix menjar a domicili",
+"es": "Añadir comida a domicilio",
+"fr": "Ajouter une livraison de repas"
+},
+"A bar, restaurant, shop or pizza delivery that is not in your lists, in your own words": {
+"ca": "Un bar, restaurant, botiga o pizza a domicili que no és a les teves llistes, amb les teves paraules",
+"es": "Un bar, restaurante, tienda o pizza a domicilio que no está en tus listas, con tus palabras",
+"fr": "Un bar, un restaurant, un commerce ou une pizza à domicile absent de vos listes, avec vos propres mots"
+},
+"Bar or restaurant": {
+"ca": "Bar o restaurant",
+"es": "Bar o restaurante",
+"fr": "Bar ou restaurant"
+},
+"Pizza or delivery": {
+"ca": "Pizza o a domicili",
+"es": "Pizza o a domicilio",
+"fr": "Pizza ou livraison"
+},
+"Show it first in Eat and drink": {
+"ca": "Mostra-la primer a Menjar i beure",
+"es": "Mostrarla primero en Comer y beber",
+"fr": "La mettre en tête de Manger et boire"
+},
+"Show it first in Attractions": {
+"ca": "Mostra-la primer a Què veure i fer",
+"es": "Mostrarla primero en Qué ver y hacer",
+"fr": "La mettre en tête de À voir et à faire"
+},
+"Show it first in Nightlife": {
+"ca": "Mostra-la primer a Vida nocturna",
+"es": "Mostrarla primero en Vida nocturna",
+"fr": "La mettre en tête de Vie nocturne"
+},
+"Guests see it on top of that page and as a green pin on its maps.": {
+"ca": "Els hostes la veuen dalt de tot d’aquella pàgina i com una agulla verda als seus mapes.",
+"es": "Los huéspedes la ven arriba del todo en esa página y como un pin verde en sus mapas.",
+"fr": "Les voyageurs la voient en haut de cette page et en épingle verte sur ses cartes."
+},
+"Another card is shown first there now. Switching this on puts this one in its place.": {
+"ca": "Ara s’hi mostra primer una altra targeta. Si ho actives, aquesta en pren el lloc.",
+"es": "Ahora se muestra primero otra tarjeta. Si lo activas, esta ocupa su lugar.",
+"fr": "Une autre fiche y est en tête pour l’instant. Si vous activez ceci, celle-ci prend sa place."
+},
+"shown first in {x}": {
+"ca": "primer a {x}",
+"es": "primero en {x}",
+"fr": "en tête de {x}"
+},
+"On the card. A new line starts where you press Enter.": {
+"ca": "A la targeta. Una línia nova comença on prems Retorn.",
+"es": "En la tarjeta. Una línea nueva empieza donde pulsas Intro.",
+"fr": "Sur la fiche. Une nouvelle ligne commence là où vous appuyez sur Entrée."
 }
 }
