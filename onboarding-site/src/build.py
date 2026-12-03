@@ -111,12 +111,18 @@ assert _et,'engine/src/modules/events/kinds.js: EVENT_TONE not found'
 ENG_ICONS+=('const ENG_CAT = {\n'+_re.sub(r'\bP\(','ENG_P(','\n'.join(_cat))+'\n};\n'
   +'const ENG_EV_TONE = '+_et.group(1)+';\n'
   +_re.sub(r'\bGI\(','ENG_P(',_sec[_ei:_ej+3].replace('const EVENT_ICON = {','const ENG_EV_ICON = {'))+'\n')
+# The house guide's fifteen icons (engine/src/modules/info/icons.js, GUIDE_ICON), for the editor's picker of a part's icon
+# (editor.js cIconPick) and its rows: drawn as the guide draws them, never a second set.
+_gsrc=open(__import__('os').path.join(__import__('os').path.dirname(__file__),'..','..','engine','src','modules','info','icons.js'),encoding='utf-8').read()
+_gi=_gsrc.index('export const GUIDE_ICON = {'); _gj=_gsrc.index('\n};',_gi)
+ENG_ICONS+=_re.sub(r'\bGI\(','ENG_P(',_gsrc[_gi:_gj+3].replace('export const GUIDE_ICON = {','const ENG_GUIDE_ICON = {'))+'\n'
 # The engine's kinds of place, quick-filter groups and the guide's own words for them (labels of the groups, marks, prices and
 # set menus), for the place card in the editor: pasted from engine/src so the maker never retypes them. Maker languages only.
+# Also the sections' own names and "Directions": the words of a house guide part's buttons, as guests read them (editor.js hgLinksHTML).
 import json as _jsn
 _ES=__import__('os').path.join(__import__('os').path.dirname(__file__),'..','..','engine','src')
 _eng=lambda n: {k: v for k, v in _jsn.load(open(__import__('os').path.join(_ES, n), encoding='utf-8')).items() if not k.startswith('_')}
-_ENGW=_re.compile(r'^(g_[a-z]+|t_(dogs|veggie|glutenfree|terrace|seaview|kidsfun|free|rainy|fruitveg|food|cheese|deli|clothes|plants|home|secondhand|toys|meat|fish|shoes|tapas|crafts|antiques|books)|f_(book|check|holidays|octmay|older|closest|tiny)|cat_[a-z]+|nth(\d|Last)?|stalls|sm_\w+|ff_(menuDia|tasting)|perPerson)$')   # markets: kinds, what they sell, their marks, the week of the month, stalls
+_ENGW=_re.compile(r'^(theHouse|garbage|houseGuide|emergency|gettingAround|markets|barsRestaurants|whatToDo|events|nightlife|directions|g_[a-z]+|t_(dogs|veggie|glutenfree|terrace|seaview|kidsfun|free|rainy|fruitveg|food|cheese|deli|clothes|plants|home|secondhand|toys|meat|fish|shoes|tapas|crafts|antiques|books)|f_(book|check|holidays|octmay|older|closest|tiny)|cat_[a-z]+|nth(\d|Last)?|stalls|sm_\w+|ff_(menuDia|tasting)|perPerson)$')   # markets: kinds, what they sell, their marks, the week of the month, stalls
 ENG_DATA=('const ENG_KINDS = '+_jsn.dumps(_eng('kinds.json'),ensure_ascii=False,separators=(',',':'))+';\n'
   +'const ENG_GROUPS = '+_jsn.dumps(_eng('groups.json'),ensure_ascii=False,separators=(',',':'))+';\n'
   +'const CONTACTS_MIN = '+_jsn.dumps(_eng('modules/contacts/minimum.json'),ensure_ascii=False,separators=(',',':'))+';\n'   # Emergencies with no research: 112 and the Health group (editor.js cmContactsEnsure), the generator's own file
@@ -198,9 +204,21 @@ ENG_DATA+=_re.sub(r'(?m)^export ','',_tsrc)+'\n'
 # says on a part's row when guests do not see it. The guide's own rule, pasted whole. Never a second copy.
 _isrc=open(__import__('os').path.join(_MD,'info','plan.js'),encoding='utf-8').read()
 assert not _re.search(r'(?m)^import ',_isrc),'engine/src/modules/info/plan.js: an import the maker does not paste'
-for _need in ('export const partShown','export const stayTimes','export const partItems','export const HOW_ASKS','export const howAsks','export const tipSaid','export const tipsFit'):
+for _need in ('export const partShown','export const stayTimes','export const partItems','export const HOW_ASKS','export const howAsks','export const tipSaid','export const tipsFit','export const toneOf','export const TONES','export const linksOn','export const sectionOf'):
     assert _need in _isrc,'engine/src/modules/info/plan.js: '+_need+' not found'
-ENG_DATA+='const INFO = (() => {\n'+_re.sub(r'(?m)^export ','',_isrc)+'\nreturn { partShown, stayTimes, partItems, HOW_ASKS, howAsks, tipSaid, tipsFit };\n})();\n'
+ENG_DATA+='const INFO = (() => {\n'+_re.sub(r'(?m)^export ','',_isrc)+'\nreturn { partShown, stayTimes, partItems, HOW_ASKS, howAsks, tipSaid, tipsFit, toneOf, TONES, linksOn, sectionOf };\n})();\n'
+# The house guide's known parts (engine/scripts/house-guide-parts.json: id, icon, tone), each with its title in the six
+# languages from the generator's own table (engine/scripts/generator-words.json), for the editor's '+ Add a part'. The
+# generator reads the same two files. Never a second copy of the words or the table.
+_hp=_jsn.load(open(__import__('os').path.join(_ES,'..','scripts','house-guide-parts.json'),encoding='utf-8'))
+_gw=_jsn.load(open(__import__('os').path.join(_ES,'..','scripts','generator-words.json'),encoding='utf-8'))['lines']
+for _x in _hp['parts']: assert _x['title'] in _gw,'engine/scripts/generator-words.json: no line '+_x['title']
+ENG_DATA+='const HG_PARTS = '+_jsn.dumps({'parts':[{'id':x['id'],'icon':x['icon'],'tone':x['tone'],'title':_gw[x['title']]} for x in _hp['parts']],'own':_hp['own']},ensure_ascii=False,separators=(',',':'))+';\n'
+# A tone's colour (INFO.toneOf names --tone-<k>): app.css gives most of them as another token ("--tone-blue:var(--blue)"),
+# which the colour world holds (preview.js worldTok). Read from app.css, for the editor's swatches and rows.
+_tv={a:b for a,b in _re.findall(r'(--tone-[\w-]+):var\((--[\w-]+)\)',open(__import__('os').path.join(_ES,'styles','app.css'),encoding='utf-8').read())}
+assert '--tone-blue' in _tv,'engine/src/styles/app.css: the --tone- names not found'
+ENG_DATA+='const ENG_TONE_VAR = '+_jsn.dumps(_tv,separators=(',',':'))+';\n'
 # The ready-made tips of the house guide (engine/src/modules/info/tips.json): the builder's step How things work offers
 # those that fit the house, in the maker's language; the generator reads the same file. Never a second copy.
 ENG_DATA+='const INFO_TIPS = '+__import__('json').dumps(__import__('json').load(open(__import__('os').path.join(_MD,'info','tips.json'),encoding='utf-8'))['tips'],ensure_ascii=False,separators=(',',':'))+';\n'

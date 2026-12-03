@@ -243,7 +243,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -3025,9 +3025,10 @@ async function gWow() {
     await ctx.close(); }
 }
 async function gEditor() {
-  // The editor's step House guide as it stands: its parts, their fields "Line under the title", the rows that say guests do not see them, the offer of a Check-out part.
+  // The editor's step House guide as it stands: its parts, their fields "Line under the title", the rows that say guests do not see them, whether "+ Add a part" offers a Check-out part (3 Dec 2026: one list of known parts, the group house-guide-parts).
   const hg = q => q.evaluate(() => ({ cards: document.querySelectorAll('details.cmi[data-open^="files/message/blocks/"]').length, subs: document.querySelectorAll('[data-p^="files/message/blocks/"][data-p$="/sub"]').length,
-    hidden: [...document.querySelectorAll('details.cmi[data-open^="files/message/blocks/"] summary .pl-hid:not(.hg-ok)')].map(e => e.textContent), add: !!document.querySelector('[data-hgcheckout]') }));
+    hidden: [...document.querySelectorAll('details.cmi[data-open^="files/message/blocks/"] summary .pl-hid:not(.hg-ok)')].map(e => e.textContent), add: !!document.querySelector('#hgAdd [data-hgadd="checkout"]') }));
+  const hgList = async q => { if (!(await q.$('#hgAdd'))) { await q.click('[data-hgaddopen]'); await settle(q, 200); } return hg(q); };
   // ---- The editor ----
   { const { ctx, p, errors } = await open(browser, E, 360, 780);
     await p.goto('http://editor.test/'); await ready(p);
@@ -3054,10 +3055,10 @@ async function gEditor() {
     ok('editor: the parts of the house guide can be put in order too', !!(await p.$('[data-cardmove="files/message/blocks/1"][data-dir="-1"]')));
     // The house guide's parts (engine/src/modules/info/README.md, rules 11 and 12): every part can have a line under its
     // title; on the reference guide no part is hidden from guests and there is a Check-out part, so none is offered.
-    const h0 = await hg(p);
+    const h0 = await hgList(p);
     ok('editor: House guide: the two times of the stay are fields, check-in and check-out, and one line says where guests read them', !!(await p.$('[data-p="files/house/checkin"][type="time"]')) && !!(await p.$('[data-p="files/house/checkout"][type="time"]'))
       && /Guests read these two times on the home page and at the top of the Check-out part/.test(await p.textContent('.edz')));
-    ok('editor: House guide: every part can have a line under its title; the reference guide hides no part and has its Check-out part', h0.cards > 2 && h0.subs === h0.cards && !h0.hidden.length && !h0.add, JSON.stringify(h0));
+    ok('editor: House guide: every part can have a line under its title; the reference guide hides no part and has its Check-out part, so "+ Add a part" does not offer one', h0.cards > 2 && h0.subs === h0.cards && !h0.hidden.length && !h0.add, JSON.stringify(h0));
     ok('editor: no page errors (phone)', !errors.length, errors.join(' | '));
     await ctx.close(); }
   // A guide as the maker builds one: a part with photos and no words, and no Check-out part (rules 11 and 12), at both widths.
@@ -3065,13 +3066,13 @@ async function gEditor() {
     Object.assign(bl[0], { items: [] }); delete bl[0].body; delete bl[0].links; bl.splice(bl.findIndex(x => x.id === 'checkout'), 1);
     const { ctx, p, errors } = await open(browser, { ...E, content: c1, draft: null }, w, h, { 'porta-editor-step-v1': JSON.stringify({ [E.id]: 'howto' }) });
     await p.goto('http://editor.test/'); await p.waitForSelector('.edz .cm-h', { timeout: 15000 }).catch(() => {});
-    const h1 = await hg(p);
-    ok(`editor ${w}: House guide: a part with photos and no words says guests do not see it; with no Check-out part, one is offered`, h1.hidden.length === 1 && /Guests do not see this part yet/.test(h1.hidden[0]) && h1.add, JSON.stringify(h1));
+    const h1 = await hgList(p);
+    ok(`editor ${w}: House guide: a part with photos and no words says guests do not see it; with no Check-out part, "+ Add a part" offers one`, h1.hidden.length === 1 && /Guests do not see this part yet/.test(h1.hidden[0]) && h1.add, JSON.stringify(h1));
     await p.screenshot({ path: join(SHOTS, `editor-houseguide-${w}.png`) });
-    await p.click('[data-hgcheckout]'); await settle(p, 250);
+    await p.click('[data-hgadd="checkout"]'); await settle(p, 250);
     const h2 = await p.evaluate(() => { const c = [...document.querySelectorAll('details.cmi[data-open^="files/message/blocks/"]')].pop(), a = document.activeElement;
-      return { title: c.querySelector('summary b').textContent, open: c.open, note: (c.querySelector('summary .pl-hid:not(.hg-ok)') || {}).textContent || '', focus: a && a.dataset ? a.dataset.p || '' : '', add: !!document.querySelector('[data-hgcheckout]') }; });
-    ok(`editor ${w}: House guide: "Add a Check-out part" adds it once, at the end, open, its first line ready to type; the house has a check-out time, so guests see the part at once (rule 14)`, h2.title === 'Check-out' && h2.open && !h2.note && /\/items\/0$/.test(h2.focus) && !h2.add && (await hg(p)).cards === h1.cards + 1, JSON.stringify(h2));
+      return { title: c.querySelector('summary b').textContent, open: c.open, note: (c.querySelector('summary .pl-hid:not(.hg-ok)') || {}).textContent || '', focus: a && a.dataset ? a.dataset.p || '' : '', add: !!document.querySelector('#hgAdd [data-hgadd="checkout"]') }; });
+    ok(`editor ${w}: House guide: the Check-out part added from "+ Add a part": once, at the end, its title the generator's, open, its first line ready to type; the house has a check-out time, so guests see the part at once (rule 14)`, h2.title === 'Check-in and check-out' && h2.open && !h2.note && /\/items\/0$/.test(h2.focus) && !h2.add && (await hg(p)).cards === h1.cards + 1, JSON.stringify(h2));
     await p.keyboard.type('Leave the keys on the table.'); await settle(p, 300);
     const h3 = await hg(p);
     ok(`editor ${w}: House guide: with a line typed in the new part, still only the part with no words says guests do not see it`, h3.hidden.length === 1, JSON.stringify(h3.hidden));
@@ -4635,6 +4636,140 @@ async function gRubbish() {
       ok('rubbish, one shape, the guest\'s page: no page errors', !errors.length, errors.join(' | '));
       await ctx.close(); }
   }
+}
+// The house guide's parts in the editor (3 Dec 2026, engine/src/modules/info/README.md rules 20 to 24): a host makes here
+// everything Ca La Kimberly's hand-written house guide has. On the reference guide: "+ Add a part" offers the known parts it
+// does not have (engine/scripts/house-guide-parts.json, titles from generator-words.json), then "Something else"; a part
+// added with its six titles before Check-out, open, its first line ready to type; a part named by the host; its icon and
+// colour; a few sentences; buttons to other pages and the directions, added and taken off; a line moved with its six
+// languages; a part deleted after one confirmation; the hint and a row's note when a part has only a paragraph or only a
+// button. The draft saved is read back. Nothing overlaps at 1280 px in English and at 360 px in French and Catalan. Then
+// a guest's page made so, in German at 360 px, and a button to a section switched off: no dead button. Pictures in
+// shots/house-guide-parts/.
+async function gHouseGuideParts() {
+  const SH = join(SHOTS, 'house-guide-parts'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'], six = o => Object.fromEntries(L.map(l => [l, o[l] || o.en]));
+  const PARTS = JSON.parse(readFileSync(join(ROOT, 'engine/scripts/house-guide-parts.json'), 'utf8')), GW = JSON.parse(readFileSync(join(ROOT, 'engine/scripts/generator-words.json'), 'utf8')).lines;
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const B0s = base.content.files.message.blocks, ids0 = B0s.map(b => b.id);
+  const HG = i => `details.cmi[data-open="files/message/blocks/${i}"]`;
+  // The pictures of the guide's storage: a small picture of our own, nothing asked of the storage.
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+    if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+    const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+  const openCard = async (p, sel) => { await p.$eval(`${sel} > summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 300); };
+  // Nothing overlaps in the step: the open cards, the rows, the add list, the icons, the swatches, the chips, a line's tools.
+  const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+    for (const box of document.querySelectorAll('.edz details.cmi[open] .cmb, .edz details.cmi > summary, .edz .hg-ready, .edz .hg-k, .edz .cm-icons, .edz .rb-cols, .edz .chips, .edz .cm-line, .edz .cm-ltools')) {
+      const kids = [...box.children].filter(e => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map(e => [e, e.getBoundingClientRect()]);
+      for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`);
+      for (const [e, r] of kids) if (r.right > box.getBoundingClientRect().right + 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const e of document.querySelectorAll('.edz .hg-k b, .edz .hg-k small, .edz .chip span, .edz label, .edz .lab, .edz .cm-h, .edz .cmi > summary b')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+  const note = (p, i) => p.$eval(`${HG(i)} > summary`, s => { const n = s.querySelector('.pl-hid'); return !!n && !n.classList.contains('hg-ok') && getComputedStyle(n).display !== 'none'; }).catch(() => null);
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }), tag = `house guide, parts, ${w} ${lang}`; await noPics(ctx);
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      return route.fallback(); });
+    await p.goto(`http://editor.test/?lang=${lang}#howto`); await ready(p); await settle(p, 800);
+    const M = () => (last || { content: base.content }).content.files.message.blocks;
+    // The list: the known parts the guide does not have, in the table's order, then "Something else".
+    ok(`${tag}: one button "+ Add a part", no Check-out button of its own`, !!(await p.$('[data-hgaddopen]')) && !(await p.$('[data-hgcheckout]')));
+    await p.click('[data-hgaddopen]'); await settle(p, 300);
+    const list = await p.$$eval('#hgAdd [data-hgadd]', els => els.map(e => [e.dataset.hgadd, e.textContent.trim(), !!e.querySelector('.hg-dot svg')]));
+    const want = PARTS.parts.filter(x => !ids0.includes(x.id)).map(x => x.id);
+    ok(`${tag}: "+ Add a part" offers the known parts the guide does not have, each with its icon and its title in the maker's language, then "Something else"`, cmpSame(list.map(x => x[0]), [...want, '']) && list.every(x => x[2])
+      && list.slice(0, -1).every(([id, t]) => t === (GW[PARTS.parts.find(x => x.id === id).title] || {})[lang]), JSON.stringify(list.map(x => x.slice(0, 2))));
+    const c0 = await clear(p); ok(`${tag}: the list of parts: nothing overlaps, no word cut, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+    await (await p.$('#hgAdd')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-add-list-${w}-${lang}.png`) });
+    // A known part: before the Check-out part, open, its six titles from the generator's table, its first line ready to type.
+    const co = ids0.indexOf('checkout');
+    await p.click('[data-hgadd="tips"]'); await settle(p, 400);
+    const f1 = await p.evaluate(() => (document.activeElement || {}).dataset ? document.activeElement.dataset.p || '' : '');
+    await p.keyboard.type('The bakery on the square opens at 7:00.'); await settle(p, 2500);
+    let m = M(), tp = m[co] || {};
+    ok(`${tag}: a known part added before Check-out: its id, icon and tone from the table, its title in the six languages from the generator's words, open, its first line ready to type`, tp.id === 'tips' && tp.icon === 'home' && tp.tone === 'green' && cmpSame(tp.title, six(GW['Local tips'])) && m[co + 1].id === 'checkout'
+      && f1 === `files/message/blocks/${co}/items/0` && (tp.items[0] || {}).en === 'The bakery on the square opens at 7:00.' && await p.$eval(HG(co), d => d.open), JSON.stringify({ id: tp.id, icon: tp.icon, tone: tp.tone, f1, title: tp.title }));
+    ok(`${tag}: a part added leaves the list`, !(await p.$('#hgAdd')) && await (async () => { await p.click('[data-hgaddopen]'); await settle(p, 200); const l = await p.$$eval('#hgAdd [data-hgadd]', els => els.map(e => e.dataset.hgadd)); await p.click('[data-hgaddopen]'); await settle(p, 200); return !l.includes('tips'); })());
+    // "Something else": a part the host names, its title field first.
+    await p.click('[data-hgaddopen]'); await settle(p, 300); await p.click('[data-hgadd=""]'); await settle(p, 400);
+    const at = co + 1, f2 = await p.evaluate(() => (document.activeElement || {}).dataset ? document.activeElement.dataset.p || '' : '');
+    const named = w === 1280 ? 'Garden games' : lang === 'fr' ? 'Jeux du jardin' : 'Jocs del jardí';
+    await p.keyboard.type(named); await settle(p, 300);
+    ok(`${tag}: "Something else": a part of its own (id part-1, the neutral icon and colour), before Check-out, its title ready to type; its row says guests do not see it yet`, f2 === `files/message/blocks/${at}/title` && await note(p, at) === true, f2);
+    // Its icon and colour, from the pickers, written to the data and drawn on its row.
+    await p.click(`${HG(at)} [data-icopick][data-v="flame"]`); await settle(p, 300);
+    await p.click(`${HG(at)} [data-tonepick][data-v="wine"]`); await settle(p, 300);
+    const picks = await p.evaluate(sel => { const c = document.querySelector(sel); return { icons: c.querySelectorAll('[data-icopick] svg').length, pressed: c.querySelector('[data-icopick][aria-pressed="true"]').dataset.v, tones: [...c.querySelectorAll('[data-tonepick]')].map(e => e.dataset.v), dot: !!c.querySelector('summary .hg-dot svg') }; }, HG(at));
+    ok(`${tag}: the icon picker draws the fifteen icons of the guide, the swatches the seven tones; the row shows the part's icon in its colour`, picks.icons === 15 && picks.pressed === 'flame' && cmpSame(picks.tones, ['blue', 'green', 'red', 'orange', 'yellow', 'wine', 'ink']) && picks.dot, JSON.stringify(picks));
+    // A few sentences: the part shows once it has them, its row's note leaves as the host types.
+    await p.fill(`${HG(at)} [data-p="files/message/blocks/${at}/body"]`, 'Boules, a hammock and a ping-pong table.\n\nPut them back in the shed.'); await settle(p, 300);
+    const noteBody = await note(p, at);
+    await p.screenshot({ path: join(SH, `editor-part-card-${w}-${lang}.png`), fullPage: false });
+    await (await p.$(HG(at))).screenshot({ path: join(SH, `editor-part-card-full-${w}-${lang}.png`) });
+    const c1 = await clear(p); ok(`${tag}: a part's card with its pickers, text, lines and buttons: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
+    // Buttons: Rubbish and the directions ticked, Rubbish taken off again; then the paragraph emptied: a button alone shows the part.
+    await p.click(`${HG(at)} [data-hglink][data-sec="garbage"]`); await settle(p, 300);
+    await p.click(`${HG(at)} [data-hglink][data-sec=""]`); await settle(p, 300);
+    await settle(p, 2300); m = M(); const own = m[at] || {};
+    ok(`${tag}: the part named, its icon and colour, its paragraph and its two buttons written to the data`, own.id === 'part-1' && own.title.en === named && L.every(l => own.title[l] === named) && own.icon === 'flame' && own.tone === 'wine'
+      && /ping-pong table\.\n\nPut them back/.test(own.body.en) && L.every(l => own.body[l] === own.body.en) && cmpSame(own.links, [{ labelKey: 'garbage', href: '#s/garbage' }, { labelKey: 'directions', dir: true }]), JSON.stringify(own).slice(0, 400));
+    await p.click(`${HG(at)} [data-hglink][data-sec="garbage"]`); await settle(p, 300);
+    await p.fill(`${HG(at)} [data-p="files/message/blocks/${at}/body"]`, ''); await settle(p, 300);
+    const noteBtn = await note(p, at);
+    await p.click(`${HG(at)} [data-hglink][data-sec=""]`); await settle(p, 2500);
+    const noteNone = await note(p, at); m = M();
+    ok(`${tag}: the row's note: gone with only a paragraph, gone with only a button, back with neither; a button taken off leaves no empty list`, noteBody === false && noteBtn === false && noteNone === true && !('links' in m[at]), JSON.stringify({ noteBody, noteBtn, noteNone, links: m[at].links }));
+    ok(`${tag}: the hint says the whole rule: some text, a line or a button`, /some text, a line or a button|du texte, une ligne ou un bouton|text, una línia o un botó/.test(await p.textContent('.edz')));
+    // A line moved from the kitchen to the new part, with its six languages, at the end.
+    const ki = ids0.indexOf('kitchen'), line = JSON.parse(JSON.stringify(B0s[ki].items[0])), n0 = B0s[ki].items.length;
+    await openCard(p, HG(ki));
+    const opts = await p.$$eval(`${HG(ki)} select[data-lmove="files/message/blocks/${ki}/items/0"] option`, os => os.map(o => [o.value, o.textContent]));
+    await (await p.$(`${HG(ki)} .cm-line`)).scrollIntoViewIfNeeded();
+    await p.screenshot({ path: join(SH, `editor-move-${w}-${lang}.png`) });
+    await p.selectOption(`${HG(ki)} select[data-lmove="files/message/blocks/${ki}/items/0"]`, String(at)); await settle(p, 2500);
+    m = M();
+    ok(`${tag}: "Move to" lists the other parts by their titles; a line moves with its six languages to the end of that part, and that part opens`, opts[0][0] === '' && opts.length === m.length && !opts.some(o => o[0] === String(ki)) && opts.some(o => o[1] === named)
+      && cmpSame(m[at].items[m[at].items.length - 1], line) && m[ki].items.length === n0 - 1 && !cmpSame(m[ki].items[0], line) && await p.$eval(HG(at), d => d.open), JSON.stringify(opts.slice(0, 4)));
+    const c2 = await clear(p); ok(`${tag}: after the move: nothing overlaps, nothing wider than the screen`, !c2.bad.length && !c2.wide, c2.bad.join(' | '));
+    // A part deleted, after one confirmation.
+    const before = M().length;
+    await openCard(p, HG(at)); await p.click(`${HG(at)} .cmb > div > [data-cdel="files/message/blocks/${at}"]`); await settle(p, 300);
+    const asked = await p.$eval(`${HG(at)} [data-cdel="files/message/blocks/${at}"]`, e => e.textContent).catch(() => '');
+    const still = (await p.$$('details.cmi[data-open^="files/message/blocks/"]')).length;
+    await p.click(`${HG(at)} [data-cdel="files/message/blocks/${at}"]`); await settle(p, 2500);
+    m = M();
+    ok(`${tag}: "Delete this part" asks once, then the part is gone, the others kept`, /Sure|Vraiment|Segur/i.test(asked) && still === before && m.length === before - 1 && !m.some(b => b.id === 'part-1') && m.some(b => b.id === 'tips'), asked);
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // The guest's page of a part made so, in German at 360 px: its photos, its paragraphs, its lines, a button; and a button to a
+  // section switched off is not drawn (rule 23): a part with only that button is not shown.
+  { const { ctx, p, errors } = await open(browser, base, 360, 780); await noPics(ctx); await viewerOn(ctx);
+    const made = JSON.parse(JSON.stringify(base.content)), bl = made.files.message.blocks, co = bl.findIndex(b => b.id === 'checkout'), pics = (bl.find(b => (b.photos || []).length) || {}).photos || [];
+    bl.splice(co, 0, { id: 'part-1', icon: 'flame', tone: 'wine', title: six({ en: 'Garden games', de: 'Gartenspiele' }), photos: pics.slice(0, 2), body: six({ en: 'Boules and a hammock.\n\nPut them back.', de: 'Boule-Kugeln und eine Hängematte.\n\nBitte danach zurück in den Schuppen.' }),
+      items: [six({ en: 'The balls are in the shed.', de: 'Die Kugeln sind im Schuppen.' }), six({ en: 'The hammock comes in when it rains.', de: 'Bei Regen die Hängematte reinholen.' })], links: [{ labelKey: 'markets', href: '#s/markets' }, { labelKey: 'directions', dir: true }] },
+      { id: 'part-2', icon: 'box', tone: 'ink', title: six({ en: 'Only a button' }), items: [six({ en: '' })], links: [{ labelKey: 'garbage', href: '#s/garbage' }] });
+    let served = made; await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: served, theme: base.theme, status: 'published' }]));
+    let visit = 0; const look = async () => { await p.goto(`http://editor.test/${base.slug}?lang=de&v=${++visit}#s/message`); await p.waitForSelector('.gpage', { timeout: 15000 }).catch(() => {}); await settle(p, 800);
+      await p.$eval('.mrow[data-id="part-1"] summary', s => s.click()).catch(() => {}); await settle(p, 400);
+      return p.evaluate(() => { const r = document.querySelector('.mrow[data-id="part-1"]'), hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+        for (const box of [...document.querySelectorAll('.gpage .mrow summary, .gpage .mbody, .gpage .actions')]) { const kids = [...box.children].filter(e => e.getClientRects().length).map(e => [e, e.getBoundingClientRect()]);
+          for (const [i, [e, x]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(x, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`); }
+        return { has: !!r, text: r ? r.innerText : '', order: r ? [...r.querySelector('.mbody').children].map(e => e.className || e.tagName) : [], btns: r ? [...r.querySelectorAll('.actions a')].map(a => a.getAttribute('href').slice(0, 12)) : [], two: !!document.querySelector('.mrow[data-id="part-2"]'), kitchen: [...document.querySelectorAll('.mrow[data-id="kitchen"] .actions a')].map(a => a.getAttribute('href')), bad, wide: document.documentElement.scrollWidth > innerWidth }; }); };
+    let g = await look();
+    ok('house guide, parts, the guest\'s page in de, 360: a part made in the editor shows its photos, its two paragraphs, its lines, then its buttons; the part with only a button shows; nothing overlaps or runs wider',
+      g.has && cmpSame(g.order, ['gphotos zg', 'note', 'note', 'glist', 'actions']) && /Gartenspiele/.test(g.text) && /Bitte danach zurück/.test(g.text) && /Bei Regen/.test(g.text) && cmpSame(g.btns, ['#s/markets', 'https://www.']) && g.two && !g.bad.length && !g.wide, JSON.stringify({ order: g.order, btns: g.btns, two: g.two, bad: g.bad }));
+    await (await p.$('.mrow[data-id="part-1"]')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, 'guest-part-de-360.png') });
+    await p.screenshot({ path: join(SH, 'guest-page-de-360.png'), fullPage: true });
+    served = JSON.parse(JSON.stringify(made)); served.site.modules = { ...(served.site.modules || {}), garbage: false };
+    g = await look();
+    ok('house guide, parts, the guest\'s page: Rubbish switched off, its buttons are not drawn (the kitchen\'s, a part with only that button is not shown); the other buttons stay', !g.two && !g.kitchen.includes('#s/garbage') && cmpSame(g.btns, ['#s/markets', 'https://www.']), JSON.stringify({ two: g.two, kitchen: g.kitchen, btns: g.btns }));
+    ok('house guide, parts, the guest\'s page: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
 }
 // What only the host knows, in three steps (Yohann, 25 Nov 2026, testing the builder in Spanish: "one for garbage, and then
 // another one for the rest, and then we should have a transportation section"; one step "Only you know" from 29 Oct to 1 Dec
