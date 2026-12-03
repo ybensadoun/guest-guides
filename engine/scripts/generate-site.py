@@ -418,9 +418,11 @@ KW = {'kitchen': r'coffee|oven|hob|stove|dishwasher|fridge|freezer|kettle|microw
       'outside': r'bbq|barbecue|garden|terrace|patio|hammock|outdoor|plants|watering|grill|shutter|persiana|awning',
       'laundry': r'wash|dryer|iron|laundry|detergent|lavadora',
       'office': r'desk|office|printer|workspace|monitor'}
-ROOM = {'living': ('sofa', 'blue', 'Living room'), 'kitchen': ('kitchen', 'green', 'Kitchen'), 'bedrooms': ('bed', 'red', 'Bedrooms'),
-        'bathrooms': ('drop', 'yellow', 'Bathrooms'), 'pool': ('pool', 'blue', 'Pool'), 'outside': ('flame', 'orange', 'Outside'),
-        'laundry': ('washer', 'green', 'Laundry'), 'office': ('desk', 'blue', 'Office'), 'other': ('box', 'ink', 'Good to know')}
+# The house guide's known parts, each its icon, tone and title (engine/scripts/house-guide-parts.json, also the maker's
+# '+ Add a part'): ROOM, the rooms the lines are filed into, in that order; PART, every known part by its id.
+_PARTS = json.loads((ROOT / 'engine/scripts/house-guide-parts.json').read_text())['parts']
+PART = {x['id']: (x['icon'], x['tone'], x['title']) for x in _PARTS}
+ROOM = {x['id']: PART[x['id']] for x in _PARTS if x.get('room')}
 # A thing of the house (a listing's word for it and our own name) and the room it is in: what is outdoors goes outside,
 # the pool stays the pool's, a safety item goes to "Good to know"; None when no room is known for it.
 AM_KW = {'kitchen': KW['kitchen'] + r'|refrigerator|fridge|cooking basics|pots and pans|dishes|plates|cutlery|silverware|wine glass|baking|dining table|blender|rice cooker|spices|bread maker',
@@ -516,17 +518,17 @@ for u in by_kind.get('arrivalPhoto', []):
     if not im: continue
     arrival_photos.append(f'guide/arrival-{len(arrival_photos) + 1}.jpg'); save_jpg(im, SITE / 'public' / arrival_photos[-1])
 if lines('arrival') or arrival_photos:
-    blocks.insert(0, {'id': 'arrival', 'icon': 'car', 'tone': 'blue', 'title': L('Getting here'), **({'photos': arrival_photos} if arrival_photos else {}),
+    blocks.insert(0, {'id': 'arrival', 'icon': PART['arrival'][0], 'tone': PART['arrival'][1], 'title': L(PART['arrival'][2]), **({'photos': arrival_photos} if arrival_photos else {}),
                       **({'items': [L(x) for x in lines('arrival')]} if lines('arrival') else {})})
 if lines('localTips'):
-    blocks.append({'id': 'tips', 'icon': 'home', 'tone': 'green', 'title': L('Local tips'), 'items': [L(x) for x in lines('localTips')]})
+    blocks.append({'id': 'tips', 'icon': PART['tips'][0], 'tone': PART['tips'][1], 'title': L(PART['tips'][2]), 'items': [L(x) for x in lines('localTips')]})
 if lines('houseRules'):
-    blocks.append({'id': 'rules', 'icon': 'home', 'tone': 'ink', 'title': L('House rules'), 'items': [L(x) for x in lines('houseRules')]})
+    blocks.append({'id': 'rules', 'icon': PART['rules'][0], 'tone': PART['rules'][1], 'title': L(PART['rules'][2]), 'items': [L(x) for x in lines('houseRules')]})
 # Check-in and check-out: the part holds what to do before leaving. The times are not written here a second time: the
 # guide draws them at the top of this part from house.json (checkin, checkout), the one place they live (rule 14).
 co = lines('checkoutTasks')
 if co or house['checkout'] or house.get('checkin'):
-    blocks.append({'id': 'checkout', 'icon': 'key', 'tone': 'ink', 'title': L('Check-in and check-out'), **({'items': [L(x) for x in co]} if co else {})})
+    blocks.append({'id': 'checkout', 'icon': PART['checkout'][0], 'tone': PART['checkout'][1], 'title': L(PART['checkout'][2]), **({'items': [L(x) for x in co]} if co else {})})
 (SITE / 'content/message.json').write_text(json.dumps({'_doc': 'House guide by room, from the host’s onboarding answers.', 'blocks': blocks}, ensure_ascii=False, indent=1))
 
 def _num(x):

@@ -3,7 +3,7 @@
    (groups, tiles, rail, bottom bar), but each step shows and changes the guide's own content and look.
    Changes save as a draft (guides.draft) that guests never see: Preview shows it to the host, "Publish changes"
    makes it live. Plan and rules: docs/plan-single-editor.md */
-const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false };
+const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false };
 const ED_LANGS = { en: 'English', es: 'Español', fr: 'Français', ca: 'Català', de: 'Deutsch', nl: 'Nederlands' };
 const ED_DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
 const ED_FONTS = [['jost', 'Jost'], ['inter', 'Inter'], ['cormorant-garamond', 'Cormorant Garamond'], ['dm-sans', 'DM Sans'], ['dm-serif-display', 'DM Serif Display', [400]], ['fraunces', 'Fraunces'], ['geist', 'Geist'], ['instrument-serif', 'Instrument Serif', [400]], ['nunito', 'Nunito'], ['outfit', 'Outfit'], ['space-grotesk', 'Space Grotesk'], ['bricolage-grotesque', 'Bricolage Grotesque']];
@@ -127,8 +127,11 @@ function cDates(path, arr) {
     <div class="cm-dayrow"><select aria-label="Confirmed or expected" data-p="${path}/${k}/status" data-t="str"><option value="expected"${r.status !== 'confirmed' ? ' selected' : ''}>Expected</option><option value="confirmed"${r.status === 'confirmed' ? ' selected' : ''}>Confirmed</option></select><button class="cm-x" type="button" data-cdel="${path}/${k}" data-now="1" aria-label="Remove these dates">×</button></div></div>`).join('')}
     <button class="btn small" type="button" data-adddate="${path}">+ Add dates</button></div></div>`;
 }
-function cLines(path, arr, add) {
-  return `<div class="cm-lines">${(arr || []).map((it, j) => `<div class="cm-line"><textarea id="${cmId(path + '/' + j)}" data-p="${path}/${j}" data-t="i18n" rows="2" aria-label="Line ${j + 1}">${esc(edShown(it))}</textarea><button class="cm-x" type="button" data-cdel="${path}/${j}" data-now="1" aria-label="Delete line ${j + 1}">×</button></div>`).join('')}</div>
+// o.move: [[value, name], ...], the places a line can move to (the house guide's other parts): each line gets a "Move to" menu.
+function cLines(path, arr, add, o = {}) {
+  const mv = j => o.move && o.move.length ? `<label class="cm-mv" title="Move to another part"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11M11 3l4 4-4 4"/><path d="M20 17H9M13 13l-4 4 4 4"/></svg><select data-lmove="${path}/${j}" aria-label="Move line ${j + 1} to another part"><option value="" selected disabled>Move to</option>${o.move.map(([v, n]) => `<option value="${esc(String(v))}" translate="no">${esc(n)}</option>`).join('')}</select></label>` : '';
+  const del = j => `<button class="cm-x" type="button" data-cdel="${path}/${j}" data-now="1" aria-label="Delete line ${j + 1}">×</button>`;
+  return `<div class="cm-lines">${(arr || []).map((it, j) => `<div class="cm-line"><textarea id="${cmId(path + '/' + j)}" data-p="${path}/${j}" data-t="i18n" rows="2" aria-label="Line ${j + 1}">${esc(edShown(it))}</textarea>${mv(j) ? `<div class="cm-ltools">${del(j)}${mv(j)}</div>` : del(j)}</div>`).join('')}</div>
     <button class="btn small cm-add" type="button" data-add="${path}">+ ${esc(add)}</button>`;
 }
 function cPhotos(path, arr) {
@@ -958,25 +961,109 @@ document.addEventListener('input', e => { if (e.target.id === 'cmAmQ') cmAmSearc
 // The house guide (engine/src/modules/info/README.md): the times of the stay, then its parts. The two times live once, in
 // the house's facts: Home shows the check-out time and the Check-out part starts with both (rule 14), so no line of the
 // part repeats them. Guests see a part only once it has words (rule 11; INFO.partShown is the guide's own rule, pasted by
-// build.py): a part they do not see says so on its row. Every part can have a line under its title. A guide with no
-// Check-out part can add one: Home's check-out time opens the part of that id.
-const HG_CHECKOUT = { en: 'Check-out', es: 'Salida', fr: 'Départ', ca: 'Sortida', de: 'Abreise', nl: 'Vertrek' };
+// build.py): a part they do not see says so on its row. A host makes here everything a house guide can have (rules 20 to
+// 24, 3 Dec 2026): a part added from the known ones (HG_PARTS, the generator's own table and words) or named, deleted, its
+// icon and colour, a few sentences, its lines (each can move to another part), its photos, its buttons to other pages.
+const HG = 'files/message/blocks';
+const ICON_NAME = { sofa: 'Sofa', desk: 'Desk', washer: 'Washing machine', home: 'House', wifi: 'Wi-Fi', bed: 'Bed', kitchen: 'Kitchen', trash: 'Bin', drop: 'Drop', thermo: 'Thermometer', pool: 'Pool', flame: 'Flame', box: 'Box', key: 'Key', car: 'Car' };
+const TONE_NAME = { blue: 'Blue', green: 'Green', red: 'Red', orange: 'Orange', yellow: 'Yellow', wine: 'Wine', ink: 'Dark' };
+// A tone's colour in the guide's colour world (INFO.toneOf names its token; app.css may give it as another, ENG_TONE_VAR),
+// and the colour of an icon on it, as the guide draws it (app.css .dot: white; on the warm colour, --on-warm).
+function hgTone(k) {
+  const tok = worldTok(edWorldNow()); let n = INFO.toneOf(k).slice(4, -1);
+  for (let i = 0; i < 3 && !tok[n] && ENG_TONE_VAR[n]; i++) n = ENG_TONE_VAR[n];
+  return { bg: tok[n] || '#888', fg: k === 'orange' ? tok['--on-warm'] || '#fff' : '#fff' };
+}
+// An icon to pick, drawn as the guide draws it on its colour: the house guide's parts today; shared, so that another
+// module's card (the house page's highlights) can offer its own icons the same way. The click writes the icon's key at
+// path (data-icopick); col: { bg, fg }, the colour it is drawn on; names: each icon's name for a screen reader and a tooltip.
+function cIconPick(path, icons, cur, col, names, labelId) {
+  return `<div class="cm-icons" role="group" aria-labelledby="${labelId}">${Object.entries(icons).map(([k, svg]) => `<button class="cm-ico" type="button" data-icopick="${esc(path)}" data-v="${esc(k)}" aria-pressed="${cur === k}" aria-label="${esc(names[k] || k)}" title="${esc(names[k] || k)}" style="--cc:${col.bg};--ci:${col.fg}">${svg}</button>`).join('')}</div>`;
+}
+// Swatches of the tones a part may take (INFO.TONES), in the guide's colour world.
+const cTonePick = (path, cur, labelId) => `<div class="rb-cols" role="group" aria-labelledby="${labelId}">${INFO.TONES.map(k => `<button class="rb-col" type="button" data-tonepick="${esc(path)}" data-v="${k}" aria-pressed="${cur === k}" style="--sw:${hgTone(k).bg}" title="${esc(TONE_NAME[k])}"><span class="sr">${esc(TONE_NAME[k])}</span></button>`).join('')}</div>`;
+const hgDot = b => { const c = hgTone(b.tone); return `<span class="hg-dot" style="--cc:${c.bg};--ci:${c.fg}" aria-hidden="true">${ENG_GUIDE_ICON[b.icon] || ''}</span>`; };
+// A section guests can be sent to from a part: live and switched on (README.md, rule 23).
+const hgSecOn = id => { const r = cmSecRow(edC(), id); return !!r && r.status === 'live' && cmOnSec(id); };
+const hgShown = (b, h) => INFO.partShown(b, h, hgSecOn);
+// A part's buttons: one chip per page of the guide guests can open (its name as guests read it, never the house guide
+// itself), then the directions to the house. A button to a page switched off since stays ticked, and is said hidden.
+function hgLinksHTML(P, b) {
+  const ls = b.links || [], has = id => ls.some(l => INFO.sectionOf(l) === id), lab = cmId(P + '/linkslab');
+  const secs = (((edC().files || {}).sections || {}).sections || []).filter(r => r.id !== 'message' && (hgSecOn(r.id) || has(r.id))), off = secs.some(r => has(r.id) && !hgSecOn(r.id));
+  return `<div class="f full"><span class="lab" id="${lab}">Buttons to other pages</span><p class="hint">Guests tap a button to open that page of the guide. Directions opens the way to the house in Google Maps.</p>
+    <div class="chips" role="group" aria-labelledby="${lab}">${secs.map(r => `<button class="chip" type="button" data-hglink="${P}" data-sec="${esc(r.id)}" aria-pressed="${has(r.id)}"><span translate="no">${esc(r.labelKey ? engT(r.labelKey) : r.id)}</span></button>`).join('')}<button class="chip" type="button" data-hglink="${P}" data-sec="" aria-pressed="${ls.some(l => !!l.dir)}"><span translate="no">${esc(engT('directions'))}</span></button></div>
+    ${off ? '<p class="hint">Guests do not see a button to a page that is switched off.</p>' : ''}</div>`;
+}
+// The other parts a line can move to, by their titles.
+const hgMoveTo = (blocks, i) => blocks.map((x, k) => [k, edShown(x.title) || x.id]).filter(([k]) => k !== i);
+// A part's summary line: its lines and photos, and whether it has a text and buttons.
+function hgMeta(b, h) {
+  const n = (b.links || []).length, lines = INFO.partItems(b, h).filter(x => String(edShown(x) || (typeof x === 'string' ? x : '')).trim()).length;
+  return [cmCount(lines, 'line', 'lines'), cmCount((b.photos || []).length, 'photo', 'photos'), ...(String(edShown(b.body || {})).trim() ? ['text'] : []), ...(n ? [cmCount(n, 'button', 'buttons')] : [])].join(' · ');
+}
 function cmHouseGuide(c) {
   const h = (c.files || {}).house || {}, blocks = ((c.files || {}).message || {}).blocks || [];
   return `<div class="grid">${cf('Check-in time', 'files/house/checkin', h.checkin || '', { type: 'time', half: true })}${cf('Check-out time', 'files/house/checkout', h.checkout || '', { type: 'time', half: true })}</div>
     <p class="hint">Guests read these two times on the home page and at the top of the Check-out part. Change them here only.</p>
     ${CM.fd ? fdKnownHTML(c) + howTipsHTML() + (c.files['house-page'] ? '' : fdReviewsHTML()) : ''}
-    ${blocks.some(b => b.id === 'checkout') ? '' : `<div class="cm-row"><button class="btn small" type="button" data-hgcheckout>+ Add a Check-out part</button><span class="hint">What guests do before they leave. The check-out time on the home page opens it.</span></div>`}
-    <h3 class="cm-h">Parts of the house guide</h3><p class="hint">Guests see a part once it has a line of text.</p><div class="cm-list">${blocks.map((b, i) => { const P = `files/message/blocks/${i}`, own = INFO.partItems(b, h);
-      return cCard(P, edShown(b.title) || b.id, `${cmCount(own.length, 'line', 'lines')} · ${cmCount((b.photos || []).length, 'photo', 'photos')}`,
-        `<div class="grid">${cf('Title', P + '/title', b.title, { i18n: true })}${cf('Line under the title', P + '/sub', b.sub, { i18n: true, ph: 'TV, games, heating' })}</div>
-        <div class="f full"><span class="lab">Photos</span>${cPhotos(P + '/photos', b.photos)}</div><div class="f full"><span class="lab">What guests need to know</span>${INFO.stayTimes(b, h).length ? `<p class="hint">The check-in and check-out times come first, by themselves.</p>` : ''}${cLines(P + '/items', b.items, 'Add a line')}</div>`, [i, blocks.length],
-        '', { t: 'Guests do not see this part yet: add a line.', c: INFO.partShown(b, h) ? 'hg-ok' : '' }); }).join('')}</div>`;
+    <h3 class="cm-h">Parts of the house guide</h3><p class="hint">Guests see a part once it has some text, a line or a button. Photos alone are not enough.</p><div class="cm-list">${blocks.map((b, i) => { const P = `${HG}/${i}`;
+      return cCard(P, edShown(b.title) || 'New part', hgMeta(b, h),
+        `<div class="grid">${cf('Title', P + '/title', b.title, { i18n: true, attrs: ' data-i18nfill' })}${cf('Line under the title', P + '/sub', b.sub, { i18n: true, ph: 'TV, games, heating' })}</div>
+        <div class="f full"><span class="lab" id="${cmId(P + '/iconlab')}">Icon</span>${cIconPick(P + '/icon', ENG_GUIDE_ICON, b.icon, hgTone(b.tone), ICON_NAME, cmId(P + '/iconlab'))}</div>
+        <div class="f full"><span class="lab" id="${cmId(P + '/tonelab')}">Colour</span>${cTonePick(P + '/tone', b.tone, cmId(P + '/tonelab'))}</div>
+        <div class="f full"><span class="lab">Photos</span>${cPhotos(P + '/photos', b.photos)}</div>
+        ${cf('A few sentences (optional)', P + '/body', b.body, { i18n: true, long: true, rows: 3, attrs: ' data-i18nfill', hint: 'Shown above the lines. A blank line starts a new paragraph.' })}
+        <div class="f full"><span class="lab">What guests need to know</span>${INFO.stayTimes(b, h).length ? `<p class="hint">The check-in and check-out times come first, by themselves.</p>` : ''}${cLines(P + '/items', b.items, 'Add a line', { move: hgMoveTo(blocks, i) })}</div>
+        ${hgLinksHTML(P, b)}
+        <div><button class="btn small danger" type="button" data-cdel="${P}">Delete this part</button></div>`, [i, blocks.length],
+        hgDot(b), { t: 'Guests do not see this part yet: add some text, a line or a button.', c: hgShown(b, h) ? 'hg-ok' : '' }); }).join('')}</div>
+    <button class="btn small cm-add" type="button" data-hgaddopen aria-expanded="${!!CM.hgAdd}" aria-controls="hgAdd">+ Add a part</button>${CM.hgAdd ? hgAddHTML(blocks) : ''}`;
+}
+// The known parts this guide does not have yet, each its icon in its colour and its title in the maker's language, then
+// "Something else".
+function hgAddHTML(blocks) {
+  const have = new Set(blocks.map(b => b.id)), say = o => (o && (o[UIL] || o.en)) || '';
+  return `<div class="rb-add" id="hgAdd"><p class="hint">Tap a part to add it with its title in every language. You can change it after.</p><div class="rb-ready hg-ready">${HG_PARTS.parts.filter(x => !have.has(x.id)).map(x => `<button class="rb-k hg-k" type="button" data-hgadd="${x.id}">${hgDot(x)}<b translate="no">${esc(say(x.title))}</b></button>`).join('')}
+    <button class="rb-k rb-own hg-k" type="button" data-hgadd="">${hgDot(HG_PARTS.own)}<span><b>Something else</b><small>You type its title.</small></span></button></div></div>`;
+}
+// A part added: a known one with its icon, colour and title in the guide's languages, or one the host names (id part-<n>).
+// Getting here goes first and the rest before the Check-out part, as the generator orders them. It opens, its first line
+// (or its title, for a part the host names) ready to type.
+function hgAddPart(id) {
+  const msg = edF().message = edF().message || {}, a = msg.blocks = msg.blocks || [], ids = new Set(a.map(b => b.id)), x = id ? HG_PARTS.parts.find(p => p.id === id) : null;
+  if (id && (!x || ids.has(id))) return;
+  let k = id; if (!k) { let n = 1; while (ids.has('part-' + n)) n++; k = 'part-' + n; }
+  const at = k === 'arrival' ? 0 : k !== 'checkout' && ids.has('checkout') ? a.findIndex(b => b.id === 'checkout') : a.length;
+  a.splice(at, 0, { id: k, icon: (x || HG_PARTS.own).icon, tone: (x || HG_PARTS.own).tone, title: L6(x ? x.title : ''), items: [L6('')] });
+  hgShiftOpen(at, 1); const P = `${HG}/${at}`; CM.open.add(P); CM.hgAdd = false; cmQueue(); render();
+  setTimeout(() => { const c = document.querySelector(`details.cmi[data-open="${P}"]`); if (!c) return; c.scrollIntoView({ block: 'start' }); const f = document.getElementById(cmId(P + (x ? '/items/0' : '/title'))); if (f) f.focus({ preventScroll: true }); }, 0);
+}
+// The parts' open cards follow them when one is put in before them.
+function hgShiftOpen(at, by) {
+  const rx = new RegExp('^' + HG + '/(\\d+)(/.*)?$');
+  CM.open = new Set([...CM.open].map(k => { const m = k.match(rx); return m && +m[1] >= at ? `${HG}/${+m[1] + by}${m[2] || ''}` : k; }));
+}
+// A line moved to another part, with all its languages, at the end of that part's lines; that part opens.
+function hgMoveLine(p, to) {
+  const q = edPath(p), j = q[q.length - 1], from = edGet(edC(), q.slice(0, -1)), dest = (edGet(edC(), edPath(HG)) || [])[+to];
+  if (!Array.isArray(from) || !dest || from === dest.items || j >= from.length) return;
+  const [it] = from.splice(j, 1); (dest.items = dest.items || []).push(it);
+  CM.open.add(`${HG}/${+to}`); cmQueue(); render(); toast(`Moved to ${edShown(dest.title) || dest.id}.`);
+}
+// A button to a page of the guide (sec: its id), or the directions to the house (sec ''), added or taken off.
+function hgLinkToggle(P, sec) {
+  const b = edGet(edC(), edPath(P)); if (!b) return;
+  const ls = b.links || [], i = ls.findIndex(l => sec ? INFO.sectionOf(l) === sec : !!l.dir);
+  if (i >= 0) ls.splice(i, 1);
+  else if (sec) { const r = cmSecRow(edC(), sec); ls.push({ labelKey: (r && r.labelKey) || sec, href: '#s/' + sec }); }
+  else ls.push({ labelKey: 'directions', dir: true });
+  if (ls.length) b.links = ls; else delete b.links;
 }
 // The note leaves a part's row, or comes back, as the host types: the step is not drawn again while typing.
 function hgMark(path) {
   const m = path.match(/^files\/message\/blocks\/\d+/), n = m && document.querySelector(`details.cmi[data-open="${m[0]}"] summary .pl-hid`);
-  if (n) n.classList.toggle('hg-ok', INFO.partShown(edGet(edC(), edPath(m[0])), (edC().files || {}).house || {}));
+  if (n) n.classList.toggle('hg-ok', hgShown(edGet(edC(), edPath(m[0])), (edC().files || {}).house || {}));
 }
 // The step Wi-Fi: the network's name and the password at once, in the order a host reads them on the router, with nothing
 // to press first. Other networks share the password; a note for guests ("Best inside the house") only matters once there
@@ -2749,6 +2836,7 @@ document.addEventListener('change', e => {
   // A first draft: the builder's own handlers wrote the answers (runtime.js, start.js); the draft follows once they are done.
   if (CM.fd && t.dataset.howtip !== undefined) { const id = t.dataset.howtip, on = t.checked; return setTimeout(() => fdTipSync(id, on)); }
   if (CM.fd && (t.dataset.radio === 'radius' || t.dataset.multi === 'interests' || t.dataset.multi === 'guests')) return setTimeout(fdAreaApply);
+  if (t.dataset.lmove) { if (t.value !== '') hgMoveLine(t.dataset.lmove, t.value); return; }   // a house guide line moved to another part
   if (t.dataset.cseas) return plSeasonSet(t);
   if (t.dataset.cweek) { const r = edGet(edC(), edPath(t.dataset.cweek)); if (!r) return; if (+t.value) r.week_of_month = +t.value; else delete r.week_of_month; return cmQueue(); }   // a market's "Which weeks"
   if (t.dataset.unname) return cmUnname(t);   // a place waiting for a name, named
@@ -2883,9 +2971,11 @@ document.addEventListener('click', e => {
   if (d.amput) { cmAmPut(d.amput); return done(); }
   if (d.cmcontacts) { cmContactsEnsure(); return done(); }   // Contacts with nothing in it: 112 and the page live
   if (d.addit) { if (d.addit === 'files/nightlife/items') cmNightEnsure(); if (d.addit === 'files/restaurants/items' && !cmSecRow(edC(), 'restaurants')) cmEatOn(); const a = arr(d.addit); a.push(edNewItem(a, d.addit)); CM.open.add(d.addit + '/' + (a.length - 1)); return done(); }
-  if (d.hgcheckout !== undefined) { const a = arr('files/message/blocks');   // the house guide's Check-out part, open, its first line ready to type
-    if (!a.some(b => b.id === 'checkout')) { a.push({ id: 'checkout', icon: 'key', tone: 'ink', title: L6(HG_CHECKOUT), items: [L6('')] }); CM.open.add('files/message/blocks/' + (a.length - 1)); }
-    done(); setTimeout(() => { const x = document.getElementById(cmId(`files/message/blocks/${a.length - 1}/items/0`)); if (x) x.focus(); }, 0); return; }
+  if (d.hgaddopen !== undefined) { CM.hgAdd = !CM.hgAdd; render(); if (CM.hgAdd) setTimeout(() => { const x = document.querySelector('#hgAdd .hg-k'); if (x) x.focus(); }, 0); return; }
+  if (d.hgadd !== undefined) return hgAddPart(d.hgadd);
+  if (d.hglink) { hgLinkToggle(d.hglink, d.sec); return done(); }
+  if (d.icopick) { edSet(edC(), edPath(d.icopick), d.v); return done(); }   // an icon picked (cIconPick)
+  if (d.tonepick) { edSet(edC(), edPath(d.tonepick), d.v); return done(); }   // a colour picked (cTonePick)
   if (d.addnet !== undefined) { const pr = edC().private = edC().private || {}, w = pr.wifi = pr.wifi || { password: '', networks: [] }, blank = () => ({ ssid: '', label: Object.fromEntries(edLangs().map(l => [l, ''])) });   // the first network's fields show before anything is typed: it gets its place, then the new one
     w.networks = w.networks || []; if (!w.networks.length) w.networks.push(blank()); w.networks.push(blank()); return done(); }
   if (d.add) { const o = {}; for (const l of edLangs()) o[l] = ''; arr(d.add).push(o); done(); setTimeout(() => { const x = document.getElementById(cmId(d.add + '/' + (arr(d.add).length - 1))); if (x) x.focus(); }, 0); return; }
@@ -2952,6 +3042,23 @@ function cmInit() {
 .rb-k small{color:var(--muted);font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rb-k:hover,.rb-k:focus-visible{border-color:var(--ink)}
 .rb-k.rb-own{border-style:dashed}
+.hg-ready{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.rb-k.hg-k{flex-direction:row;align-items:center;gap:10px}
+.hg-k>span:not(.hg-dot){display:flex;flex-direction:column;gap:2px;min-width:0}
+.hg-dot,.cmi>summary .hg-dot{flex:none;width:32px;height:32px;border-radius:8px;background:var(--cc);color:var(--ci,#fff);display:grid;place-items:center}
+.hg-dot svg{width:19px;height:19px;stroke-width:2.2}
+.cmi>summary .hg-dot+span{flex:1}
+.cm-icons{display:flex;flex-wrap:wrap;gap:8px}
+.cm-ico{width:44px;height:44px;border-radius:10px;border:0;background:var(--cc);color:var(--ci,#fff);display:grid;place-items:center;cursor:pointer;padding:0}
+.cm-ico svg{width:22px;height:22px;stroke-width:2.2}
+.cm-ico[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
+.cm-ico:focus-visible{outline:3px solid var(--sky);outline-offset:4px}
+.cm-ltools{display:flex;flex-direction:column;gap:6px}
+.cm-line:has(.cm-ltools) textarea{min-height:86px}
+.cm-mv{position:relative;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.cm-mv svg{width:18px;height:18px}
+.cm-mv select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;padding:0;border:0}
+.cm-mv:focus-within{outline:3px solid var(--sky);outline-offset:2px}
 .cm-ord{display:flex;gap:4px;margin-left:auto;flex:none}
 .cm-ord button{width:40px;height:40px;border-radius:50%;border:0;background:var(--surface);color:var(--ink);font-size:18px;line-height:1;cursor:pointer}
 .cmi[open] .cm-ord button{background:var(--sunk)}

@@ -1,0 +1,19 @@
+{
+ "_doc": "The house guide's known parts (engine/src/modules/info/README.md, rules 20 and 21): each part's id, its icon (a key of GUIDE_ICON, engine/src/modules/info/icons.js), its tone (one of TONES, plan.js) and its title, the English line of engine/scripts/generator-words.json that holds it in six languages. In the order a guide has them. room: a room of the house, where the generator files the host's lines by their words (its ROOM table). Read by the generator (engine/scripts/generate-site.py) and pasted into the maker by onboarding-site/src/build.py (HG_PARTS: the editor's '+ Add a part' offers those a guide does not have yet). own: the icon and tone of a part the host names (\"Something else\", id part-<n>). One table, never a second copy.",
+ "parts": [
+  { "id": "arrival", "icon": "car", "tone": "blue", "title": "Getting here" },
+  { "id": "living", "icon": "sofa", "tone": "blue", "title": "Living room", "room": true },
+  { "id": "kitchen", "icon": "kitchen", "tone": "green", "title": "Kitchen", "room": true },
+  { "id": "bedrooms", "icon": "bed", "tone": "red", "title": "Bedrooms", "room": true },
+  { "id": "bathrooms", "icon": "drop", "tone": "yellow", "title": "Bathrooms", "room": true },
+  { "id": "pool", "icon": "pool", "tone": "blue", "title": "Pool", "room": true },
+  { "id": "outside", "icon": "flame", "tone": "orange", "title": "Outside", "room": true },
+  { "id": "laundry", "icon": "washer", "tone": "green", "title": "Laundry", "room": true },
+  { "id": "office", "icon": "desk", "tone": "blue", "title": "Office", "room": true },
+  { "id": "other", "icon": "box", "tone": "ink", "title": "Good to know", "room": true },
+  { "id": "tips", "icon": "home", "tone": "green", "title": "Local tips" },
+  { "id": "rules", "icon": "home", "tone": "ink", "title": "House rules" },
+  { "id": "checkout", "icon": "key", "tone": "ink", "title": "Check-in and check-out" }
+ ],
+ "own": { "icon": "box", "tone": "ink" }
+}

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toneOf, paragraphs, directionsTo, partShown, stayTimes, partItems, isTimeLine, HOW_ASKS, howAsks, tipSaid, tipsFit } from '../src/modules/info/plan.js';
+import { toneOf, paragraphs, directionsTo, partShown, stayTimes, partItems, isTimeLine, HOW_ASKS, howAsks, tipSaid, tipsFit, TONES, sectionOf, linksOn } from '../src/modules/info/plan.js';
 
 test('toneOf: ink, yellow as the taxi\'s, else the tone of that name', () => {
   assert.equal(toneOf('ink'), 'var(--ink)');
@@ -139,4 +139,46 @@ test('tipsFit: a tip with no need fits every house; a pool tip only with a pool;
   assert.ok(!ids(['bbq']).includes('pool_kids') && ids(['bbq']).includes('bbq'));
   assert.ok(ids(['floor_heating']).includes('heating') && ids(['sun_loungers']).includes('outdoors'));
   assert.deepEqual(tipsFit(undefined, undefined), []);
+});
+
+// The parts a host adds and how they look (README.md, rules 20 to 23, 3 Dec 2026).
+const ICONS = [...readFileSync(new URL('../src/modules/info/icons.js', import.meta.url), 'utf8').matchAll(/^  (\w+): GI\(/gm)].map(m => m[1]);
+const CSS = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
+test('TONES: each tone a row can take has its colour in app.css and in every colour world; no two the same', () => {
+  const worlds = readFileSync(new URL('../src/worlds.js', import.meta.url), 'utf8');
+  for (const k of TONES) { const v = toneOf(k).slice(4, -1);
+    assert.ok(v === '--ink' || new RegExp(v + ':').test(CSS), `${k}: ${v} not in app.css`);
+    assert.ok(['--ink', '--tone-taxi', '--tone-wine'].includes(v) || new RegExp(`${v}:var\\(--(blue|red|green|orange)\\)`).test(CSS) || worlds.includes(`'${v}'`), `${k}: ${v} not a world's colour`); }
+  assert.equal(new Set(TONES).size, TONES.length);
+  assert.ok(!TONES.includes('purple') && !TONES.includes('pink'), 'purple and pink are ink and green again');
+});
+test('house-guide-parts.json: every known part has an id of its own, an icon of the fifteen, a tone of TONES, its title in the six languages', () => {
+  const P = JSON.parse(readFileSync(new URL('./house-guide-parts.json', import.meta.url), 'utf8')), GW = JSON.parse(readFileSync(new URL('./generator-words.json', import.meta.url), 'utf8')).lines;
+  assert.equal(ICONS.length, 15);
+  assert.equal(new Set(P.parts.map(x => x.id)).size, P.parts.length);
+  for (const x of [...P.parts, P.own]) { assert.ok(ICONS.includes(x.icon), x.icon); assert.ok(TONES.includes(x.tone), x.tone); }
+  for (const x of P.parts) for (const l of ['en', 'es', 'fr', 'ca', 'de', 'nl']) assert.ok((GW[x.title] || {})[l], `${x.title} in ${l}`);
+  assert.deepEqual(P.parts.find(x => x.id === 'checkout'), { id: 'checkout', icon: 'key', tone: 'ink', title: 'Check-in and check-out' });   // rule 12: Home's Check-out fact opens it
+  assert.deepEqual(P.parts.filter(x => x.room).map(x => x.id), ['living', 'kitchen', 'bedrooms', 'bathrooms', 'pool', 'outside', 'laundry', 'office', 'other']);   // the generator's rooms, in its order
+});
+test('Ca La Kimberly, the reference: its parts are known parts, with the icon and tone the list gives them', () => {
+  const P = Object.fromEntries(JSON.parse(readFileSync(new URL('./house-guide-parts.json', import.meta.url), 'utf8')).parts.map(x => [x.id, x]));
+  for (const b of JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/message.json', import.meta.url), 'utf8')).blocks) {
+    assert.ok(P[b.id], b.id); assert.equal(b.icon, P[b.id].icon, b.id); assert.equal(b.tone, P[b.id].tone, b.id); }
+});
+test('linksOn: a button to a section is drawn while that section is live; the directions always; without on, every button', () => {
+  const b = { id: 'kitchen', links: [{ labelKey: 'garbage', href: '#s/garbage' }, { labelKey: 'directions', dir: true }, { labelKey: 'markets', href: '#s/markets' }] };
+  assert.equal(sectionOf(b.links[0]), 'garbage'); assert.equal(sectionOf(b.links[1]), null); assert.equal(sectionOf({ href: '#map' }), null);
+  assert.deepEqual(linksOn(b).map(l => l.labelKey), ['garbage', 'directions', 'markets']);
+  assert.deepEqual(linksOn(b, id => id === 'markets').map(l => l.labelKey), ['directions', 'markets']);
+  assert.deepEqual(linksOn({ id: 'x' }, () => true), []);
+});
+test('partShown: a part whose only button goes to a page that is off is not shown; a paragraph alone or a button alone is', () => {
+  const dead = { id: 'kitchen', links: [{ labelKey: 'garbage', href: '#s/garbage' }] };
+  assert.equal(partShown(dead, {}, () => false), false);
+  assert.equal(partShown(dead, {}, () => true), true);
+  assert.equal(partShown(dead), true);   // no list of sections given: as before
+  assert.equal(partShown({ id: 'part-1', body: { en: 'Two sentences.', fr: '' } }, {}, () => false), true);
+  assert.equal(partShown({ id: 'part-1', links: [{ labelKey: 'directions', dir: true }] }, {}, () => false), true);
+  assert.equal(partShown({ id: 'part-1', body: { en: ' ', fr: '' }, items: [{ en: '' }], links: [] }, {}), false);
 });

@@ -9759,5 +9759,175 @@
 "ca": "Unes paraules sobre què s’hi porta i a quina distància és. Els hostes no veuen res mentre estigui buit.",
 "es": "Unas palabras sobre qué llevar allí y a qué distancia está. Los huéspedes no ven nada mientras esté vacío.",
 "fr": "Quelques mots sur ce qu’on y apporte et à quelle distance il se trouve. Les voyageurs ne voient rien tant que c’est vide."
+},
+"+ Add a part": {
+"ca": "+ Afegeix una part",
+"es": "+ Añade una parte",
+"fr": "+ Ajouter une partie"
+},
+"Tap a part to add it with its title in every language. You can change it after.": {
+"ca": "Toca una part per afegir-la amb el títol en tots els idiomes. Després el pots canviar.",
+"es": "Toca una parte para añadirla con su título en todos los idiomas. Luego lo puedes cambiar.",
+"fr": "Touchez une partie pour l’ajouter avec son titre dans toutes les langues. Vous pourrez le modifier ensuite."
+},
+"You type its title.": {
+"ca": "N’escrius el títol.",
+"es": "Escribes su título.",
+"fr": "Vous écrivez son titre."
+},
+"New part": {
+"ca": "Part nova",
+"es": "Parte nueva",
+"fr": "Nouvelle partie"
+},
+"Delete this part": {
+"ca": "Esborra aquesta part",
+"es": "Borra esta parte",
+"fr": "Supprimer cette partie"
+},
+"Guests see a part once it has some text, a line or a button. Photos alone are not enough.": {
+"ca": "Els hostes veuen una part quan té text, una línia o un botó. Només amb fotos no n’hi ha prou.",
+"es": "Los huéspedes ven una parte cuando tiene texto, una línea o un botón. Solo con fotos no basta.",
+"fr": "Les voyageurs voient une partie dès qu’elle a du texte, une ligne ou un bouton. Des photos seules ne suffisent pas."
+},
+"Guests do not see this part yet: add some text, a line or a button.": {
+"ca": "Els hostes encara no veuen aquesta part: afegeix-hi text, una línia o un botó.",
+"es": "Los huéspedes aún no ven esta parte: añade texto, una línea o un botón.",
+"fr": "Les voyageurs ne voient pas encore cette partie : ajoutez du texte, une ligne ou un bouton."
+},
+"Icon": {
+"ca": "Icona",
+"es": "Icono",
+"fr": "Icône"
+},
+"Colour": {
+"ca": "Color",
+"es": "Color",
+"fr": "Couleur"
+},
+"A few sentences (optional)": {
+"ca": "Unes frases (opcional)",
+"es": "Unas frases (opcional)",
+"fr": "Quelques phrases (facultatif)"
+},
+"Shown above the lines. A blank line starts a new paragraph.": {
+"ca": "Surt damunt de les línies. Una línia en blanc comença un paràgraf nou.",
+"es": "Sale encima de las líneas. Una línea en blanco empieza un párrafo nuevo.",
+"fr": "Affiché au-dessus des lignes. Une ligne vide commence un nouveau paragraphe."
+},
+"Buttons to other pages": {
+"ca": "Botons a altres pàgines",
+"es": "Botones a otras páginas",
+"fr": "Boutons vers d’autres pages"
+},
+"Guests tap a button to open that page of the guide. Directions opens the way to the house in Google Maps.": {
+"ca": "Els hostes toquen un botó per obrir aquesta pàgina de la guia. Com arribar-hi obre el camí fins a la casa a Google Maps.",
+"es": "Los huéspedes tocan un botón para abrir esa página de la guía. Cómo llegar abre el camino hasta la casa en Google Maps.",
+"fr": "Les voyageurs touchent un bouton pour ouvrir cette page du guide. Itinéraire ouvre le chemin jusqu’à la maison dans Google Maps."
+},
+"Guests do not see a button to a page that is switched off.": {
+"ca": "Els hostes no veuen un botó a una pàgina desactivada.",
+"es": "Los huéspedes no ven un botón a una página desactivada.",
+"fr": "Les voyageurs ne voient pas un bouton vers une page désactivée."
+},
+"Move to another part": {
+"ca": "Mou a una altra part",
+"es": "Mover a otra parte",
+"fr": "Déplacer vers une autre partie"
+},
+"Move line {n} to another part": {
+"ca": "Mou la línia {n} a una altra part",
+"es": "Mover la línea {n} a otra parte",
+"fr": "Déplacer la ligne {n} vers une autre partie"
+},
+"Move to": {
+"ca": "Mou a",
+"es": "Mover a",
+"fr": "Déplacer vers"
+},
+"Moved to {x}.": {
+"ca": "Mogut a {x}.",
+"es": "Movido a {x}.",
+"fr": "Déplacé vers {x}."
+},
+"text": {
+"ca": "text",
+"es": "texto",
+"fr": "texte"
+},
+"{n} button": {
+"ca": "{n} botó",
+"es": "{n} botón",
+"fr": "{n} bouton"
+},
+"{n} buttons": {
+"ca": "{n} botons",
+"es": "{n} botones",
+"fr": "{n} boutons"
+},
+"Sofa": {
+"ca": "Sofà",
+"es": "Sofá",
+"fr": "Canapé"
+},
+"Desk": {
+"ca": "Escriptori",
+"es": "Escritorio",
+"fr": "Bureau"
+},
+"Washing machine": {
+"ca": "Rentadora",
+"es": "Lavadora",
+"fr": "Lave-linge"
+},
+"Bed": {
+"ca": "Llit",
+"es": "Cama",
+"fr": "Lit"
+},
+"Bin": {
+"ca": "Cubell",
+"es": "Cubo",
+"fr": "Poubelle"
+},
+"Drop": {
+"ca": "Gota",
+"es": "Gota",
+"fr": "Goutte"
+},
+"Thermometer": {
+"ca": "Termòmetre",
+"es": "Termómetro",
+"fr": "Thermomètre"
+},
+"Flame": {
+"ca": "Flama",
+"es": "Llama",
+"fr": "Flamme"
+},
+"Box": {
+"ca": "Caixa",
+"es": "Caja",
+"fr": "Boîte"
+},
+"Key": {
+"ca": "Clau",
+"es": "Llave",
+"fr": "Clé"
+},
+"Car": {
+"ca": "Cotxe",
+"es": "Coche",
+"fr": "Voiture"
+},
+"Wine": {
+"ca": "Granat",
+"es": "Granate",
+"fr": "Bordeaux"
+},
+"Dark": {
+"ca": "Fosc",
+"es": "Oscuro",
+"fr": "Foncé"
 }
 }

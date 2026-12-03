@@ -12,9 +12,19 @@ export const paragraphs = s => s.split(/\n\s*\n/);
 export const directionsTo = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 // A text that says something: a string, or a text in several languages with words in at least one.
 const said = x => typeof x === 'string' ? !!x.trim() : !!x && typeof x === 'object' && Object.values(x).some(v => typeof v === 'string' && !!v.trim());
+// The tones a row can take (README.md, rule 22), as the editor offers them: each has its colour in app.css (--tone-<k>,
+// yellow as --tone-taxi, ink as --ink) and in every colour world (engine/src/worlds.js). purple and pink are left out: in
+// app.css they are ink and green again, so a host would see the same swatch twice.
+export const TONES = ['blue', 'green', 'red', 'orange', 'yellow', 'wine', 'ink'];
+// A part's button to another page of the guide ("#s/<id>") is drawn only while that page is live: a section switched off
+// later leaves no dead button (README.md, rule 23). The directions to the house always. on(id): is that section live;
+// without it, every button counts.
+export const sectionOf = l => (l && typeof l.href === 'string' && (l.href.match(/^#s\/([^/?#]+)$/) || [])[1]) || null;
+export const linksOn = (b, on) => ((b && b.links) || []).filter(l => !!l && (!!l.dir || !on || !sectionOf(l) || !!on(sectionOf(l))));
 // Guests see a part only when it has words of its own: a text, a line or a button. Photos alone, or only the line under
-// the title, do not make a part (README.md, rule 11): the house page shows the photos.
-export const partShown = (b, house) => !!b && (said(b.body) || (b.items || []).some(said) || (b.links || []).length > 0 || stayTimes(b, house).length > 0);
+// the title, do not make a part (README.md, rule 11): the house page shows the photos. A button to a page that is off
+// does not count (on, as linksOn).
+export const partShown = (b, house, on) => !!b && (said(b.body) || (b.items || []).some(said) || linksOn(b, on).length > 0 || stayTimes(b, house).length > 0);
 // The times of the stay live once, in the house's own facts (content/house.json: checkin, checkout): Home's Check-out fact
 // and the part whose id is "checkout" both read them, so they can never disagree (README.md, rule 14). The part starts
 // with them: [['checkin', '15:00'], ['checkout', '11:00']], those the house has.
