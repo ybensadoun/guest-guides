@@ -255,6 +255,11 @@ assert _cm and 'export const GROUPS' in _cm.group(1) and 'export function groupA
 ENG_DATA+='const CG = (() => {\n'+_re.sub(r'(?m)^export ','',_cm.group(1))+'return { groupKey, GROUPS, groupAt };\n})();\n'
 _CGW=_re.compile(r'^(c_[a-z]+|dutyPharmacies|reportOnline)$')
 ENG_DATA+='const CG_W = '+_jsn.dumps({l: {k: v for k, v in _eng('i18n/'+l+'.json').items() if _CGW.match(k)} for l in ('en','es','fr','ca','de','nl')},ensure_ascii=False,separators=(',',':'))+';\n'
+# A guide's own lines (3 Dec 2026, Yohann: "Move to the gaps"): the engine's line under a section's title (<labelKey>Lead,
+# views/section.js) and the big map's name read aloud (mapLabel, modules/map/view.js), in the six languages of a guide: what
+# guests see while the host writes none, the placeholder of the editor's field (editor.js olHTML).
+_OLW=_re.compile(r'^(\w+Lead|mapLabel)$')
+ENG_DATA+='const OL_W = '+_jsn.dumps({l: {k: v for k, v in _eng('i18n/'+l+'.json').items() if _OLW.match(k)} for l in ('en','es','fr','ca','de','nl')},ensure_ascii=False,separators=(',',':'))+';\n'
 # Public transport stops (engine/src/modules/transport/stops.js): the editor's "Near your house" and its search. Its one
 # import is pick.js, pasted above.
 _ssrc=open(__import__('os').path.join(_MD,'transport','stops.js'),encoding='utf-8').read()

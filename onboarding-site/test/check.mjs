@@ -243,7 +243,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5534,6 +5534,128 @@ async function gHomeCards() {
     await p.screenshot({ path: join(SH, 'guest-card-page-360-de.png'), fullPage: true });
     ok('home cards, the guest\'s pages: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
+}
+
+// ---- A guide's own lines (3 Dec 2026, the audit's gap 5; editor.js olHTML, engine/src/modules/README.md "A guide's own
+// lines"): the line under a section's title in Eat and drink, Attractions, Local events and House guide, the map's name read
+// aloud in Name and languages. Ca La Kimberly's own lines are in their fields; a guide with none has one quiet "+" per step,
+// which opens the field with the engine's line as its placeholder (in the language being edited); a line typed goes into
+// every language of the guide still without words of its own, emptied it leaves them (the engine's line back, never an empty
+// one), and a language with its own words keeps them. Nothing overlaps at 1280 px in English and at 360 px in French and
+// Catalan. Then a guest's pages in German at 360 px of a guide whose i18n holds the lines: shown where Ca La Kimberly shows
+// its own; without them, the engine's. Saves are answered here and kept in memory: nothing reaches the database. Pictures in
+// shots/own-lines/.
+async function gOwnLines() {
+  const SH = join(SHOTS, 'own-lines'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'];
+  const ENG = Object.fromEntries(L.map(l => [l, JSON.parse(readFileSync(join(ROOT, `engine/src/i18n/${l}.json`), 'utf8'))]));
+  const STEPS = [['restaurants', 'barsRestaurantsLead'], ['todo', 'whatToDoLead'], ['events', 'eventsLead'], ['howto', 'houseGuideLead'], ['guide', 'mapLabel']];
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const bare = JSON.parse(JSON.stringify(base)); for (const l of L) for (const [, k] of STEPS) delete (bare.content.i18n[l] || {})[k];
+  const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+    if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+    const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  const ol = p => p.evaluate(() => { const b = document.querySelector('.edz .cm-ol'); if (!b) return null; const f = b.querySelector('[data-ol]'), a = b.querySelector('[data-oladd]');
+    return { field: f ? { k: f.dataset.ol, v: f.value, ph: f.placeholder, focus: document.activeElement === f } : null, add: a ? a.dataset.oladd : null, label: (b.querySelector('label') || {}).textContent || '', btn: a ? a.textContent : '' }; });
+  const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [], box = document.querySelector('.edz .cm-ol');
+    if (!box) return { bad: ['no own line'], wide: false };
+    const kids = [...box.children].filter(e => e.getClientRects().length).map(e => [e, e.getBoundingClientRect()]), br = box.getBoundingClientRect(), nx = box.nextElementSibling, pv = box.previousElementSibling;
+    for (const [i, [e, r]] of kids.entries()) { for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`); if (r.right > br.right + 1 || r.left < br.left - 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const s of [nx, pv]) if (s && s.getClientRects().length && hit(br, s.getBoundingClientRect())) bad.push('touches ' + (s.className || s.tagName));
+    for (const e of box.querySelectorAll('label, .btn, .hint')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    for (const e of box.querySelectorAll('.btn')) { const rg = document.createRange(); rg.selectNodeContents(e.lastChild); const tops = [...rg.getClientRects()].map(r => r.top); if (tops.length && Math.max(...tops) - Math.min(...tops) > 4) bad.push('two lines: ' + e.textContent); }
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
+    const tag = `own lines, ${w} ${lang}`;
+    // Ca La Kimberly as it is: its own lines in their fields, the engine's as placeholders; House guide (no line of its own): the "+".
+    { const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }); await noPics(ctx);
+      let last = null;
+      await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+        if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+        return route.fallback(); });
+      await p.goto(`http://editor.test/?lang=${lang}#restaurants`); await ready(p); await settle(p, 900);
+      const EL = await p.$eval('#c_lang', e => e.value).catch(() => 'en'), I = base.content.i18n;
+      for (const [step, k] of STEPS) { await go(p, '#' + step); const o = await ol(p), own = (I[EL] || {})[k];
+        ok(`${tag}: ${step} ${own ? `shows the guide's own ${k} in its field, the engine's as placeholder` : `has no ${k} of its own: one "+" button, no field`}`,
+          o && (own ? o.field && o.field.k === k && o.field.v === own && o.field.ph === ENG[EL][k] && !o.add : !o.field && o.add === k), JSON.stringify(o)); }
+      await go(p, '#restaurants'); await p.$eval('.edz .cm-ol', e => e.scrollIntoView({ block: 'center' }));
+      if (w === 1280 || lang !== 'en') await p.screenshot({ path: join(SH, `editor-eat-ca-la-kimberly-${w}-${lang}.png`) });
+      const c0 = await clear(p); ok(`${tag}: Eat and drink with its own line: nothing overlaps, no word cut, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+      if (w === 1280) {   // emptied in the language being edited: that language gets the engine's line back, the others keep their own words
+        await p.fill('[data-ol="barsRestaurantsLead"]', ''); await settle(p, 2500);
+        const now = (last || { content: base.content }).content.i18n, kept = L.filter(l => l !== EL).every(l => now[l].barsRestaurantsLead === I[l].barsRestaurantsLead);
+        ok(`${tag}: Ca La Kimberly's line emptied in ${EL}: gone from ${EL}, every other language keeps its own words`, !('barsRestaurantsLead' in now[EL]) && kept, JSON.stringify(L.map(l => [l, now[l].barsRestaurantsLead])));
+      }
+      ok(`${tag}: no page errors (Ca La Kimberly)`, !errors.length, errors.join(' | '));
+      await ctx.close(); }
+    // A guide with none: the "+" in each step; opened, typed, emptied.
+    { const { ctx, p, errors } = await open(browser, bare, w, h, { 'porta-lang-v1': lang }); await noPics(ctx);
+      let last = null;
+      await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+        if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; else if ('draft' in j && !j.draft) last = null; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+        return route.fallback(); });
+      await p.goto(`http://editor.test/?lang=${lang}#guide`); await ready(p); await settle(p, 900);
+      const EL = await p.$eval('#c_lang', e => e.value).catch(() => 'en'), I = () => (last || { content: bare.content }).content.i18n || {};
+      const adds = []; for (const [step, k] of STEPS) { await go(p, '#' + step); const o = await ol(p); adds.push([step, o && !o.field && o.add === k ? 'ok' : JSON.stringify(o)]); }
+      ok(`${tag}: a guide with no own lines: one "+" in each of Eat and drink, Attractions, Local events, House guide, Name and languages`, adds.every(x => x[1] === 'ok'), JSON.stringify(adds.filter(x => x[1] !== 'ok')));
+      await go(p, '#guide'); await p.$eval('.edz .cm-ol', e => e.scrollIntoView({ block: 'center' }));
+      const cg = await clear(p); ok(`${tag}: Name and languages, the map's "+": nothing overlaps, no word cut`, !cg.bad.length && !cg.wide, cg.bad.join(' | '));
+      await go(p, '#restaurants'); await p.$eval('.edz .cm-ol', e => e.scrollIntoView({ block: 'center' }));
+      if (w === 1280 || lang !== 'en') await (await p.$('.edz .cm-ol')).screenshot({ path: join(SH, `editor-plus-${w}-${lang}.png`) });
+      const c1 = await clear(p); ok(`${tag}: the "+" in Eat and drink: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
+      await p.click('[data-oladd="barsRestaurantsLead"]'); await settle(p, 300);
+      const o1 = await ol(p);
+      ok(`${tag}: "+" opens the field, ready to type, the engine's line in the language being edited as its placeholder`, o1 && o1.field && o1.field.focus && o1.field.v === '' && o1.field.ph === ENG[EL].barsRestaurantsLead && !o1.add, JSON.stringify(o1));
+      const typed = 'Tried and loved, all within a short drive.';
+      await p.fill('[data-ol="barsRestaurantsLead"]', typed); await settle(p, 2500);
+      const langs = (bare.content.site.languages || L), all = langs.map(l => (I()[l] || {}).barsRestaurantsLead);
+      ok(`${tag}: a line typed is the guide's own in every one of its languages (none had words of its own), the rest of its i18n untouched`, all.every(x => x === typed) && langs.every(l => cmpSame({ ...(I()[l] || {}), barsRestaurantsLead: undefined }, { ...(bare.content.i18n[l] || {}), barsRestaurantsLead: undefined })), JSON.stringify(all));
+      const pill = await p.$eval('#cmPill', e => e.className).catch(() => '');
+      ok(`${tag}: the step says Changed`, /\bchk\b/.test(pill), pill);
+      await (await p.$('.edz .cm-ol')).screenshot({ path: join(SH, `editor-field-${w}-${lang}.png`) });
+      const c2 = await clear(p); ok(`${tag}: the field with a line: nothing overlaps, no word cut, nothing wider than the screen`, !c2.bad.length && !c2.wide, c2.bad.join(' | '));
+      await p.fill('[data-ol="barsRestaurantsLead"]', ''); await settle(p, 2500);
+      const gone = langs.filter(l => 'barsRestaurantsLead' in (I()[l] || {}));
+      ok(`${tag}: emptied, the line leaves every language (guests get the engine's line back, never an empty one)`, !gone.length && langs.every(l => cmpSame(I()[l] || {}, bare.content.i18n[l] || {})), gone.join());
+      await go(p, '#todo'); await go(p, '#restaurants'); const o2 = await ol(p);
+      ok(`${tag}: back on the step, the emptied line is the "+" again`, o2 && !o2.field && o2.add === 'barsRestaurantsLead', JSON.stringify(o2));
+      if (w === 1280) {
+        // The map's name in Name and languages; a language with its own words keeps them when another is emptied.
+        await go(p, '#guide'); await p.click('[data-oladd="mapLabel"]'); await settle(p, 300);
+        const om = await ol(p); ok(`${tag}: Name and languages: the map's name opens with the engine's as placeholder`, om && om.field && om.field.k === 'mapLabel' && om.field.ph === ENG[EL].mapLabel, JSON.stringify(om));
+        await p.fill('[data-ol="mapLabel"]', 'Map of places around the test house'); await settle(p, 2500);
+        await (await p.$('.edz .cm-ol')).screenshot({ path: join(SH, `editor-map-name-${w}-${lang}.png`) });
+        const other = langs.find(l => l !== EL);
+        await p.selectOption('#c_lang', other); await settle(p, 600);
+        await p.fill('[data-ol="mapLabel"]', 'Own words in another language'); await settle(p, 2500);
+        const both = langs.map(l => (I()[l] || {}).mapLabel), ph = await p.$eval('[data-ol="mapLabel"]', e => e.placeholder);
+        await p.selectOption('#c_lang', EL); await settle(p, 600);
+        await p.fill('[data-ol="mapLabel"]', ''); await settle(p, 2500);
+        const after = langs.filter(l => 'mapLabel' in (I()[l] || {}));
+        ok(`${tag}: typed in another language (its placeholder the engine's in that language), every language follows while it still had the same words, as every text of the editor; emptied, none is left`, both.every(x => x === 'Own words in another language') && ph === ENG[other].mapLabel && !after.length, JSON.stringify({ both, ph, after }));
+      }
+      ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+      await ctx.close(); }
+  }
+  // A guest's pages in German at 360 px: a guide whose i18n holds the lines shows them where Ca La Kimberly shows its own
+  // (under the titles of Eat and drink, Things to do, Local events, the house guide; the big map's name); without them, the engine's.
+  const OWN = { barsRestaurantsLead: 'Unsere Lieblinge, alle nah am Haus.', whatToDoLead: 'Ausflüge und Strände, höchstens eine Stunde entfernt.', eventsLead: 'Feste und Märkte rund um das Testhaus.', houseGuideLead: 'Alles über das Testhaus.', mapLabel: 'Karte der Orte rund um das Testhaus' };
+  for (const [name, c, want] of [['with its own lines', (() => { const x = JSON.parse(JSON.stringify(bare.content)); x.i18n.de = { ...(x.i18n.de || {}), ...OWN }; return x; })(), OWN], ['with none', bare.content, Object.fromEntries(Object.keys(OWN).map(k => [k, ENG.de[k]]))]]) {
+    const { ctx, p, errors } = await open(browser, base, 360, 780); await noPics(ctx); await viewerOn(ctx);
+    await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: c, theme: base.theme, status: 'published' }]));
+    const got = {};
+    for (const [route, k] of [['#s/restaurants', 'barsRestaurantsLead'], ['#s/todo', 'whatToDoLead'], ['#s/events', 'eventsLead'], ['#s/message', 'houseGuideLead']]) {
+      await p.goto(`http://editor.test/${base.slug}?lang=de${route}`); await p.waitForSelector('#view h2.title', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+      got[k] = await p.$eval('#view .wrap > div > .lead', e => e.textContent).catch(() => null);
+      if (k === 'barsRestaurantsLead' && name === 'with its own lines') await p.screenshot({ path: join(SH, 'guest-eat-own-line-360-de.png') });
+    }
+    await p.goto(`http://editor.test/${base.slug}?lang=de#map`); await p.waitForSelector('#mapgl[aria-label]', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+    got.mapLabel = await p.$eval('#mapgl', e => e.getAttribute('aria-label')).catch(() => null);
+    ok(`own lines, a guest's pages in de at 360, a guide ${name}: ${name === 'with none' ? 'the engine\'s lines' : 'its own lines'} under the titles and as the map's name`, cmpSame(got, want), JSON.stringify(got));
+    ok(`own lines, a guest's pages (${name}): no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
 }
 
 // ---- Home page (the step "tiles", 15 Nov 2026): the board of the guide's Home (onboarding-site/src/board.js; its rules in

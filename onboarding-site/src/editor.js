@@ -3,7 +3,7 @@
    (groups, tiles, rail, bottom bar), but each step shows and changes the guide's own content and look.
    Changes save as a draft (guides.draft) that guests never see: Preview shows it to the host, "Publish changes"
    makes it live. Plan and rules: docs/plan-single-editor.md */
-const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false };
+const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false, olOpen: new Set() };
 const ED_LANGS = { en: 'English', es: 'Español', fr: 'Français', ca: 'Català', de: 'Deutsch', nl: 'Nederlands' };
 const ED_DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
 const ED_FONTS = [['jost', 'Jost'], ['inter', 'Inter'], ['cormorant-garamond', 'Cormorant Garamond'], ['dm-sans', 'DM Sans'], ['dm-serif-display', 'DM Serif Display', [400]], ['fraunces', 'Fraunces'], ['geist', 'Geist'], ['instrument-serif', 'Instrument Serif', [400]], ['nunito', 'Nunito'], ['outfit', 'Outfit'], ['space-grotesk', 'Space Grotesk'], ['bricolage-grotesque', 'Bricolage Grotesque']];
@@ -31,7 +31,7 @@ const cmW = () => ({ content: CM.g.content, theme: CM.g.theme });
 // change to publish (the draft still keeps it: cmSave compares the whole; the monthly check reads ok in either copy).
 const cmNoLook = x => Array.isArray(x) ? x.map(cmNoLook) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k, v]) => !(k === 'look' && v && Array.isArray(v.why))).map(([k, v]) => [k, cmNoLook(v)])) : x;
 const cmSameShown = (a, b) => cmSame(cmNoLook(a), cmNoLook(b));
-const cmChanged = m => m.paths.some(p => { const q = edPath(p); return !cmSameShown(edGet(cmW(), q), edGet(CM.live, q)); });
+const cmChanged = m => cmPathsOf(m).some(p => { const q = edPath(p); return !cmSameShown(edGet(cmW(), q), edGet(CM.live, q)); });
 const cmDirty = () => !cmSameShown(cmW(), CM.live);
 const cmLive = () => CM.g.status === 'published';
 const cmOnSec = id => ((edC().site || {}).modules || {})[id] !== false;
@@ -929,6 +929,44 @@ function cmSections(c) {
   if (!ids.includes('map')) ids.push('map');
   const m = (c.site || {}).modules || {}, onNow = id => id === 'nightlife' && !night ? m[id] === true : m[id] !== false;
   return `<div class="mods">${ids.map(id => { const [n, d] = ED_SEC[id] || [id, '']; return `<label class="mod"><input type="checkbox" data-cmod="${esc(id)}"${onNow(id) ? ' checked' : ''}><div class="box"><span class="tick" aria-hidden="true">✓</span><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div></label>`; }).join('')}</div>`;
+}
+/* --- The guide's own lines (3 Dec 2026, the audit's gap 5, Yohann: "Move to the gaps"): a guide's i18n may hold its own
+   words for a few of the engine's lines (content.i18n.<lang>.<key>, over engine/src/i18n, as engine/src/i18n.js reads them).
+   Two of them are the host's to write here, each in its own step, optional, one quiet "+" until it holds something:
+   - the line under a section's title (<labelKey>Lead, views/section.js sectionFrame), in the step of that section, for the
+     kinds whose page sectionFrame draws with no line of their own (a list of places, Local events, the house guide); its key
+     is the guide's own section row's labelKey, never a section's id or a guide's name;
+   - the big map's name, read aloud by a screen reader and shown nowhere (mapLabel, modules/map/view.js), in Name and
+     languages: the map has no step of its own, and it is a name like the guide's and the house's.
+   Typed: as edEdit writes a text, into the language being edited and every language still holding the same words or none.
+   Emptied: the key leaves every language where it was those words, so guests get the engine's line back (never an empty
+   one). The engine's line, in the language being edited, is the field's placeholder (OL_W, pasted by build.py; translate="no":
+   the guide's words, never put into the maker's language). Rules: engine/src/modules/README.md, "A guide's own lines". --- */
+const OL_KINDS = new Set(['spots', 'events', 'info']);
+function olKeyOf(m) {
+  if (m.id === 'guide') return cmOnSec('map') ? 'mapLabel' : '';
+  const r = m.sec && cmSecRow(edC(), m.sec);
+  return r && OL_KINDS.has(r.kind) && r.labelKey ? r.labelKey + 'Lead' : '';
+}
+const cmPathsOf = m => { const k = olKeyOf(m); return k ? [...m.paths, ...Object.keys(ED_LANGS).map(l => `content/i18n/${l}/${k}`)] : m.paths; };
+const olOwn = (k, l) => { const x = ((edC().i18n || {})[l] || {})[k]; return typeof x === 'string' ? x : ''; };
+const olEng = k => ((OL_W[CM.lang] || {})[k]) || OL_W.en[k] || '';
+function olHTML(m) {
+  const k = olKeyOf(m); if (!k) return '';
+  const map = k === 'mapLabel', id = 'c_ol_' + k;
+  if (!CM.olOpen.has(k) && !edLangs().some(l => olOwn(k, l).trim())) return `<div class="cm-ol"><button class="btn small" type="button" data-oladd="${esc(k)}"><span aria-hidden="true">+ </span>${map ? 'A name for the map' : 'Your own line under the title'}</button></div>`;
+  return `<div class="f full cm-ol"><label for="${id}">${map ? 'Name of the map, read aloud' : 'Line under the page title'}</label><p class="hint">${map ? 'Guests who use a screen reader hear it on the big map. It is not shown on the page. Leave it empty and they hear the name in grey.' : 'Leave it empty and guests see the line in grey.'}</p>
+    <textarea id="${id}" data-ol="${esc(k)}" rows="2" translate="no" placeholder="${esc(olEng(k))}">${esc(olOwn(k, CM.lang))}</textarea></div>`;
+}
+function olEdit(t) {
+  const k = t.dataset.ol, val = t.value, I = edC().i18n = edC().i18n || {}, shown = olOwn(k, CM.lang), keep = val.trim() !== '';
+  for (const l of new Set([CM.lang, ...edLangs()])) {
+    const o = I[l] || (keep ? (I[l] = {}) : null); if (!o) continue;
+    if (l !== CM.lang && !(olOwn(k, l) === shown || olOwn(k, l) === '')) continue;   // a language with words of its own keeps them
+    if (keep) o[k] = val; else delete o[k];
+  }
+  if (!keep) CM.olOpen.delete(k);   // emptied: the "+" again on the next drawing of the step
+  cmQueue();
 }
 function cmHousePage(c) {
   const hp = c.files['house-page'], P = 'files/house-page';
@@ -2560,7 +2598,7 @@ function cmStepHTML(m) {
   const ch = cmChanged(m), langs = edLangs();
   return `<div class="split has-phone">${railHTML(m.id)}<div class="col">
     <section class="mhead" style="${tileVars(m)}"><div class="row1"><span class="pill ${ch ? 'chk' : cmNeeds(m) ? 'new' : 'done'}" id="cmPill">${esc(cmPillText(ch, m))}</span></div><h1>${esc(m.title)}</h1><p>${esc(m.lead)}</p></section>
-    <section class="card">${m.lang && langs.length > 1 ? cmLangBar(langs) : ''}<div class="edz">${m.body(edC())}</div>
+    <section class="card">${m.lang && langs.length > 1 ? cmLangBar(langs) : ''}<div class="edz">${m.id === 'guide' ? m.body(edC()) + olHTML(m) : olHTML(m) + m.body(edC())}</div>
       <div class="foot"><p class="todo" id="cmFoot">${esc(cmFootText())}</p><div class="row"><a class="btn small" href="${esc(cmPreviewUrl())}" target="_blank" rel="noopener" data-cpreview>${I.eye}Preview</a><a class="btn small primary" href="#publish" id="cmGoPub"${cmDirty() && !CM.fd ? '' : ' hidden'}>Review and publish</a></div></div></section></div>${cmPhoneHTML(m.id)}</div>`;
 }
 function cmPublishHTML() {
@@ -2971,7 +3009,8 @@ document.addEventListener('input', e => {
   const t = e.target; if (!inEd(t)) return;
   if (t.dataset.cslug !== undefined) return edSlugInput(t);   // a first draft's web address
   if (t.dataset.fdk) return fdKnownInput(t);   // a first draft: arrival or local tips, into the house guide and the answers
-  if (t.dataset.fdplace) return fdPlaceInput(t);   // a first draft: the town or the region
+  if (t.dataset.fdplace) return fdPlaceInput(t);
+  if (t.dataset.ol) return olEdit(t);   // a guide's own line (olHTML)   // a first draft: the town or the region
   if (t.dataset.cprice) return plPrice(t);
   if (t.dataset.ckq !== undefined) return kFilter(t);   // a kind grid's search: filters in place, nothing saved, no redraw
   if (t.dataset.rubbin) { rubBinUse(t); edEdit(t); return rubBinWords(t); }   // a kind's bin named: the bin exists, the kind goes in it, and a bin typed with its article is kept in the guide's three ways
@@ -3082,6 +3121,7 @@ document.addEventListener('click', e => {
   if (d.addtile) { edAddTile(d.addtile); return done(); }
   if (d.cpin) { cmPin(d.cpin); return done(); }
   if (d.qfirst) { qfFirst(d.qfirst, d.sec); return done(); }   // a card shown first in a list (cTile)
+  if (d.oladd) { CM.olOpen.add(d.oladd); render(); const x = document.getElementById('c_ol_' + d.oladd); if (x) x.focus(); return; }   // a guide's own line: its field, ready to type (olHTML)
   if (d.qfadd) { const it = edGet(edC(), edPath(d.qfadd)), m = QF_MORE.find(x => x[0] === d.k); if (it && m && !(d.k in it)) { it[d.k] = m[2](); done(); const x = document.getElementById(cmId(d.qfadd + '/' + (d.k === 'alt' ? 'alt/0/name' : d.k))); if (x) x.focus(); } return; }   // an optional field of a card (cTile)
   if (d.evreach !== undefined) { if ((evAuto().reach === 'city') !== (d.evreach === 'city')) cmEvAutoSet({ reach: d.evreach === 'city' ? 'city' : 'car' }); return; }
   if (d.evauto !== undefined) { const on = !evAuto().on; cmEvAutoSet({ on, skip: evAuto().skip || [], want: evAuto().want || [] }).then(() => { if (on && !evAuto().last) cmEvRun(); }); return; }
