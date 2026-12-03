@@ -46,8 +46,8 @@ const cmLen = p => (edGet(edC(), edPath(p)) || []).length;
 /* --- The steps once the guide exists: same groups, colours and shapes as the onboarding steps --- */
 const CSTEPS = [
   { id: 'guide', group: 'basics', title: 'Name and languages', sub: 'What guests see', icon: 'tag', tc: 'var(--sun)', ti: '#1b1407', sh: 'var(--tomato)', shape: 'half', lang: true,
-    lead: 'The name on the guide and on guests’ phones, the text under a shared link and the languages.',
-    paths: ['content/site/name', 'content/site/description', 'content/site/shareDescription', 'content/site/languages', 'content/files/house/name', 'content/files/house/listing'], body: c => cmGuide(c) },
+    lead: 'The name on the guide and on guests’ phones, what a shared link shows and the languages.',
+    paths: ['content/site/name', 'content/site/description', 'content/site/shareDescription', 'content/site/shareImage', 'content/site/languages', 'content/files/house/name', 'content/files/house/listing'], body: c => cmGuide(c) },
   { id: 'look', group: 'basics', title: 'The look', sub: 'Logo, cover, colours', icon: 'eye', tc: 'var(--tomato)', sh: 'var(--ink)', shape: 'tri',
     lead: 'Three steps: your logo, the cover picture and the colours. Preview shows the result before guests see it.',
     paths: ['theme', 'content/site/theme', 'content/site/logo', 'content/site/icons', 'content/files/house/cover', 'content/files/house/photo'], body: c => cmLook(c) },
@@ -786,12 +786,48 @@ function cmGuide(c) {
   const s = c.site || {}, h = (c.files || {}).house || {}, langs = edLangs();
   return `<div class="grid">${cf('Guide name', 'site/name', s.name, { hint: 'The title of the guide, and the app name on guests’ phones.' })}${CM.fd ? edSlugHTML() : ''}${cf('House name on the cover', 'files/house/name', h.name)}${CM.fd ? fdPlaceHTML() : ''}
     ${cf('Text under the link when you share it', s.shareDescription != null ? 'site/shareDescription' : 'site/description', s.shareDescription != null ? s.shareDescription : s.description, { long: true, rows: 2 })}
+    ${shHTML(c)}
     ${'listing' in h || !(c.files || {})['house-page'] ? cf('Your listing link', 'files/house/listing', h.listing || '', { type: 'url' }) : ''}</div>
     <div class="f full"><span class="lab">Languages</span><p class="hint">The guide opens in the guest’s phone language when it can. The first one is the main language.</p>
     <div class="chips">${Object.entries(ED_LANGS).map(([k, n]) => { const on = langs.includes(k), miss = on ? edMissing(k) : 0; return `<label class="chip"><input type="checkbox" data-clang="${k}"${on ? ' checked' : ''}${k === langs[0] ? ' disabled' : ''}><span>${n}${k === langs[0] ? ' (main)' : ''}${miss ? ` · ${miss} to translate` : ''}</span></label>`; }).join('')}</div>
     ${CM.fd ? '<p class="hint">Finishing your guide translates it into the languages you tick.</p></div>' : `<div class="cm-row"><button class="btn small" type="button" data-translate${CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? ' disabled' : ''}>Translate missing texts</button><span class="hint" id="edJob">${esc(CM.trDone || '')}</span></div>
     ${CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? progBar('tr', 'Translation') : ''}
     <p class="hint">Usually takes a few minutes. Until a text is translated, guests see it in the main language. The translations arrive as changes you preview and publish.</p></div>`}`;
+}
+// The picture a shared link shows (3 Dec 2026, the audit's gap 8; engine/src/modules/look/README.md rule 15): site.shareImage,
+// read by the build (engine/site.config.js, og:image) and, for a guide of the maker, by the link-preview edge function
+// (netlify/edge-functions/guide-preview.js), both falling back to the logo. Here, beside the text under the link, so that the
+// card shows the whole link as a chat app does (picture, name, text, address) and follows the typing. The choice: the cover
+// photo, the logo, or a picture of the host's (the editor's upload); what the guide has is shown picked, so a guide written by
+// hand keeps its own picture until the host picks another. A cover or logo that changes takes the link's picture with it when
+// the link showed that cover or logo (shFollow).
+const shImg = (c = edC()) => { const s = c.site || {}; return s.shareImage || s.logo || ''; };
+function shKind(c = edC()) { const s = c.site || {}, h = (c.files || {}).house || {}, img = shImg(c); return !img ? '' : h.photo && img === h.photo ? 'cover' : s.logo && img === s.logo ? 'logo' : 'own'; }
+function shHTML(c) {
+  const s = c.site || {}, h = (c.files || {}).house || {}, k = shKind(c), own = k === 'own' ? shImg(c) : CM.shOwn || '';
+  const opt = (id, src, name) => `<button type="button" class="cm-shopt" data-share="${id}" aria-pressed="${k === id}"><img src="${esc(edImg(src))}" alt="" loading="lazy"><span>${esc(name)}</span></button>`;
+  const opts = [h.photo ? opt('cover', h.photo, 'Cover photo') : '', s.logo ? opt('logo', s.logo, 'Logo') : '', own ? opt('own', own, 'Your picture') : ''].join('');
+  return `<div class="f full cm-share"><span class="lab" id="l_share">Picture when you share the link</span>
+    <div class="cm-shopts" role="group" aria-labelledby="l_share">${opts}<label class="btn small cm-file"><input class="sr" type="file" accept="image/*" data-phset="site/shareImage" data-kind="share">Upload a picture</label></div>
+    <p class="hint">How a messaging app shows your link:</p><div id="cmShCard">${shCardHTML(c)}</div></div>`;
+}
+function shCardHTML(c = edC()) {
+  const s = c.site || {}, img = shImg(c), text = s.shareDescription != null ? s.shareDescription : s.description || '';
+  return `<div class="cm-shcard" translate="no">${img ? `<img src="${esc(edImg(img))}" alt="">` : ''}<div><b>${esc(s.name || '')}</b>${text ? `<span>${esc(text)}</span>` : ''}<small>${esc(cmLiveUrl().replace(/^https?:\/\//, ''))}</small></div></div>`;
+}
+const shCardSync = () => { const e = document.getElementById('cmShCard'); if (e) e.innerHTML = shCardHTML(); };
+function shPick(id) {
+  const c = edC(), s = c.site = c.site || {}, h = (c.files || {}).house || {}, was = shKind(c);
+  if (was === 'own' && id !== 'own') CM.shOwn = shImg(c);
+  const to = id === 'cover' ? h.photo : id === 'logo' ? s.logo : CM.shOwn;
+  if (to) s.shareImage = to;
+}
+// A cover or a logo replaced (from: the file it was): the link showing it shows the new one; a logo removed (to empty): the
+// link shows the cover photo when there is one, else keeps its picture (the build's file stays in the guide's storage).
+function shFollow(from, to) {
+  const s = edC().site || {}, h = (edC().files || {}).house || {};
+  if (!from || s.shareImage !== from) return;
+  if (to) s.shareImage = to; else if (h.photo && h.photo !== from) s.shareImage = h.photo;
 }
 // The web address of a first draft (Name and languages, only there: a built guide keeps its address): seen and changed while it
 // is a draft, by the builder's own rule (runtime.js slugNoteHTML: the database says whether it is free, slug_check, with up to
@@ -845,6 +881,41 @@ function edCoverMade(path) {
   const s = edC().site = edC().site || {}, th = s.theme = s.theme || {};
   if (edArt(path)) th.coverMade = 'ai'; else delete th.coverMade;
 }
+// Which part of the cover photo shows (3 Dec 2026, the audit's gap 8; engine/src/modules/look/README.md rule 16): the point
+// guests' Home centres the photo on (content/files/house photoPos, "x% y%", the engine's object-position; none: the
+// engine's 50% 60%). The whole photo with the point on it; a tap or a drag puts the point there, the arrow keys move it by
+// 5 (Shift: 1); beside it the photo in the shape of Home's welcome card, as guests see it. Nothing is written until the host
+// moves the point.
+const CROP_DEF = [50, 60];
+function cropOf(h) { const m = String(h.photoPos || '').match(/^\s*(-?\d+(?:\.\d+)?)%\s+(-?\d+(?:\.\d+)?)%\s*$/); return m ? [+m[1], +m[2]] : CROP_DEF; }
+function cropHTML(h) {
+  const [x, y] = cropOf(h), src = esc(edImg(h.photo));
+  return `<div class="cm-crop"><span class="lab" id="l_crop">Which part of the photo shows</span><p class="hint">Tap the photo where its centre should be, or drag the point.</p>
+    <div class="cm-cropw"><div class="cm-croppic" data-crop><img src="${src}" alt="" draggable="false"><button type="button" class="cm-cropdot" data-cropdot aria-label="Centre of the photo: the arrow keys move it" style="left:${x}%;top:${y}%"></button></div>
+    <figure class="cm-cropres"><div><img src="${src}" alt="" style="object-position:${x}% ${y}%"></div><figcaption class="hint">On your home page</figcaption></figure></div></div>`;
+}
+function cropSet(x, y) {
+  const r = v => Math.round(Math.min(100, Math.max(0, v))), pos = `${r(x)}% ${r(y)}%`, h = edF().house = edF().house || {};
+  if (h.photoPos === pos) return;
+  h.photoPos = pos;
+  const d = document.querySelector('[data-cropdot]'), im = document.querySelector('.cm-cropres img');
+  if (d) { d.style.left = r(x) + '%'; d.style.top = r(y) + '%'; }
+  if (im) im.style.objectPosition = pos;
+  cmQueue();
+}
+const cropAt = (box, e) => { const b = box.querySelector('img').getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 100, (e.clientY - b.top) / b.height * 100]; };
+document.addEventListener('pointerdown', e => {
+  const box = CM.on && e.target.closest && e.target.closest('[data-crop]'); if (!box) return;
+  e.preventDefault(); const dot = box.querySelector('[data-cropdot]'); if (dot) dot.focus({ preventScroll: true });
+  cropSet(...cropAt(box, e));
+  const mv = ev => cropSet(...cropAt(box, ev)), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+document.addEventListener('keydown', e => {
+  if (!CM.on || !e.target.dataset || e.target.dataset.cropdot === undefined) return;
+  const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!k) return;
+  e.preventDefault(); const [x, y] = cropOf(edF().house || {}), n = e.shiftKey ? 1 : 5; cropSet(x + k[0] * n, y + k[1] * n);
+});
 // The look, in three steps: logo, cover picture (one of the guide's photos, an upload, drawn from the colours, or an
 // artistic version of a photo), colours (a row of small phones, one per colour world, as in the builder: theme.world).
 // Fine-tuning a colour and the fonts are optional, folded away.
@@ -864,6 +935,7 @@ function cmLook(c) {
     <div class="f full"><span class="lab">${n(2)}Cover picture</span><p class="hint">Pick one of your photos, upload a picture, or let us draw an artistic version of your cover photo.</p>
       ${pics.length ? `<div class="cm-pics">${(CM.allPics ? pics : pics.slice(0, 6)).map(p => `<button type="button" class="cm-pic" data-coverpic="${esc(p)}" aria-pressed="${edCoverPhoto(h) && h.photo === p}" aria-label="Use this photo as the cover"><img src="${esc(edImg(p))}" alt="" loading="lazy"></button>`).join('')}</div>${pics.length > 6 && !CM.allPics ? `<button class="btn small cm-allpics" type="button" data-allpics>Show all ${pics.length} photos</button>` : ''}` : ''}
       <div class="cm-row"><label class="btn small cm-file"><input class="sr" type="file" accept="image/*" data-phset="files/house/photo">Upload a picture</label><button class="btn small" type="button" data-cover="themed" aria-pressed="${!edCoverPhoto(h)}">Drawn from the colours</button></div>
+      ${edCoverPhoto(h) ? cropHTML(h) : ''}
       ${h.photo ? `<div class="cm-art"><div class="cm-arthd"><img src="${esc(edImg(h.photo))}" alt=""><span><b>An artistic version of this photo</b><small>“Do it for me” makes an artistic rendering of the house, in the photo’s own colours.</small></span></div>
         <div class="cm-row"><button class="btn small primary" type="button" data-art="auto"${busy ? ' disabled' : ''}>Do it for me</button><button class="btn small" type="button" data-art="words"${busy ? ' disabled' : ''}>With my own words</button></div>
         ${CM.artWords != null ? `<div class="f full"><label for="c_artw">How should it look?</label><textarea id="c_artw" rows="2" placeholder="A watercolour in soft blues, like an old travel poster">${esc(CM.artWords)}</textarea><div class="cm-row"><button class="btn small primary" type="button" data-art="draw"${busy ? ' disabled' : ''}>Draw it</button></div></div>` : ''}
@@ -2955,7 +3027,7 @@ async function edIconsFrom(src, fit) {   // fit: 'contain' for a logo (never cut
 }
 async function edLogoRemove() {
   const s = edC().site, h = (edC().files || {}).house || {};
-  delete s.logo; delete s.icons; cmQueue(); render();
+  shFollow(s.logo, ''); delete s.logo; delete s.icons; cmQueue(); render();
   edWorldFollow('logo');   // the guide's colours came from the logo: back to Bauhaus
   if (h.photo) { try { s.icons = await edIconsFrom(edImg(h.photo), 'cover'); cmQueue(); } catch (e) { /* the build's icons stay */ } }
 }
@@ -2972,7 +3044,7 @@ async function edPhotoInput(t) {
     for (const f of files) {
       const name = await edUpload(f, t.dataset.kind);
       if (t.dataset.phadd) { const p = edPath(t.dataset.phadd); let a = edGet(edC(), p); if (!Array.isArray(a)) { edSet(edC(), p, []); a = edGet(edC(), p); } a.push(name); }
-      else { edSet(edC(), edPath(t.dataset.phset), name); if (t.dataset.phset === 'files/house/photo') { edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(name); edWorldFollow('cover'); } }
+      else { const was = edGet(edC(), edPath(t.dataset.phset)); edSet(edC(), edPath(t.dataset.phset), name); if (t.dataset.phset === 'files/house/photo' || t.dataset.phset === 'site/logo') shFollow(was, name); if (t.dataset.phset === 'files/house/photo') { edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(name); edWorldFollow('cover'); } }
       if (t.dataset.phset === 'site/logo') { setSave('busy', 'Making the icons for phones…'); edC().site.icons = await edIconsFrom(f, 'contain'); edWorldFollow('logo'); }
     }
     cmQueue(); render();
@@ -3078,6 +3150,7 @@ document.addEventListener('input', e => {
   if (t.dataset.cgtitle !== undefined && !t.value.trim()) { const g = edGet(edC(), edPath(t.dataset.p).slice(0, -1)); if (g) delete g.title; return cmQueue(); }   // a group's heading emptied: the guide's word comes back (Contacts, rule 12)
   if (t.dataset.i18nfill !== undefined && t.dataset.p) { const q = edPath(t.dataset.p), o = edGet(edC(), q); if (!o || typeof o !== 'object') edSet(edC(), q, L6('')); }   // a text the guide does not have yet: one for every language, as the typing fills them
   if (t.dataset.plopt !== undefined) { edEdit(t); return plOptGone(t); }   // a place's hours or price in words: emptied, the key goes
+  if (t.dataset.p && /^site\/(name|shareDescription|description)$/.test(t.dataset.p)) { edEdit(t); return shCardSync(); }   // the shared link's card follows the typing
   if (t.dataset.p) return edEdit(t);
   if (t.dataset.cfilter !== undefined) { const q = t.value.toLowerCase().trim(); t.closest('.edz').querySelectorAll('details.cmi').forEach(d => { d.hidden = !!q && !d.querySelector('summary').textContent.toLowerCase().includes(q); }); }
 });
@@ -3120,6 +3193,7 @@ document.addEventListener('click', e => {
   const done = () => { cmQueue(); render(); };
   if (d.cpreview !== undefined) return cmPreview(e, t);
   if (d.logodel !== undefined) return edLogoRemove();
+  if (d.share) { shPick(d.share); return done(); }   // the picture a shared link shows (shHTML)
   if (d.cpublish !== undefined) return cmPublish(t);
   if (d.cunpublish !== undefined) return cmUnpublish(t);
   if (d.cdiscard !== undefined) return cmDiscard(t);
@@ -3137,14 +3211,14 @@ document.addEventListener('click', e => {
   if (d.pfagain) { const it = edGet(edC(), edPath(d.pfagain)), j = it && CM.pf[it.id]; return pfStart(d.pfagain, (j && j.website) || ''); }
   if (d.cover) { edSet(edC(), ['files', 'house', 'cover'], d.cover); edCoverMade(d.cover === 'photo' ? ((edC().files || {}).house || {}).photo : ''); return done(); }
   if (d.allpics !== undefined) { CM.allPics = true; return render(); }
-  if (d.coverpic) { edSet(edC(), ['files', 'house', 'photo'], d.coverpic); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(d.coverpic); done(); return edWorldFollow('cover'); }
+  if (d.coverpic) { shFollow(((edC().files || {}).house || {}).photo, d.coverpic); edSet(edC(), ['files', 'house', 'photo'], d.coverpic); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(d.coverpic); done(); return edWorldFollow('cover'); }
   if (d.art) {
     const src = edImg(((edC().files || {}).house || {}).photo || '');
     if (d.art === 'words') { CM.artWords = CM.artWords || ''; render(); setTimeout(() => { const x = document.getElementById('c_artw'); if (x) x.focus(); }, 0); return; }
     if (d.art === 'draw') { const w = (document.getElementById('c_artw') || {}).value || ''; CM.artWords = w; return w.trim() ? artStart(src, w.trim()) : toast('Say how it should look first.'); }
     return artStart(src, d.art === 'again' ? CM.artLast : null);
   }
-  if (d.artuse !== undefined && CM.artRes) { edSet(edC(), ['files', 'house', 'photo'], CM.artRes.path); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(CM.artRes.path); CM.artRes = null; toast('Your new cover is set. Preview to see it.'); done(); return edWorldFollow('cover'); }
+  if (d.artuse !== undefined && CM.artRes) { shFollow(((edC().files || {}).house || {}).photo, CM.artRes.path); edSet(edC(), ['files', 'house', 'photo'], CM.artRes.path); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(CM.artRes.path); CM.artRes = null; toast('Your new cover is set. Preview to see it.'); done(); return edWorldFollow('cover'); }
   if (d.daytog && /^files\/garbage\/fractions\/\d+$/.test(d.daytog)) CM.rubHouse.add(d.daytog);   // a kind's days: it stays collected at the house, even with none ticked
   if (d.daytog) { const o = edGet(edC(), edPath(d.daytog)); if (o) { const s = new Set(o.days || []); s.has(d.d) ? s.delete(d.d) : s.add(d.d); o.days = ED_DAYS.map(x => x[0]).filter(x => s.has(x)); done(); } return; }
   if (d.cflag) { const it = edGet(edC(), edPath(d.cflag)); if (it) { const s = new Set(it.flags || []); s.has(d.f) ? s.delete(d.f) : s.add(d.f); it.flags = [...s]; done(); } return; }
@@ -3391,6 +3465,28 @@ function cmInit() {
 .cm-pic[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
 .cm-pic:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .btn[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.cm-crop{margin-top:16px}   /* which part of the cover shows (cropHTML) */
+.cm-cropw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:8px}
+@media (max-width:560px){.cm-cropw{grid-template-columns:minmax(0,1fr)}}
+.cm-croppic{position:relative;justify-self:start;width:fit-content;max-width:100%;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;line-height:0}
+.cm-croppic img{width:auto;height:auto;max-width:100%;max-height:240px;min-width:120px;display:block;border-radius:10px}   /* the photo at its own shape: the point is a share of it */
+.cm-cropdot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;padding:0;border-radius:50%;border:3px solid #fff;background:rgba(18,18,18,.35);box-shadow:0 0 0 2px #121212,0 2px 6px rgba(0,0,0,.4);cursor:grab}
+.cm-cropdot:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.cm-cropres{margin:0}
+.cm-cropres > div{aspect-ratio:328/155;border-radius:12px;overflow:hidden;background:var(--sunk)}
+.cm-cropres img{width:100%;height:100%;object-fit:cover;display:block}
+.cm-cropres figcaption{margin-top:6px}
+.cm-shopts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}   /* the picture a shared link shows (shHTML) */
+.cm-shopt{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+.cm-shopt img{width:36px;height:36px;border-radius:8px;object-fit:cover;display:block;background:var(--sunk)}
+.cm-shopt[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.cm-shopt:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.cm-shcard{display:flex;max-width:420px;border-radius:12px;overflow:hidden;background:#E7F5E9;border:1px solid #cfe5d3;margin-top:4px}
+.cm-shcard img{width:96px;min-height:96px;object-fit:cover;flex:none;display:block}
+.cm-shcard > div{display:flex;flex-direction:column;gap:2px;padding:9px 12px;min-width:0;font-size:13px;line-height:1.35;color:#121212}
+.cm-shcard b{font-size:14px}
+.cm-shcard span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cm-shcard small{color:#55605a;overflow-wrap:break-word}
 .cm-art{display:flex;flex-direction:column;gap:12px;margin-top:14px;padding:14px;border-radius:var(--r-s);background:var(--sunk)}
 .cm-arthd{display:flex;gap:12px;align-items:center}
 .cm-arthd img{flex:none;width:64px;height:48px;object-fit:cover;border-radius:8px}

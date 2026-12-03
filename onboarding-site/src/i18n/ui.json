@@ -10219,5 +10219,50 @@
 "ca": "N’escrius el nom.",
 "es": "Escribes su nombre.",
 "fr": "Vous écrivez son nom."
+},
+"The name on the guide and on guests’ phones, what a shared link shows and the languages.": {
+"ca": "El nom de la guia i als mòbils dels hostes, el que mostra un enllaç compartit i els idiomes.",
+"es": "El nombre en la guía y en los móviles de los huéspedes, lo que muestra un enlace compartido y los idiomas.",
+"fr": "Le nom du guide et sur le téléphone des voyageurs, ce qu’affiche un lien partagé et les langues."
+},
+"Picture when you share the link": {
+"ca": "Imatge quan comparteixes l’enllaç",
+"es": "Imagen cuando compartes el enlace",
+"fr": "Image quand vous partagez le lien"
+},
+"Cover photo": {
+"ca": "Foto de portada",
+"es": "Foto de portada",
+"fr": "Photo de couverture"
+},
+"Your picture": {
+"ca": "La teva imatge",
+"es": "Tu imagen",
+"fr": "Votre image"
+},
+"How a messaging app shows your link:": {
+"ca": "Així mostra el teu enllaç una app de missatges:",
+"es": "Así muestra tu enlace una app de mensajes:",
+"fr": "Voici comment une messagerie affiche votre lien :"
+},
+"Which part of the photo shows": {
+"ca": "Quina part de la foto es veu",
+"es": "Qué parte de la foto se ve",
+"fr": "Quelle partie de la photo s’affiche"
+},
+"Tap the photo where its centre should be, or drag the point.": {
+"ca": "Toca la foto on n’ha de quedar el centre, o arrossega el punt.",
+"es": "Toca la foto donde debe quedar su centro, o arrastra el punto.",
+"fr": "Touchez la photo là où doit être son centre, ou faites glisser le point."
+},
+"Centre of the photo: the arrow keys move it": {
+"ca": "Centre de la foto: les fletxes del teclat el mouen",
+"es": "Centro de la foto: las flechas del teclado lo mueven",
+"fr": "Centre de la photo : les flèches du clavier le déplacent"
+},
+"On your home page": {
+"ca": "A la teva pàgina d’inici",
+"es": "En tu página de inicio",
+"fr": "Sur votre page d’accueil"
 }
 }

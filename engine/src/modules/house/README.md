@@ -43,7 +43,8 @@ the move was checked pixel for pixel and byte for byte (the Wi-Fi sheet with its
 
 ## Its data
 
-- `content/house.json` (its `_doc`): `name`, `lat`, `lng` (offset on purpose), `photo`, `photoPos`, `cover`, `checkout`.
+- `content/house.json` (its `_doc`): `name`, `lat`, `lng` (offset on purpose), `photo`, `photoPos` (the point the cover
+  centres on, set by the host in The look since 3 Dec 2026: `../look/README.md` rule 16), `cover`, `checkout`.
   The Wi-Fi is not in it: `content.js` adds `HOUSE.wifi` from the private file (`{ password, networks: [{ ssid, label }] }`; `engine/scripts/run.js` writes it from `WIFI_JSON`; an old `qr` on a network is ignored). Ca La Kimberly's also has fields nothing reads
   (plan, F6).
 - `content/house-page.json` (its `_doc`), the section `{ "id": "house", "kind": "house", "file": "house-page" }`: `url`,
@@ -101,4 +102,3 @@ decision to take, one at a time:
 - The house page's words say Airbnb ("reviews on Airbnb", "All photos on Airbnb"); a guide from another listing site gets
   its own through the generator.
 - The facts' icons: pool, flame, desk and view only (`icons.js`); any other fact shows its words alone (rule 23).
-- The cover's crop (`photoPos`) is Ca La Kimberly's own; the maker always uses one (plan, D5).
