@@ -9929,5 +9929,135 @@
 "ca": "Fosc",
 "es": "Oscuro",
 "fr": "Foncé"
+},
+"Group heading": {
+"ca": "Títol del grup",
+"es": "Título del grupo",
+"fr": "Titre du groupe"
+},
+"Heading guests see": {
+"ca": "Títol que veuen els hostes",
+"es": "Título que ven los huéspedes",
+"fr": "Titre que voient les voyageurs"
+},
+"Empty it to go back to {x}.": {
+"ca": "Buida’l per tornar a {x}.",
+"es": "Vacíalo para volver a {x}.",
+"fr": "Videz-le pour revenir à {x}."
+},
+"No heading: guests see these contacts without one.": {
+"ca": "Sense títol: els hostes veuen aquests contactes sense cap títol.",
+"es": "Sin título: los huéspedes ven estos contactos sin ninguno.",
+"fr": "Sans titre : les voyageurs voient ces contacts sans titre."
+},
+"No contact yet: guests do not see this group until it has one.": {
+"ca": "Encara cap contacte: els hostes no veuen aquest grup fins que en tingui un.",
+"es": "Aún ningún contacto: los huéspedes no ven este grupo hasta que tenga uno.",
+"fr": "Aucun contact pour l’instant : les voyageurs ne voient ce groupe qu’une fois qu’il en a un."
+},
+"Sure? Its contacts go too. Tap again": {
+"ca": "Segur? Els seus contactes també s’esborren. Torna a tocar",
+"es": "¿Seguro? Sus contactos también se borran. Toca otra vez",
+"fr": "Vraiment ? Ses contacts partent aussi. Touchez à nouveau"
+},
+"Delete this group": {
+"ca": "Esborra aquest grup",
+"es": "Borra este grupo",
+"fr": "Supprimer ce groupe"
+},
+"This group stays: it holds the last contacts, and guests always find a number here.": {
+"ca": "Aquest grup es queda: té els últims contactes, i els hostes sempre hi troben un número.",
+"es": "Este grupo se queda: tiene los últimos contactos, y los huéspedes siempre encuentran aquí un número.",
+"fr": "Ce groupe reste : il contient les derniers contacts, et les voyageurs trouvent toujours un numéro ici."
+},
+"Tap a group to add it with its heading in every language. You can change it after.": {
+"ca": "Toca un grup per afegir-lo amb el títol en tots els idiomes. Després el pots canviar.",
+"es": "Toca un grupo para añadirlo con su título en todos los idiomas. Luego lo puedes cambiar.",
+"fr": "Touchez un groupe pour l’ajouter avec son titre dans toutes les langues. Vous pourrez le modifier ensuite."
+},
+"You type its heading.": {
+"ca": "N’escrius el títol.",
+"es": "Escribes su título.",
+"fr": "Vous écrivez son titre."
+},
+"Emergency number, hospital, poison line": {
+"ca": "Número d’emergències, hospital, toxicologia",
+"es": "Número de emergencias, hospital, toxicología",
+"fr": "Numéro d’urgence, hôpital, centre antipoison"
+},
+"Pharmacy, health centre, doctor": {
+"ca": "Farmàcia, centre de salut, metge",
+"es": "Farmacia, centro de salud, médico",
+"fr": "Pharmacie, centre de santé, médecin"
+},
+"Theft, lost papers, a breakdown": {
+"ca": "Robatori, documents perduts, una avaria",
+"es": "Robo, documentos perdidos, una avería",
+"fr": "Vol, papiers perdus, une panne"
+},
+"Town hall, power cuts, lost property": {
+"ca": "Ajuntament, talls de llum, objectes perduts",
+"es": "Ayuntamiento, cortes de luz, objetos perdidos",
+"fr": "Mairie, coupures de courant, objets trouvés"
+},
+"Public services only, never your own number.": {
+"ca": "Només serveis públics, mai el teu número.",
+"es": "Solo servicios públicos, nunca tu número.",
+"fr": "Uniquement des services publics, jamais votre propre numéro."
+},
+"+ Add a group": {
+"ca": "+ Afegeix un grup",
+"es": "+ Añade un grupo",
+"fr": "+ Ajouter un groupe"
+},
+"Move this group up": {
+"ca": "Puja aquest grup",
+"es": "Sube este grupo",
+"fr": "Monter ce groupe"
+},
+"Move this group down": {
+"ca": "Baixa aquest grup",
+"es": "Baja este grupo",
+"fr": "Descendre ce groupe"
+},
+"Guests read Open 24 h instead of opening hours.": {
+"ca": "Els hostes llegeixen «Obert 24 h» en lloc de l’horari.",
+"es": "Los huéspedes leen «Abierto 24 h» en lugar del horario.",
+"fr": "Les voyageurs lisent « Ouvert 24 h » au lieu des horaires."
+},
+"Another link": {
+"ca": "Un altre enllaç",
+"es": "Otro enlace",
+"fr": "Un autre lien"
+},
+"A page guests may need, like the pharmacies on duty. It shows beside Website.": {
+"ca": "Una pàgina que els hostes poden necessitar, com les farmàcies de guàrdia. Surt al costat de Web.",
+"es": "Una página que los huéspedes pueden necesitar, como las farmacias de guardia. Sale junto a Web.",
+"fr": "Une page utile aux voyageurs, comme les pharmacies de garde. Elle s’affiche à côté de Site web."
+},
+"Web address": {
+"ca": "Adreça web",
+"es": "Dirección web",
+"fr": "Adresse web"
+},
+"Its words": {
+"ca": "El text",
+"es": "El texto",
+"fr": "Son texte"
+},
+"Pharmacies on duty": {
+"ca": "Farmàcies de guàrdia",
+"es": "Farmacias de guardia",
+"fr": "Pharmacies de garde"
+},
+"Guests see this link once it has its words.": {
+"ca": "Els hostes veuen aquest enllaç quan té el text.",
+"es": "Los huéspedes ven este enlace cuando tiene su texto.",
+"fr": "Les voyageurs voient ce lien une fois qu’il a son texte."
+},
+"Guests see this link once it has a web address starting with https://.": {
+"ca": "Els hostes veuen aquest enllaç quan té una adreça web que comença per https://.",
+"es": "Los huéspedes ven este enlace cuando tiene una dirección web que empieza por https://.",
+"fr": "Les voyageurs voient ce lien une fois qu’il a une adresse web commençant par https://."
 }
 }

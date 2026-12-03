@@ -3,7 +3,7 @@
    (groups, tiles, rail, bottom bar), but each step shows and changes the guide's own content and look.
    Changes save as a draft (guides.draft) that guests never see: Preview shows it to the host, "Publish changes"
    makes it live. Plan and rules: docs/plan-single-editor.md */
-const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false };
+const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false };
 const ED_LANGS = { en: 'English', es: 'Español', fr: 'Français', ca: 'Català', de: 'Deutsch', nl: 'Nederlands' };
 const ED_DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
 const ED_FONTS = [['jost', 'Jost'], ['inter', 'Inter'], ['cormorant-garamond', 'Cormorant Garamond'], ['dm-sans', 'DM Sans'], ['dm-serif-display', 'DM Serif Display', [400]], ['fraunces', 'Fraunces'], ['geist', 'Geist'], ['instrument-serif', 'Instrument Serif', [400]], ['nunito', 'Nunito'], ['outfit', 'Outfit'], ['space-grotesk', 'Space Grotesk'], ['bricolage-grotesque', 'Bricolage Grotesque']];
@@ -153,6 +153,7 @@ const cLabel = k => C_LBL[k] || k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, 
 const cName = it => edShown(it.name) || edShown(it.title) || edShown(it.where) || (it.id && !String(it.id).startsWith('custom-') ? it.id : 'New');
 function cItem(base, it, i, what) {
   if (PL_SEC[base]) return cPlace(base, it, i);
+  if (what === 'contact') return cContact(base, it, i);
   if (base === MK_PATH) return cMarket(base, it, i);
   const p = `${base}/${i}`, ord = k => { const n = C_ORDER.indexOf(k); return n < 0 ? 99 : n; };
   const keys = Object.keys(it).filter(k => !C_SKIP.has(k) && !k.startsWith('_') && (edIs18(it[k]) || (C_STR.includes(k) && typeof it[k] === 'string'))).sort((a, b) => ord(a) - ord(b));
@@ -1268,11 +1269,93 @@ function cmContactsEnsure() {
   else { const at = Math.max(ss.findIndex(x => x.id === 'garbage'), ss.findIndex(x => x.id === 'message')); ss.splice(at < 0 ? ss.length : at + 1, 0, { id: 'emergency', group: 'house', kind: 'contacts', labelKey: 'emergency', status: 'live' }); }
   const site = edC().site = edC().site || {}; site.modules = { ...(site.modules || {}), emergency: true };
 }
+/* --- Contacts' groups (3 Dec 2026, the audit's gap 3; engine/src/modules/contacts/README.md rules 12 to 15): add a group,
+   known (Emergencies, Health, Police, Town, the guide's own words c_<id> and its order of urgency, CG pasted from plan.js by
+   build.py) or of the host's own ("Something else", a heading typed); rename one (its own title, six languages; emptied, the
+   guide's word comes back); move it; delete it with its contacts, one confirmation, never the last group with contacts. --- */
+const CGP = 'files/emergency/groups';
+// A word of the guide in a guide's language (CG_W: the groups' headings, the words a contact's link may carry), else English.
+const cgW = (k, l) => ((CG_W[l] || {})[k]) || CG_W.en[k] || '';
+const cgWord = (id, l) => cgW(CG.groupKey(id), l);
+// What a known group is for, under its name in "+ Add a group".
+const CG_WHAT = { urgent: 'Emergency number, hospital, poison line', health: 'Pharmacy, health centre, doctor', police: 'Theft, lost papers, a breakdown', town: 'Town hall, power cuts, lost property' };
+// A group may go while another one is left, and one with contacts only while another group still holds some: guests always
+// find a number here (rule 10).
+const cgCanDelete = (groups, gi) => groups.length > 1 && (!((groups[gi] || {}).items || []).length || groups.some((x, j) => j !== gi && x && (x.items || []).length));
+function cgHTML(g, gi, groups) {
+  const P = `${CGP}/${gi}`, word = cgWord(g.id, CM.lang), own = g.title != null && typeof g.title === 'object' ? edShown(g.title) : typeof g.title === 'string' ? g.title : '';
+  const val = String(own).trim() ? own : word, n = groups.length, items = g.items || [];
+  const mv = n > 1 ? `<div class="cm-ord"><button type="button" data-cgmove="${gi}" data-dir="-1" aria-label="Move this group up"${gi ? '' : ' disabled'}>↑</button><button type="button" data-cgmove="${gi}" data-dir="1" aria-label="Move this group down"${gi < n - 1 ? '' : ' disabled'}>↓</button></div>` : '';
+  const hint = String(own).trim() && word ? `<p class="hint">${esc(`Empty it to go back to ${word}.`)}</p>` : val ? '' : '<p class="hint">No heading: guests see these contacts without one.</p>';
+  return `<section class="cg" data-cg="${gi}"><div class="cg-top"><div class="f"><label for="${cmId(P + '/title')}">Group heading</label><input type="text" id="${cmId(P + '/title')}" data-p="${P}/title" data-t="i18n" data-i18nfill data-cgtitle value="${esc(val)}" placeholder="Heading guests see" autocomplete="off"></div>${mv}</div>${hint}
+    ${items.length ? `<div class="cm-list">${items.map((it, i) => cItem(`${P}/items`, it, i, 'contact')).join('')}</div>` : '<p class="hint">No contact yet: guests do not see this group until it has one.</p>'}
+    <div class="cg-act"><button class="btn small cm-add" type="button" data-addit="${P}/items">+ Add a contact</button>${cgCanDelete(groups, gi) ? `<button class="btn small danger" type="button" data-cdel="${P}" data-say="Sure? Its contacts go too. Tap again">Delete this group</button>` : ''}</div>
+    ${cgCanDelete(groups, gi) || !items.length ? '' : '<p class="hint">This group stays: it holds the last contacts, and guests always find a number here.</p>'}</section>`;
+}
+// The known groups this guide does not have yet, most urgent first, each with its heading in the maker's language, then
+// "Something else".
+function cgAddHTML(groups) {
+  const have = new Set(groups.map(g => CG.groupKey(g && g.id)));
+  return `<div class="rb-add" id="cgAdd"><p class="hint">Tap a group to add it with its heading in every language. You can change it after.</p><div class="rb-ready">${CG.GROUPS.filter(id => !have.has('c_' + id)).map(id => `<button class="rb-k cg-k" type="button" data-cgadd="${id}"><b translate="no">${esc(cgWord(id, UIL))}</b><small>${esc(CG_WHAT[id] || '')}</small></button>`).join('')}
+    <button class="rb-k rb-own cg-k" type="button" data-cgadd=""><b>Something else</b><small>You type its heading.</small></button></div></div>`;
+}
+// A group added where the order of urgency puts it (CG.groupAt), open on its first contact: a known one with the guide's
+// heading (no title of its own), or one the host names (id group-<n>, its title typed first).
+function cgAdd(id) {
+  const f = edF(), e = f.emergency = f.emergency || {}, a = e.groups = e.groups || [];
+  if (id && (!CG.GROUPS.includes(id) || a.some(g => CG.groupKey(g && g.id) === 'c_' + id))) return;
+  let k = id; if (!k) { let n = 1; while (a.some(g => g && g.id === 'group-' + n)) n++; k = 'group-' + n; }
+  const at = CG.groupAt(a, k), g = { id: k, items: [] };
+  if (!id) g.title = L6('');
+  g.items.push(edNewItem(g.items, `${CGP}/${at}/items`));
+  a.splice(at, 0, g); cgShiftOpen(at, 1);
+  const P = `${CGP}/${at}`; CM.open.add(P + '/items/0'); CM.cgAdd = false; cmQueue(); render();
+  setTimeout(() => { const s = document.querySelector(`.cg[data-cg="${at}"]`); if (!s) return; s.scrollIntoView({ block: 'start' }); const x = document.getElementById(cmId(P + (id ? '/items/0/name' : '/title'))); if (x) x.focus({ preventScroll: true }); }, 0);
+}
+// The open cards follow their group when one is put in before them, or when two groups change places.
+function cgShiftOpen(at, by) {
+  const rx = /^files\/emergency\/groups\/(\d+)(\/.*)?$/;
+  CM.open = new Set([...CM.open].map(x => { const m = x.match(rx); return m && +m[1] >= at ? `${CGP}/${+m[1] + by}${m[2] || ''}` : x; }));
+}
+function cgMove(gi, dir) {
+  const a = ((edF().emergency || {}).groups) || [], j = gi + dir; if (j < 0 || j >= a.length) return;
+  [a[gi], a[j]] = [a[j], a[gi]];
+  const rx = /^files\/emergency\/groups\/(\d+)(\/.*)?$/;
+  CM.open = new Set([...CM.open].map(x => { const m = x.match(rx); return !m ? x : +m[1] === gi ? `${CGP}/${j}${m[2] || ''}` : +m[1] === j ? `${CGP}/${gi}${m[2] || ''}` : x; }));
+}
 function cmContacts(c) {
-  const groups = ((c.files || {}).emergency || {}).groups || [], title = { urgent: 'Urgent', health: 'Health', police: 'Police and roads', town: 'Town and services' };
+  const groups = ((c.files || {}).emergency || {}).groups || [];
   if (!groups.length) return '<div class="note"><div>This guide has no contacts yet.</div></div><div><button class="btn small primary cm-add" type="button" data-cmcontacts="1">+ Add the emergency number (112)</button></div>';
-  return (CM.fd ? cmFdLine('contacts') : '') + groups.map((g, gi) => `<h3 class="cm-h">${esc(title[g.id] || g.id)}</h3><div class="cm-list">${(g.items || []).map((it, i) => cItem(`files/emergency/groups/${gi}/items`, it, i, 'contact')).join('')}</div>
-    <button class="btn small cm-add" type="button" data-addit="files/emergency/groups/${gi}/items">+ Add a contact</button>`).join('');
+  return (CM.fd ? cmFdLine('contacts') : '') + '<p class="hint">Public services only, never your own number.</p>' + groups.map((g, gi) => cgHTML(g || {}, gi, groups)).join('')
+    + `<button class="btn small cm-add" type="button" data-cgaddopen aria-expanded="${!!CM.cgAdd}" aria-controls="cgAdd">+ Add a group</button>${CM.cgAdd ? cgAddHTML(groups) : ''}`;
+}
+// A contact's card (rule 14): its name, what guests need to know, address, phone, website, the "Open 24 hours" switch (on:
+// the hours are hidden and kept, guests read Open 24 h) or its hours, and one other link, a web address and its words (a
+// word of the guide, as Ca La Kimberly's, shown in the language being edited, or the host's own in six languages). Other
+// texts a research left are shown as the shared card shows them. verify stays ours, never a field.
+function cContact(base, it, i) {
+  const p = `${base}/${i}`, ord = k => { const n = C_ORDER.indexOf(k); return n < 0 ? 99 : n; }, mine = ['name', 'what', 'address', 'phone', 'web', 'map'];
+  const rest = Object.keys(it).filter(k => !mine.includes(k) && !C_SKIP.has(k) && !k.startsWith('_') && (edIs18(it[k]) || (C_STR.includes(k) && typeof it[k] === 'string'))).sort((a, b) => ord(a) - ord(b));
+  const meta = [typeof it.town === 'string' ? it.town : '', cKm(it), it.auto ? 'added automatically' : ''].filter(Boolean).join(' · ');
+  const { find, pin, first } = cWhere(p, it), str = x => (x == null || typeof x === 'object' ? '' : String(x));
+  const always = it.always === true || it.always === 'true';
+  const L = it.link && typeof it.link === 'object' ? it.link : {}, lw = typeof L.label === 'string' ? cgW(L.label, CM.lang) || L.label : L.label && typeof L.label === 'object' ? edShown(L.label) : '';
+  const url = str(L.url).trim(), wid = cmId(p + '/link/label');
+  const linkSay = url && !String(lw).trim() ? 'Guests see this link once it has its words.' : String(lw).trim() && !/^https?:\/\//i.test(url) ? 'Guests see this link once it has a web address starting with https://.' : '';
+  return cCard(p, cName(it), meta, `<div class="grid">${first ? find : ''}
+    ${cf('Name', `${p}/name`, it.name, { i18n: true, attrs: ' data-i18nfill' })}
+    ${cf('What guests need to know', `${p}/what`, it.what, { i18n: true, long: true, rows: 3, attrs: ' data-i18nfill' })}
+    ${cf('Address', `${p}/address`, str(it.address), cOpt(it, 'address'))}
+    ${cf('Phone', `${p}/phone`, str(it.phone), { type: 'tel' })}
+    ${cf('Website', `${p}/web`, str(it.web), { type: 'url', ph: 'https://' })}
+    ${'map' in it ? cf('Map link', `${p}/map`, str(it.map), { type: 'url' }) : ''}
+    ${rest.map(k => cf(cLabel(k), `${p}/${k}`, it[k], cOpt(it, k))).join('')}${first ? '' : find}${pin}
+    <div class="full">${cSwitch(`data-calways="${p}"`, 'Open 24 hours', always, always ? 'Guests read Open 24 h instead of opening hours.' : '')}</div>
+    ${always ? '' : cSchedule(`${p}/schedule`, Array.isArray(it.schedule) ? it.schedule : [])}
+    <div class="f full"><span class="lab">Another link</span><p class="hint">A page guests may need, like the pharmacies on duty. It shows beside Website.</p>
+      <div class="grid">${cf('Web address', `${p}/link/url`, url, { type: 'url', ph: 'https://' })}<div class="f full"><label for="${wid}">Its words</label><input type="text" id="${wid}" data-p="${p}/link/label" data-t="i18n" data-i18nfill value="${esc(lw)}" placeholder="Pharmacies on duty" autocomplete="off"></div></div>
+      ${linkSay ? `<p class="hint">${esc(linkSay)}</p>` : ''}</div></div>
+    <div><button class="btn small danger" type="button" data-cdel="${p}">Delete this contact</button></div>`);
 }
 // A card of the host's own words on the home page (Home page, "Another place", board.js).
 // Taxis, stations and bus stops are in Getting around; a place from a list is pinned with cmPin.
@@ -2825,6 +2908,7 @@ document.addEventListener('input', e => {
   if (t.dataset.cprice) return plPrice(t);
   if (t.dataset.ckq !== undefined) return kFilter(t);   // a kind grid's search: filters in place, nothing saved, no redraw
   if (t.dataset.rubbin) { rubBinUse(t); edEdit(t); return rubBinWords(t); }   // a kind's bin named: the bin exists, the kind goes in it, and a bin typed with its article is kept in the guide's three ways
+  if (t.dataset.cgtitle !== undefined && !t.value.trim()) { const g = edGet(edC(), edPath(t.dataset.p).slice(0, -1)); if (g) delete g.title; return cmQueue(); }   // a group's heading emptied: the guide's word comes back (Contacts, rule 12)
   if (t.dataset.i18nfill !== undefined && t.dataset.p) { const q = edPath(t.dataset.p), o = edGet(edC(), q); if (!o || typeof o !== 'object') edSet(edC(), q, L6('')); }   // a text the guide does not have yet: one for every language, as the typing fills them
   if (t.dataset.p) return edEdit(t);
   if (t.dataset.cfilter !== undefined) { const q = t.value.toLowerCase().trim(); t.closest('.edz').querySelectorAll('details.cmi').forEach(d => { d.hidden = !!q && !d.querySelector('summary').textContent.toLowerCase().includes(q); }); }
@@ -2973,6 +3057,9 @@ document.addEventListener('click', e => {
   if (d.addit) { if (d.addit === 'files/nightlife/items') cmNightEnsure(); if (d.addit === 'files/restaurants/items' && !cmSecRow(edC(), 'restaurants')) cmEatOn(); const a = arr(d.addit); a.push(edNewItem(a, d.addit)); CM.open.add(d.addit + '/' + (a.length - 1)); return done(); }
   if (d.hgaddopen !== undefined) { CM.hgAdd = !CM.hgAdd; render(); if (CM.hgAdd) setTimeout(() => { const x = document.querySelector('#hgAdd .hg-k'); if (x) x.focus(); }, 0); return; }
   if (d.hgadd !== undefined) return hgAddPart(d.hgadd);
+  if (d.cgaddopen !== undefined) { CM.cgAdd = !CM.cgAdd; render(); if (CM.cgAdd) setTimeout(() => { const x = document.querySelector('#cgAdd .cg-k'); if (x) x.focus(); }, 0); return; }   // Contacts: "+ Add a group"
+  if (d.cgadd !== undefined) return cgAdd(d.cgadd);
+  if (d.cgmove) { cgMove(+d.cgmove, Number(d.dir)); return done(); }
   if (d.hglink) { hgLinkToggle(d.hglink, d.sec); return done(); }
   if (d.icopick) { edSet(edC(), edPath(d.icopick), d.v); return done(); }   // an icon picked (cIconPick)
   if (d.tonepick) { edSet(edC(), edPath(d.tonepick), d.v); return done(); }   // a colour picked (cTonePick)
@@ -2980,8 +3067,10 @@ document.addEventListener('click', e => {
     w.networks = w.networks || []; if (!w.networks.length) w.networks.push(blank()); w.networks.push(blank()); return done(); }
   if (d.add) { const o = {}; for (const l of edLangs()) o[l] = ''; arr(d.add).push(o); done(); setTimeout(() => { const x = document.getElementById(cmId(d.add + '/' + (arr(d.add).length - 1))); if (x) x.focus(); }, 0); return; }
   if (d.cdel) {
-    if (!d.now && d.sure !== '1') { const was = t.textContent; d.sure = '1'; t.textContent = 'Sure? Tap again'; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = was; } }, 4000); return; }
+    if (/^files\/emergency\/groups\/\d+$/.test(d.cdel) && !cgCanDelete(((edF().emergency || {}).groups) || [], +d.cdel.split('/').pop())) return;   // never the last group with contacts (rule 10)
+    if (!d.now && d.sure !== '1') { const was = t.textContent; d.sure = '1'; t.textContent = d.say || 'Sure? Tap again'; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = was; } }, 4000); return; }   // say: the confirmation's own words (a group goes with its contacts)
     const p = edPath(d.cdel), a = edGet(edC(), p.slice(0, -1));
+    if (/^files\/emergency\/groups\/\d+$/.test(d.cdel) && Array.isArray(a)) { const gi = p[p.length - 1]; a.splice(gi, 1); CM.open = new Set([...CM.open].filter(x => x !== d.cdel && !x.startsWith(d.cdel + '/'))); cgShiftOpen(gi + 1, -1); return done(); }   // a group with its contacts; the open cards after it follow
     if (/^files\/garbage\/fractions\/\d+$/.test(d.cdel)) { rubKindGone(edGet(edC(), p)); CM.rubHouse.clear(); }   // a kind deleted: no container takes it, its place is a place of its own
     const ev = d.cdel.startsWith('files/events/items/') && p.length === 4 && a && a[p[3]];
     if (ev && ev.auto) cmEvAutoSet({ removed: [...(evAuto().removed || []), { name: (ev.name || {}).en || edShown(ev.name), at: new Date().toISOString().slice(0, 10) }] });
@@ -3042,6 +3131,11 @@ function cmInit() {
 .rb-k small{color:var(--muted);font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rb-k:hover,.rb-k:focus-visible{border-color:var(--ink)}
 .rb-k.rb-own{border-style:dashed}
+.cg{display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1.5px solid var(--line)}
+.cg-top{display:flex;align-items:flex-end;gap:10px}
+.cg-top>.f{flex:1;min-width:0}
+.cg-top input{font-size:19px;font-weight:700}
+.cg-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .hg-ready{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
 .rb-k.hg-k{flex-direction:row;align-items:center;gap:10px}
 .hg-k>span:not(.hg-dot){display:flex;flex-direction:column;gap:2px;min-width:0}

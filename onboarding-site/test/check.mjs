@@ -243,7 +243,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -4773,6 +4773,165 @@ async function gHouseGuideParts() {
     g = await look();
     ok('house guide, parts, the guest\'s page: Rubbish switched off, its buttons are not drawn (the kitchen\'s, a part with only that button is not shown); the other buttons stay', !g.two && !g.kitchen.includes('#s/garbage') && cmpSame(g.btns, ['#s/markets', 'https://www.']), JSON.stringify({ two: g.two, kitchen: g.kitchen, btns: g.btns }));
     ok('house guide, parts, the guest\'s page: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
+// Contacts' groups in the editor (3 Dec 2026, engine/src/modules/contacts/README.md rules 12 to 15, the audit's gap 3): a
+// host makes here everything Ca La Kimberly's hand-written Emergencies page has. On the reference guide: each group's heading
+// is a field with the guide's word; a group deleted with its contacts after one confirmation that says so; "+ Add a group"
+// offers the known groups the guide does not have, then "Something else"; a known group goes where the order of urgency puts
+// it, open on its first contact; a group of the host's own, its heading typed in the six languages; a heading renamed, then
+// emptied (the guide's word back); a group moved; a contact's "Open 24 hours" switch hides and brings back its hours; its
+// other link, a web address and its words (Ca La Kimberly's, a word of the guide, shown in the language edited; the host's
+// own in six languages). The last group with contacts cannot go. The draft saved is read back. Nothing overlaps at 1280 px
+// in English and at 360 px in French and Catalan. Then a guest's page with a host-made group in German at 360 px, and links
+// that are no web address: nothing blanks the page. Pictures in shots/contacts-groups/.
+async function gContactsGroups() {
+  const SH = join(SHOTS, 'contacts-groups'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'], six = o => Object.fromEntries(L.map(l => [l, o[l] || o.en]));
+  const W = Object.fromEntries(L.map(l => [l, JSON.parse(readFileSync(join(ROOT, `engine/src/i18n/${l}.json`), 'utf8'))]));
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const G0 = base.content.files.emergency.groups, ids0 = G0.map(g => g.id);
+  const GS = i => `.cg[data-cg="${i}"]`, CARD = (gi, i) => `details.cmi[data-open="files/emergency/groups/${gi}/items/${i}"]`;
+  const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+    if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+    const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  const openCard = async (p, sel) => { await p.$eval(`${sel} > summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 300); };
+  const focused = p => p.evaluate(() => (document.activeElement || {}).dataset ? document.activeElement.dataset.p || '' : '');
+  // Nothing overlaps in the step: the groups' tops and buttons, the open cards, the rows, the add list, a switch, the link fields.
+  const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+    for (const box of document.querySelectorAll('.edz .cg, .edz .cg-top, .edz .cg-act, .edz details.cmi[open] .cmb, .edz details.cmi[open] .cmb .grid, .edz details.cmi > summary, .edz .rb-ready, .edz .rb-k, .edz .cm-swrow, .edz .chips, .edz .cm-times')) {
+      const kids = [...box.children].filter(e => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map(e => [e, e.getBoundingClientRect()]);
+      for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`);
+      for (const [e, r] of kids) if (r.right > box.getBoundingClientRect().right + 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const e of document.querySelectorAll('.edz .rb-k b, .edz .rb-k small, .edz .chip span, .edz label, .edz .lab, .edz .cm-sw-label, .edz .cmi > summary b, .edz .cg-act .btn')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }), tag = `contacts, groups, ${w} ${lang}`; await noPics(ctx);
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; else if ('draft' in j && !j.draft) last = null; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      return route.fallback(); });
+    await p.goto(`http://editor.test/?lang=${lang}#contacts`); await ready(p); await settle(p, 800);
+    const M = () => (last || { content: base.content }).content.files.emergency.groups;
+    const el = [base.answers && base.answers.sourceLang, 'en'].find(x => x && (base.content.site.languages || ['en']).includes(x)) || (base.content.site.languages || ['en'])[0], word = id => W[el]['c_' + id];
+    // Each group's heading is a field with the guide's word in the language edited; the hint never to add the host's number.
+    const heads = await p.$$eval('.cg [data-cgtitle]', els => els.map(e => e.value));
+    ok(`${tag}: one field per group, its heading the guide's word in the language edited (${el}), in the file's order`, cmpSame(heads, ids0.map(word)), JSON.stringify(heads));
+    ok(`${tag}: the step says public services only, never the host's own number`, /never your own number|jamais votre propre numéro|mai el teu número/.test(await p.textContent('.edz')));
+    // The reference guide's pharmacy: its other link, a word of the guide (dutyPharmacies), shown in the language edited.
+    const hi = ids0.indexOf('health'), ph = G0[hi].items.findIndex(x => x.id === 'pharmacy');
+    await openCard(p, CARD(hi, ph));
+    const lk = await p.evaluate(s => { const c = document.querySelector(s); return { url: c.querySelector('[data-p$="/link/url"]').value, words: c.querySelector('[data-p$="/link/label"]').value, sw: c.querySelector('[data-calways]').getAttribute('aria-checked'), hours: !!c.querySelector('[data-addsch]') }; }, CARD(hi, ph));
+    ok(`${tag}: a contact's card: its other link's web address and words (Ca La Kimberly's word of the guide, in ${el}), the 24 hours switch off and its hours shown`, lk.url === G0[hi].items[ph].link.url && lk.words === W[el].dutyPharmacies && lk.sw === 'false' && lk.hours, JSON.stringify(lk));
+    const fields = await p.$$eval(`${CARD(hi, ph)} [data-p]`, els => [...new Set(els.map(e => e.dataset.p.split('/').slice(6).join('/').replace(/\/\d+(\/|$)/g, '/n$1')))]);
+    ok(`${tag}: a contact's card has a field for each of Ca La Kimberly's: name, what, address, phone, web, hours, link`, ['name', 'what', 'address', 'phone', 'web', 'schedule/n/open', 'schedule/n/close', 'link/url', 'link/label'].every(k => fields.includes(k)) && !fields.some(k => /verify/.test(k)), fields.join());
+    // The 24 hours switch: on, the hours are hidden (kept in the file), guests read Open 24 h; off, they come back.
+    await p.click(`${CARD(hi, ph)} [data-calways]`); await settle(p, 300);
+    const on = await p.evaluate(s => { const c = document.querySelector(s); return { sw: c.querySelector('[data-calways]').getAttribute('aria-checked'), hours: !!c.querySelector('[data-addsch]') }; }, CARD(hi, ph));
+    await (await p.$(`${CARD(hi, ph)} [data-calways]`)).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-contact-24h-${w}-${lang}.png`) });
+    await settle(p, 2300); const a24 = M()[hi].items[ph];
+    await p.click(`${CARD(hi, ph)} [data-calways]`); await settle(p, 2500); const b24 = M()[hi].items[ph];
+    const off = await p.evaluate(s => !!document.querySelector(s).querySelector('[data-addsch]'), CARD(hi, ph));
+    ok(`${tag}: "Open 24 hours" on: always true, the hours hidden and kept; off: always gone, the hours back`, on.sw === 'true' && !on.hours && a24.always === true && cmpSame(a24.schedule, G0[hi].items[ph].schedule) && !('always' in b24) && off && cmpSame(b24.schedule, G0[hi].items[ph].schedule), JSON.stringify({ on, a24: [a24.always, a24.schedule], b24: [b24.always, b24.schedule], off }));
+    await p.$eval(`${CARD(hi, ph)} > summary`, e => e.click()); await settle(p, 200);
+    // A group deleted with its contacts, after one confirmation that says so.
+    const pi = ids0.indexOf('police');
+    await p.$eval(`${GS(pi)} .cg-act [data-cdel]`, e => e.scrollIntoView({ block: 'center' }));
+    await p.screenshot({ path: join(SH, `editor-group-${w}-${lang}.png`) });
+    await p.click(`${GS(pi)} .cg-act [data-cdel="files/emergency/groups/${pi}"]`); await settle(p, 300);
+    const asked = await p.$eval(`${GS(pi)} .cg-act [data-cdel]`, e => e.textContent).catch(() => '');
+    await p.click(`${GS(pi)} .cg-act [data-cdel="files/emergency/groups/${pi}"]`); await settle(p, 2500);
+    let m = M();
+    ok(`${tag}: "Delete this group" asks once, saying its contacts go too, then the group is gone with its contacts, the others kept`, /contacts go too|contacts partent aussi|contactes també/.test(asked) && cmpSame(m.map(g => g.id), ids0.filter(x => x !== 'police')), asked + ' ' + m.map(g => g.id));
+    // "+ Add a group": the known groups the guide does not have, most urgent first, by their headings in the maker's language, then "Something else".
+    await p.click('[data-cgaddopen]'); await settle(p, 300);
+    const list = await p.$$eval('#cgAdd [data-cgadd]', els => els.map(e => [e.dataset.cgadd, e.querySelector('b').textContent.trim()]));
+    ok(`${tag}: "+ Add a group" offers the known group the guide does not have, its heading in the maker's language, then "Something else"`, cmpSame(list.map(x => x[0]), ['police', '']) && list[0][1] === W[lang].c_police, JSON.stringify(list));
+    const c0 = await clear(p); ok(`${tag}: the list of groups: nothing overlaps, no word cut, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+    await (await p.$('#cgAdd')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-add-list-${w}-${lang}.png`) });
+    // A known group: where the order of urgency puts it (before Town), no title of its own, open on its first contact, its name ready to type.
+    await p.click('[data-cgadd="police"]'); await settle(p, 400);
+    const at = ids0.filter(x => x !== 'police').indexOf('town'), f1 = await focused(p);
+    await p.keyboard.type('Guardia Civil'); await settle(p, 2500);
+    m = M(); const gp = m[at] || {};
+    ok(`${tag}: a known group added before Town (most urgent first), no title of its own, open on its first contact, its name ready to type`, gp.id === 'police' && !('title' in gp) && m[at + 1].id === 'town' && f1 === `files/emergency/groups/${at}/items/0/name`
+      && L.every(l => (gp.items[0].name || {})[l] === 'Guardia Civil') && await p.$eval(CARD(at, 0), d => d.open) && await p.$eval(`${GS(at)} [data-cgtitle]`, e => e.value) === word('police'), JSON.stringify({ ids: m.map(g => g.id), f1, gp: { ...gp, items: gp.items.length } }));
+    ok(`${tag}: a group added leaves the list`, await (async () => { await p.click('[data-cgaddopen]'); await settle(p, 200); const l = await p.$$eval('#cgAdd [data-cgadd]', els => els.map(e => e.dataset.cgadd)); await p.click('[data-cgaddopen]'); await settle(p, 200); return cmpSame(l, ['']); })());
+    // Its contact: open 24 hours, and a link of the host's own (a web address and its words, six languages).
+    await p.click(`${CARD(at, 0)} [data-calways]`); await settle(p, 300);
+    await p.fill(`${CARD(at, 0)} [data-p="files/emergency/groups/${at}/items/0/link/url"]`, 'https://www.guardiacivil.es/es/servicios/denuncia/'); await settle(p, 200);
+    const noWords = await p.$eval(CARD(at, 0), c => c.textContent).catch(() => '');
+    await p.fill(`${CARD(at, 0)} [data-p="files/emergency/groups/${at}/items/0/link/label"]`, 'Report online'); await settle(p, 2500);
+    m = M(); const c1 = m[at].items[0];
+    ok(`${tag}: a new contact: Open 24 hours, its other link's web address and its own words in the six languages`, c1.always === true && c1.link.url === 'https://www.guardiacivil.es/es/servicios/denuncia/' && L.every(l => c1.link.label[l] === 'Report online'), JSON.stringify(c1.link));
+    await p.$eval(`${CARD(at, 0)} [data-p$="/link/label"]`, e => e.scrollIntoView({ block: 'center' }));
+    await p.screenshot({ path: join(SH, `editor-contact-link-${w}-${lang}.png`) });
+    await (await p.$(CARD(at, 0))).screenshot({ path: join(SH, `editor-contact-card-full-${w}-${lang}.png`) });
+    const c2 = await clear(p); ok(`${tag}: a contact's card with its switch and link fields: nothing overlaps, no word cut, nothing wider than the screen`, !c2.bad.length && !c2.wide, c2.bad.join(' | '));
+    // "Something else": a group of the host's own at the end, its heading typed first, in the six languages.
+    await p.click('[data-cgaddopen]'); await settle(p, 300); await p.click('[data-cgadd=""]'); await settle(p, 400);
+    const own = M().length === m.length ? m.length : m.length, f2 = await focused(p);
+    const named = w === 1280 ? 'Boats and the harbour' : lang === 'fr' ? 'Bateaux et port' : 'Barques i port';
+    await p.keyboard.type(named); await settle(p, 2500); m = M();
+    ok(`${tag}: "Something else": a group of its own (id group-1) at the end, its heading ready to type and written in the six languages, its first contact open`, f2 === `files/emergency/groups/${own}/title` && m[own].id === 'group-1' && L.every(l => m[own].title[l] === named) && m[own].items.length === 1 && await p.$eval(CARD(own, 0), d => d.open), f2 + ' ' + JSON.stringify(m.map(g => g.id)));
+    // A known group renamed: its own title in the six languages; emptied: the title goes, the guide's word is back.
+    await p.fill(`${GS(hi)} [data-cgtitle]`, 'Doctors and pharmacy'); await settle(p, 2500); m = M();
+    const ren = cmpSame(m[hi].title, six({ en: 'Doctors and pharmacy' }));
+    await p.fill(`${GS(hi)} [data-cgtitle]`, ''); await settle(p, 2500); m = M();
+    ok(`${tag}: a known group renamed: its own title in the six languages; emptied: no title, the guide's word back`, ren && m[hi].id === 'health' && !('title' in m[hi]), JSON.stringify(m[hi].title));
+    // A group moved down, then back up; its open card follows it.
+    const ids1 = m.map(g => g.id);
+    await p.click(`${GS(0)} [data-cgmove="0"][data-dir="1"]`); await settle(p, 2500); m = M();
+    const down = cmpSame(m.map(g => g.id), [ids1[1], ids1[0], ...ids1.slice(2)]);
+    await p.click(`${GS(1)} [data-cgmove="1"][data-dir="-1"]`); await settle(p, 2500); m = M();
+    ok(`${tag}: a group moved down, then up again`, down && cmpSame(m.map(g => g.id), ids1) && await p.$eval(`${GS(0)} [data-cgmove][data-dir="-1"]`, e => e.disabled), JSON.stringify(m.map(g => g.id)));
+    const c3 = await clear(p); ok(`${tag}: after it all: nothing overlaps, nothing wider than the screen`, !c3.bad.length && !c3.wide, c3.bad.join(' | '));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // The last group with contacts cannot go (rule 10): 112 alone and an empty Health group, as the minimum gives them.
+  { const g2 = JSON.parse(JSON.stringify(base)), urgent = G0.find(g => g.id === 'urgent');
+    g2.content.files.emergency.groups = [{ id: 'urgent', items: [urgent.items[0]] }, { id: 'health', items: [] }];
+    const { ctx, p, errors } = await open(browser, g2, 1280, 860, { 'porta-lang-v1': 'en' }); await noPics(ctx);
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => route.request().method() === 'PATCH' ? route.fulfill({ status: 204, body: '' }) : route.fallback());
+    await p.goto('http://editor.test/?lang=en#contacts'); await ready(p); await settle(p, 800);
+    const s = await p.evaluate(() => [...document.querySelectorAll('.cg')].map(c => ({ del: !!c.querySelector('.cg-act [data-cdel]'), text: c.innerText })));
+    ok('contacts, groups: the last group with contacts has no delete button and says why; the empty group can go, and says guests do not see it', !s[0].del && /This group stays/.test(s[0].text) && s[1].del && /guests do not see this group/.test(s[1].text), JSON.stringify(s.map(x => x.del)));
+    await p.screenshot({ path: join(SH, 'editor-last-group-1280-en.png'), fullPage: true });
+    ok('contacts, groups, last group: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // The guest's page in German at 360 px: a host-made group (its own heading, a contact open 24 h, a contact with hours, a
+  // link with the host's words); links that are no web address and a link with no words are not drawn, a group with no named
+  // contact is not shown, and the page stays.
+  { const { ctx, p, errors } = await open(browser, base, 360, 780); await noPics(ctx); await viewerOn(ctx);
+    const made = JSON.parse(JSON.stringify(base.content)), gr = made.files.emergency.groups;
+    gr.push({ id: 'group-1', title: six({ en: 'Boats and the harbour', de: 'Boote und Hafen' }), items: [
+      { id: 'c1', phone: '900202202', always: true, name: six({ en: 'Sea rescue', de: 'Seenotrettung' }), what: six({ en: 'Someone in trouble at sea.', de: 'Jemand ist auf See in Not.' }), link: { url: 'https://www.salvamentomaritimo.es/', label: six({ en: 'Safety at sea', de: 'Sicherheit auf See' }) } },
+      { id: 'c2', phone: '977 00 00 00', address: 'Port, Torredembarra', name: six({ en: 'Harbour office', de: 'Hafenbüro' }), what: six({ en: 'Moorings and lost things on the quay.', de: 'Liegeplätze und Fundsachen am Kai.' }), schedule: [{ days: ['mon', 'tue', 'wed', 'thu', 'fri'], open: '09:00', close: '14:00' }],
+        link: { url: 'www.no-scheme.es', label: six({ en: 'Not a web address' }) } },
+      { id: 'c3', name: six({ en: 'Boat hire', de: 'Bootsverleih' }), what: six({ en: 'Small boats by the hour.', de: 'Kleine Boote stundenweise.' }), link: { url: '', label: 'dutyPharmacies' } },
+      { id: 'c4', name: six({ en: 'Diving club', de: 'Tauchclub' }), link: { url: 'https://example.org/', label: six({ en: '' }) } }] });
+    gr.push({ id: 'group-2', title: six({ en: 'Nothing yet', de: 'Noch nichts' }), items: [{ id: 'c5', name: six({ en: '' }) }] });
+    await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: made, theme: base.theme, status: 'published' }]));
+    await p.goto(`http://editor.test/${base.slug}?lang=de#s/emergency`); await p.waitForSelector('.cgroup', { timeout: 15000 }).catch(() => {}); await settle(p, 800);
+    const g = await p.evaluate(() => { const s = document.querySelector('.cgroup[data-g="group-1"]'), hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+      for (const box of document.querySelectorAll('.cgroup .crow, .cgroup .ctx, .cgroup .clinks')) { const kids = [...box.children].filter(e => e.getClientRects().length).map(e => [e, e.getBoundingClientRect()]);
+        for (const [i, [e, x]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(x, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`); }
+      return { groups: [...document.querySelectorAll('.cgroup')].map(x => x.dataset.g), head: s ? (s.querySelector('.section-h') || {}).textContent : null,
+        rows: s ? [...s.querySelectorAll('.crow')].map(r => ({ name: r.querySelector('b').textContent, st: (r.querySelector('.chours .st') || {}).textContent || '', when: !!r.querySelector('.chours .when'), links: [...r.querySelectorAll('.clinks a')].map(a => [a.textContent, a.getAttribute('href')]) })) : [],
+        bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+    const r = Object.fromEntries(g.rows.map(x => [x.name, x]));
+    ok('contacts, groups, the guest\'s page in de, 360: the host\'s group under its own heading, after the guide\'s groups; a group with no named contact is not shown',
+      g.head === 'Boote und Hafen' && cmpSame(g.groups, [...ids0, 'group-1']), JSON.stringify({ head: g.head, groups: g.groups }));
+    ok('contacts, groups, the guest\'s page: a contact open 24 h reads the guide\'s word, its link the host\'s words; a contact with hours shows its week',
+      r.Seenotrettung && r.Seenotrettung.st === W.de.open24 && cmpSame(r.Seenotrettung.links, [['Sicherheit auf See', 'https://www.salvamentomaritimo.es/']]) && r['Hafenbüro'] && r['Hafenbüro'].when && !!r['Hafenbüro'].st, JSON.stringify(g.rows));
+    ok('contacts, groups, the guest\'s page: a link that is no web address, an empty one and one with no words are not drawn; their contacts stay (rule 11)',
+      r['Hafenbüro'] && !r['Hafenbüro'].links.some(x => /no-scheme/.test(x[1])) && r.Bootsverleih && !r.Bootsverleih.links.length && r.Tauchclub && !r.Tauchclub.links.length, JSON.stringify(g.rows.map(x => x.links)));
+    ok('contacts, groups, the guest\'s page: nothing overlaps, nothing wider than the screen', !g.bad.length && !g.wide, g.bad.join(' | '));
+    await (await p.$('.cgroup[data-g="group-1"]')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, 'guest-group-de-360.png') });
+    await p.screenshot({ path: join(SH, 'guest-page-de-360.png'), fullPage: true });
+    ok('contacts, groups, the guest\'s page: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
 // What only the host knows, in three steps (Yohann, 25 Nov 2026, testing the builder in Spanish: "one for garbage, and then
