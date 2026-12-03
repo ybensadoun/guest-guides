@@ -132,7 +132,11 @@ and an id "tx" and a short stable code from the record's id. The builder's answe
 iryo and Ouigo (rules 25 to 29): a badge they add carries `by: 'brand'` (`{ t, c, ink, by }`), and the station `brands: { at:
 'YYYY-MM-DD' }`. The shared record is the table `public.rail_brands` (one row per company: `brand`, `stations` Renfe ids,
 `seen` `[{ id, name }]`, `sources`, `checked_at`, `tried_at`, `usd`; its `create table` is in `../../../../worker/README.md`). What the maker cannot change yet (empty lines and stations, the taxi's website): the
-plan's gaps E, F6 and D12.
+plan's gaps E, F6 and D12. The taxi's website (`web`, on Ca La Kimberly's taxi only) is drawn by no code of the guide: there
+it is where the number was found (a page of the town's tourist office), a field nothing reads (F6). The editor has no
+field for it (3 Dec 2026, the audit's gap 8): drawing it would add a button to Ca La Kimberly's Getting around, and a field
+guests never see would mislead a host. Left as it is by main, after Yohann's decision of the same day on Ca La Kimberly's
+two lines that nothing draws ("Leave it unseen": the site stays as guests see it now); his to change.
 
 ## Its look
 

@@ -243,7 +243,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5864,6 +5864,120 @@ async function gHouseRooms() {
     await (await p.$('.hhl')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, 'guest-facts-360-de.png') });
     await p.screenshot({ path: join(SH, 'guest-house-360-de.png'), fullPage: true });
     ok('house rooms, the guest\'s page: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
+
+// ---- Brand bits (3 Dec 2026, the audit's gap 8; editor.js shHTML, shPick, shFollow, cropHTML, cropSet; engine/src/modules/look/
+// README.md rules 15 and 16): in Name and languages, the picture a shared link shows (the cover photo, the logo, the guide's
+// own picture pressed as Ca La Kimberly has one), picked, undone, an upload of the host's, the card following the name as it
+// is typed; a cover that changes takes the link's picture with it when the link showed the cover. In The look, the point of
+// the cover photo: a tap, the arrow keys (5, Shift 1) and a drag write photoPos "x% y%", the welcome card's shape beside it
+// follows, the keys bring it back; none while the cover is drawn. At 1280 px in English and 360 px in French and Catalan:
+// nothing overlaps, no word cut, a button's words on one line. Then a guest's Home in German at 360 px: the cover centred on
+// the point written, the guide's name as written. Saves are answered here and kept in memory. Pictures in shots/brand-bits/.
+async function gBrandBits() {
+  const SH = join(SHOTS, 'brand-bits'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app');
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const S0 = base.content.site, H0 = base.content.files.house;
+  const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+    if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+    const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  const clear = (p, sel) => p.evaluate(sel => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
+    for (const box of document.querySelectorAll(sel)) {
+      const kids = [...box.querySelectorAll(':scope > *, :scope > * > *')].filter(e => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map(e => [e, e.getBoundingClientRect()]);
+      for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (!e.contains(f) && !f.contains(e) && hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`);
+      for (const [e, r] of kids) if (r.right > box.getBoundingClientRect().right + 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const e of document.querySelectorAll(`${sel} .lab, ${sel} b, ${sel} button, ${sel} label`)) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    for (const e of document.querySelectorAll(`${sel} .cm-shopt, ${sel} .cm-file`)) { const rg = document.createRange(); rg.selectNodeContents(e); const tops = [...rg.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top + r.height / 2)); if (tops.length && Math.max(...tops) - Math.min(...tops) > 4) bad.push('two lines: ' + e.textContent.trim()); }
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; }, sel);
+  const T_SHARE = { en: 'Picture when you share the link', fr: 'Image quand vous partagez le lien', ca: 'Imatge quan comparteixes l’enllaç' };
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }), tag = `brand bits, ${w} ${lang}`; await noPics(ctx);
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; else if ('draft' in j && !j.draft) last = null; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      return route.fallback(); });
+    const C = () => (last || { content: base.content }).content, site = () => C().site, house = () => C().files.house;
+    // 1. The link's picture, in Name and languages.
+    await p.goto(`http://editor.test/?lang=${lang}#guide`); await ready(p); await settle(p, 900);
+    const sh = () => p.evaluate(() => ({ lab: (document.querySelector('#l_share') || {}).textContent || '', opts: [...document.querySelectorAll('[data-share]')].map(b => [b.dataset.share, b.getAttribute('aria-pressed'), (b.querySelector('img') || {}).src || '']),
+      card: (() => { const c = document.querySelector('#cmShCard .cm-shcard'); return c ? { img: (c.querySelector('img') || {}).src || '', name: (c.querySelector('b') || {}).textContent || '', text: (c.querySelector('span') || {}).textContent || '', at: (c.querySelector('small') || {}).textContent || '' } : null; })() }));
+    let s = await sh();
+    ok(`${tag}: "${T_SHARE[lang]}" offers the cover photo, the logo and the guide's own picture (${S0.shareImage}) pressed; the card shows that picture, the name, the text under the link and the address`,
+      s.lab === T_SHARE[lang] && cmpSame(s.opts.map(o => o[0]), ['cover', 'logo', 'own']) && cmpSame(s.opts.map(o => o[1]), ['false', 'false', 'true']) && s.opts[0][2].endsWith('/' + H0.photo) && s.opts[1][2].endsWith('/' + S0.logo) && s.opts[2][2].endsWith('/' + S0.shareImage)
+      && !!s.card && s.card.img.endsWith('/' + S0.shareImage) && s.card.name === S0.name && s.card.text === (S0.shareDescription != null ? S0.shareDescription : S0.description) && /\.\w+$/.test(s.card.at) && !last, JSON.stringify(s));
+    await (await p.$('.cm-share')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-share-${w}-${lang}.png`) });
+    if (w === 360) await p.locator('.cm-share').screenshot({ path: join(SH, `editor-share-block-${w}-${lang}.png`) });
+    let c0 = await clear(p, '.cm-share'); ok(`${tag}: the link's picture and its card: nothing overlaps, no word cut, each button on one line, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+    await p.click('[data-share="cover"]'); await settle(p, 2500); s = await sh();
+    const toCover = site().shareImage;
+    await p.click('[data-share="own"]'); await settle(p, 2500); const back = site().shareImage, s2 = await sh();
+    ok(`${tag}: the cover picked is the link's picture (site.shareImage = the cover's file, the card shows it), the own picture still offered; picked again, it is back`,
+      toCover === H0.photo && s.card.img.endsWith('/' + H0.photo) && cmpSame(s.opts.map(o => o[1]), ['true', 'false', 'false']) && back === S0.shareImage && s2.card.img.endsWith('/' + S0.shareImage), JSON.stringify({ toCover, back }));
+    await p.click('[data-share="logo"]'); await settle(p, 2500); const toLogo = site().shareImage;
+    await p.click('[data-share="own"]'); await settle(p, 2500);
+    ok(`${tag}: the logo picked is the link's picture, and undone`, toLogo === S0.logo && site().shareImage === S0.shareImage, toLogo);
+    if (lang === 'en') {
+      // The card follows the name as it is typed; the name typed back, nothing else written.
+      await p.fill('#' + 'c_site_name', S0.name + ' Test'); await settle(p, 400); const typed = (await sh()).card.name;
+      await p.fill('#c_site_name', S0.name); await settle(p, 2500);
+      ok(`${tag}: the card's name follows the guide's name as it is typed`, typed === S0.name + ' Test' && site().name === S0.name, typed);
+      // A cover that changes takes the link with it when the link showed the cover; not otherwise.
+      await p.click('[data-share="cover"]'); await settle(p, 2500);
+      await p.goto(`http://editor.test/?lang=${lang}#look`); await ready(p); await settle(p, 900);
+      const other = await p.$$eval('[data-coverpic]', bs => bs.map(b => b.dataset.coverpic)).then(a => a.find(x => x !== H0.photo));
+      await p.click(`[data-coverpic="${other}"]`); await settle(p, 2500); const followed = site().shareImage;
+      await p.click(`[data-coverpic="${H0.photo}"]`); await settle(p, 2500); const followedBack = site().shareImage;
+      await p.goto(`http://editor.test/?lang=${lang}#guide`); await ready(p); await settle(p, 900);
+      await p.click('[data-share="own"]').catch(() => {}); await settle(p, 2500); const ownAfter = site().shareImage;
+      ok(`${tag}: with the link showing the cover, another cover photo is the link's picture too, and the first one back; the own picture is still offered after the step was left`, !!other && followed === other && followedBack === H0.photo && house().photo === H0.photo && ownAfter === S0.shareImage, JSON.stringify({ other, followed, followedBack, ownAfter }));
+    }
+    // An upload of the host's: into the guide's storage (answered here), the link's picture, pressed.
+    await p.setInputFiles('input[data-phset="site/shareImage"]', { name: 'share.png', mimeType: 'image/png', buffer: PNG4 }); await settle(p, 2500);
+    const up = site().shareImage, s3 = await sh();
+    ok(`${tag}: a picture uploaded with the editor's control is the link's picture (guide/u-….jpg), "Your picture" pressed, the card shows it`, /^guide\/u-.+\.jpg$/.test(up) && cmpSame(s3.opts.find(o => o[0] === 'own').slice(1, 2), ['true']) && s3.card.img.endsWith('/' + up), JSON.stringify({ up, opts: s3.opts }));
+    c0 = await clear(p, '.cm-share'); ok(`${tag}: after the upload: nothing overlaps, no word cut, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+    // 2. The cover's point, in The look.
+    await p.goto(`http://editor.test/?lang=${lang}#look`); await ready(p); await settle(p, 900);
+    const cr = () => p.evaluate(() => { const d = document.querySelector('[data-cropdot]'), im = document.querySelector('.cm-cropres img'), box = document.querySelector('.cm-cropres > div');
+      return d ? { left: d.style.left, top: d.style.top, pos: im.style.objectPosition, ratio: box ? +(box.getBoundingClientRect().width / box.getBoundingClientRect().height).toFixed(2) : 0, lab: (document.querySelector('#l_crop') || {}).textContent || '' } : null; });
+    let k = await cr();
+    ok(`${tag}: the cover's point shows where the guide has it (${H0.photoPos}), the photo beside in the welcome card's shape, nothing written`, !!k && `${k.left} ${k.top}` === H0.photoPos && k.pos === H0.photoPos && k.ratio > 2 && k.ratio < 2.3 && house().photoPos === H0.photoPos, JSON.stringify(k));
+    await (await p.$('.cm-crop')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-crop-${w}-${lang}.png`) });
+    if (w === 360) await p.locator('.cm-crop').screenshot({ path: join(SH, `editor-crop-block-${w}-${lang}.png`) });
+    let c1 = await clear(p, '.cm-crop'); ok(`${tag}: the cover's point: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
+    const pic = await p.$eval('.cm-croppic img', e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    await p.mouse.click(pic.x + pic.w * 0.25, pic.y + pic.h * 0.8); await settle(p, 2500);
+    const tap = house().photoPos; k = await cr();
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('Shift+ArrowUp'); await settle(p, 2500); const keys = house().photoPos;
+    await p.mouse.move(pic.x + pic.w * 0.5, pic.y + pic.h * 0.5); await p.mouse.down(); await p.mouse.move(pic.x + pic.w * 0.7, pic.y + pic.h * 0.3, { steps: 5 }); await p.mouse.up(); await settle(p, 2500); const drag = house().photoPos;
+    ok(`${tag}: a tap writes the point (photoPos "25% 80%", the dot and the card follow, the dot focused), the arrow keys move it (5, Shift 1), a drag puts it where it is let go`,
+      tap === '25% 80%' && k.left === '25%' && k.top === '80%' && k.pos === '25% 80%' && keys === '30% 79%' && drag === '70% 30%', JSON.stringify({ tap, keys, drag, k }));
+    // Undone with the keys alone: back to the guide's own point.
+    await p.focus('[data-cropdot]'); const [gx, gy] = H0.photoPos.match(/\d+/g).map(Number);
+    for (let x = 70; x !== gx;) { const d = gx - x, st = Math.abs(d) >= 5 ? 5 : 1; await p.keyboard.press((st === 1 ? 'Shift+' : '') + (d > 0 ? 'ArrowRight' : 'ArrowLeft')); x += Math.sign(d) * st; }
+    for (let y = 30; y !== gy;) { const d = gy - y, st = Math.abs(d) >= 5 ? 5 : 1; await p.keyboard.press((st === 1 ? 'Shift+' : '') + (d > 0 ? 'ArrowDown' : 'ArrowUp')); y += Math.sign(d) * st; }
+    await settle(p, 2500);
+    ok(`${tag}: with the keys alone the point goes back to the guide's own (${H0.photoPos})`, house().photoPos === H0.photoPos, house().photoPos);
+    if (lang === 'en') {
+      await p.click('[data-cover="themed"]'); await settle(p, 2500); const none = !(await p.$('.cm-crop'));
+      await p.click(`[data-coverpic="${H0.photo}"]`); await settle(p, 2500);
+      ok(`${tag}: with the cover drawn from the colours there is no point to set; the photo back, it is there again`, none && !!(await p.$('.cm-crop')) && house().cover === 'photo', String(none));
+    }
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // A guest's Home in German at 360 px: the cover centred on the point written, the guide's name as written.
+  { const { ctx, p, errors } = await open(browser, base, 360, 780); await noPics(ctx); await viewerOn(ctx);
+    const made = JSON.parse(JSON.stringify(base.content)); made.files.house.photoPos = '20% 80%'; made.files.house.cover = 'photo'; made.site.name = 'Casa Prueba'; made.site.shareImage = 'guide/u-test.jpg';
+    await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: made, theme: base.theme, status: 'published' }]));
+    await p.goto(`http://editor.test/${base.slug}?lang=de`); await p.waitForSelector('.hc-ph img', { timeout: 15000 }).catch(() => {}); await settle(p, 1200);
+    const g = await p.evaluate(() => { const im = document.querySelector('.hc-ph img'); return { pos: im ? getComputedStyle(im).objectPosition : '', name: (document.querySelector('.hc-nm b') || {}).textContent || '', wide: document.documentElement.scrollWidth > innerWidth }; });
+    ok('brand bits, a guest\'s Home in de, 360: the cover centred on the point written (20% 80%), the guide\'s name as written', g.pos === '20% 80%' && g.name === 'Casa Prueba' && !g.wide, JSON.stringify(g));
+    await p.screenshot({ path: join(SH, 'guest-home-360-de.png') });
+    ok('brand bits, the guest\'s Home: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
 

@@ -29,6 +29,8 @@ page.
 | 12 | The artistic cover is one of the host's photos redrawn (OpenAI, the worker's `cover-art` job, at most 8 a day per guide); the host keeps it or not, and the guide's credits say it was made with AI. | 28 Oct 2026 (`worker/README.md`); the house module's page, rule 16 |
 | 13 | The logo is optional and never made up: a guide without one shows none. With one, it is on the welcome card and the phone's icons are made from it. | Yohann, 28 Oct 2026 |
 | 14 | Dark mode is off for every guide: the worlds have no dark colours. | As built (`engine/src/theme.js`, `theme.darkMode`) |
+| 15 | The picture a shared link shows (`site.shareImage`, the page's `og:image`: the build reads it, `engine/site.config.js`, and for a guide of the maker the link-preview edge function, `onboarding-site/netlify/edge-functions/guide-preview.js`; both fall back to the logo): the host picks the cover photo, the logo or a picture of their own (the editor's upload, into the guide's storage), in Name and languages beside the text under the link, with a card that shows the link as a messaging app does (the picture, the guide's name, that text, its address). What a guide has stays picked until the host picks another (a picture written by hand, as Ca La Kimberly's drawing, shows as "Your picture"); the generator's default is unchanged (the cover photo, else the logo, else the small icon). A link that showed the cover or the logo shows the new one when that picture changes, and the cover photo when the logo is removed. | Yohann: Move to the gaps (3 Dec 2026, the audit's gap 8) |
+| 16 | The point of the cover photo that guests' Home centres on (`content/house.json` `photoPos`, `"x% y%"`, the welcome card's `object-position`; none: 50% 60%). In The look, under the cover picture, while the cover is a photo: the whole photo with the point on it (a tap or a drag puts it there, the arrow keys move it by 5, with Shift by 1) and the photo in the shape of Home's welcome card beside it. Nothing is written until the host moves the point; the generator still writes 50% 55% for a new guide. | Yohann: Move to the gaps (3 Dec 2026, the audit's gap 8) |
 
 ## Its data
 
@@ -38,8 +40,8 @@ page.
   as it is (Ca La Kimberly).
 - The builder's answers: `world` (an id, `cover` or `logo`), and for a picture `worldOwn` (the world the maker made and
   showed) with `worldSrc` (the picture it came from).
-- The cover: `content/house.json` `photo`, `photoPos`, `cover`; `site.json` `theme.coverMade` (`ai`). The logo:
-  `site.json` `logo`.
+- The cover: `content/house.json` `photo`, `photoPos` (rule 16), `cover`; `site.json` `theme.coverMade` (`ai`). The logo:
+  `site.json` `logo`. The picture of a shared link: `site.json` `shareImage` (rule 15).
 
 ## Where its code is
 
@@ -52,7 +54,7 @@ page.
 | The world from the answers to a guide | `engine/scripts/generate-site.py` ("the look: a colour world"), `engine/scripts/guide-to-row.mjs` |
 | The picker, a picture read in the browser, what a new guide starts with | `onboarding-site/src/preview.js` (`worldAsked`, `worldSel`, `worldStore`, `worldRowHTML`) |
 | The look in the builder | `onboarding-site/src/start.js` ("The look on one screen") |
-| The look in the editor | `onboarding-site/src/editor.js` (`cmLook`, `edWorld*`) |
+| The look in the editor | `onboarding-site/src/editor.js` (`cmLook`, `edWorld*`; the cover's point, `cropHTML`, `cropSet`; a shared link's picture, `shHTML`, `shPick`, `shFollow`) |
 | The welcome card and the drawn cover | `../house/welcome.js`; the same scene copied for the maker's phone, `onboarding-site/src/preview.js` (`PV_ART`) |
 | The artistic cover | `worker/guide-worker.mjs` (`coverArtJob`) |
 | Light and dark | `engine/src/theme.js` |
@@ -81,7 +83,6 @@ page.
 
 ## Open, none decided
 
-- The cover photo is always cropped at the same point (`photoPos` 50% 55%): a host cannot place it (plan, gap D5).
 - A guide with no photo gets the same small drawn house as every other (plan, proposal 7).
 - The editor lets a host pick a text font by hand, and the wider ones push German, French and Dutch words past their
   line at 360 px (the reason for rule 5's Jost).
