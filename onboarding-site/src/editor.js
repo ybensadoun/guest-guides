@@ -3,7 +3,7 @@
    (groups, tiles, rail, bottom bar), but each step shows and changes the guide's own content and look.
    Changes save as a draft (guides.draft) that guests never see: Preview shows it to the host, "Publish changes"
    makes it live. Plan and rules: docs/plan-single-editor.md */
-const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false, olOpen: new Set(), plOpen: new Set(), hrAdd: false };
+const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false, olOpen: new Set(), hpOpen: false, hpSay: '', plOpen: new Set(), hrAdd: false };
 const ED_LANGS = { en: 'English', es: 'Español', fr: 'Français', ca: 'Català', de: 'Deutsch', nl: 'Nederlands' };
 const ED_DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
 const ED_FONTS = [['jost', 'Jost'], ['inter', 'Inter'], ['cormorant-garamond', 'Cormorant Garamond'], ['dm-sans', 'DM Sans'], ['dm-serif-display', 'DM Serif Display', [400]], ['fraunces', 'Fraunces'], ['geist', 'Geist'], ['instrument-serif', 'Instrument Serif', [400]], ['nunito', 'Nunito'], ['outfit', 'Outfit'], ['space-grotesk', 'Space Grotesk'], ['bricolage-grotesque', 'Bricolage Grotesque']];
@@ -80,7 +80,7 @@ const CSTEPS = [
     paths: ['content/files/quick', 'content/files/home'], body: () => hbStepHTML() },
   { id: 'todo', group: 'area', sec: 'todo', title: 'Attractions', sub: c => cmCount(cmLen('files/todo/items'), 'place', 'places'), icon: 'compass', tc: 'var(--pine)', ti: '#fff', sh: 'var(--sun)', shape: 'circle', lang: true,
     lead: 'Places guests go to visit or to do something: museums, castles, theme parks, karting, beaches, nature. Restaurants and bars go in Eat and drink. Open a place to change its words, links, position and opening hours.',
-    paths: ['content/files/todo'], body: () => (CM.fd ? fdAreaHTML() + fdDeckHTML() : '') + cmPlaces('files/todo/items', 'place') },   // a first draft: Your area and the research's cards first (fdDeckHTML)
+    paths: ['content/files/todo', 'content/files/house/lat', 'content/files/house/lng'], body: () => (CM.fd ? fdAreaHTML() : '') + hpHTML() + (CM.fd ? fdDeckHTML() : '') + cmPlaces('files/todo/items', 'place') },   // a first draft: Your area and the research's cards first (fdDeckHTML); the house's point after Your area (hpHTML)
   // Eat and drink: always a step, also in a guide built with no restaurant (22 Nov 2026; `absent`, as Rubbish's step): its
   // section is made with its first named place (cmListsLive), never an empty tile for guests.
   { id: 'restaurants', group: 'area', sec: 'restaurants', absent: c => !cmSecRow(c, 'restaurants'), title: 'Eat and drink', sub: c => cmCount(cmLen('files/restaurants/items'), 'place', 'places'), icon: 'heart', tc: 'var(--tomato)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
@@ -1683,6 +1683,44 @@ function fdAreaApply() {
   const say = document.getElementById('fdAreaSay'); if (say) say.innerHTML = fdAreaSay();
   refreshSwipe(); refreshNav();
 }
+// Where distances are measured from (4 Dec 2026, engine/src/modules/house/README.md rule 25): the house's approximate point
+// (content/files/house lat, lng), moved by the host on the pin map (start.js pinMapHTML), in every guide, after Your area
+// when a first draft shows it. Folded to a quiet "+" until opened or moved. Its anchor: the answers' point (the listing's),
+// else the published guide's; a point more than 1 km from it is refused with one sentence under the map, since what the
+// build measured from the point (km_from_house, the stations, the area's research) stays true only that close. Written
+// rounded to 5 decimals; "Put it back" writes the anchor as it is, so a guide built from it shows no change.
+const HP_CAP_KM = 1;
+const hpKm = (a, b) => { const r = x => x * Math.PI / 180, x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(x)); };
+function hpAnchor() {
+  if (pinOk(+A.lat, +A.lng) && !(A.pos && A.pos.from === 'google')) return { lat: +A.lat, lng: +A.lng, from: 'listing' };   // Google's town point is not the listing's: the build put the house elsewhere (its town in GeoNames)
+  const h = (((CM.live || {}).content || {}).files || {}).house || {};
+  return pinOk(+h.lat, +h.lng) ? { lat: +h.lat, lng: +h.lng, from: 'guide' } : null;
+}
+const hpNow = () => { const h = edF().house || {}; return pinOk(+h.lat, +h.lng) ? { lat: +h.lat, lng: +h.lng } : null; };
+const hpMoved = () => { const a = hpAnchor(), n = hpNow(); return !!a && !!n && hpKm(a, n) > 0.002; };   // within 2 m: the same point, its digits aside
+const hpDir = () => ((((edC().files || {}).message || {}).blocks) || []).some(b => (b.links || []).some(l => l && l.dir));
+function hpHTML() {
+  const a = hpAnchor(); if (!a || !hpNow()) return '';
+  if (!CM.hpOpen && !hpMoved()) return `<div class="cm-ol cm-hp"><button class="btn small" type="button" data-hpadd="1"><span aria-hidden="true">+ </span>Where distances are measured from</button></div>`;
+  return `<div class="f full cm-hp"><span class="lab" id="l_hp" tabindex="-1">Where distances are measured from</span>
+    <p class="hint"><span>Guests never see a pin on your house. The guide’s map is centred on this point, marked with a small target, and distances are measured from it.</span>${hpDir() ? ' <span>The directions button in your house guide leads here too.</span>' : ''} <span>${a.from === 'listing' ? 'It comes from your listing.' : 'It is the point your guide was built with.'} If it sits too exactly on your house, move it a little: up to 1 km.</span></p>
+    ${pinMapHTML('hp', { get: hpNow, near: hpAnchor, link: () => false, keep: true, zoom: 13, say: () => CM.hpSay || '', put: hpPut })}
+    ${hpMoved() ? '<div><button class="btn small" type="button" data-hpback="1">Put it back</button></div>' : ''}</div>`;
+}
+function hpPut(pin) {
+  const a = hpAnchor(); if (!pin || !a) return;
+  if (hpKm(a, pin) > HP_CAP_KM) {   // said in place, so the line under the map (aria-live) is read out; the point stays
+    CM.hpSay = 'That is more than 1 km from where the point started, so it stays where it was.';
+    const say = document.querySelector('[data-pinmap="hp"] .pinmap-say'); if (say) say.textContent = CM.hpSay; else render(); return;
+  }
+  const r5 = x => +(+x).toFixed(5), h = edF().house = edF().house || {};
+  CM.hpSay = ''; h.lat = r5(pin.lat); h.lng = r5(pin.lng); cmQueue(); render();
+}
+function hpBack() {
+  const a = hpAnchor(), h = edF().house = edF().house || {}; if (!a) return;
+  CM.hpSay = ''; h.lat = a.lat; h.lng = a.lng; cmQueue(); render();
+  const x = document.getElementById('l_hp'); if (x) x.focus({ preventScroll: true });
+}
 // 3. The ready-made tips (start.js howTipsHTML, the builder's list and words): in the House guide. A tick is the builder's
 // (answers.howTips, start.js) and the tip in the draft, in every language of the guide as tips.json holds it, in the part of
 // its room as the build puts it (generate-site.py), else in "Good to know"; an untick takes it out of both.
@@ -3257,6 +3295,8 @@ document.addEventListener('click', e => {
   if (d.addtile) { edAddTile(d.addtile); return done(); }
   if (d.cpin) { cmPin(d.cpin); return done(); }
   if (d.qfirst) { qfFirst(d.qfirst, d.sec); return done(); }   // a card shown first in a list (cTile)
+  if (d.hpadd) { CM.hpOpen = true; render(); const x = document.getElementById('l_hp'); if (x) x.focus(); return; }   // the house's point: its map (hpHTML)
+  if (d.hpback) return hpBack();
   if (d.oladd) { CM.olOpen.add(d.oladd); render(); const x = document.getElementById('c_ol_' + d.oladd); if (x) x.focus(); return; }   // a guide's own line: its field, ready to type (olHTML)
   if (d.pladd) { CM.plOpen.add(`${d.pladd}/${d.k}`); render(); const x = document.getElementById(cmId(`${d.pladd}/${d.k}`)); if (x) x.focus(); return; }   // a place's optional field (plForm, PL_MORE)
   if (d.qfadd) { const it = edGet(edC(), edPath(d.qfadd)), m = QF_MORE.find(x => x[0] === d.k); if (it && m && !(d.k in it)) { it[d.k] = m[2](); done(); const x = document.getElementById(cmId(d.qfadd + '/' + (d.k === 'alt' ? 'alt/0/name' : d.k))); if (x) x.focus(); } return; }   // an optional field of a card (cTile)
