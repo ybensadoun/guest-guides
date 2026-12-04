@@ -1381,15 +1381,17 @@ document.addEventListener('click', async e => {
    place each time (pinMapScan), never made twice. Without a mouse: the map takes the arrow keys, then "Put the pin in
    the middle of the map", a button that shows when the keyboard reaches it (after the map and its zoom buttons) and is
    always there for a screen reader. No position known to open the map at, or no map to load: no map at all, the host's words say
-   where. */
+   where. Three options for a point that is never removed (the house's point in the editor, 4 Dec 2026): keep (no "Remove
+   the pin"), say (its own line under the map, else the usual one) and zoom (the map's first zoom); a put that does not take
+   the pin (it refuses a point) leaves the marker where the pin still is. Without them a map looks and behaves as before. */
 const PINMAP = { uses: {}, maps: new Map(), lib: null, dead: false, base: '/g-app/vendor/maplibre/', style: 'https://tiles.openfreemap.org/styles/positron' };
 function pinMapHTML(key, use) {
   PINMAP.uses[key] = use;
   const pin = use.get(), near = pin || use.near();
   if (PINMAP.dead || !near) return '';
   return `<div class="pinmap" data-pinmap="${esc(key)}"><div class="pinmap-box"></div>
-    <p class="hint pinmap-say" aria-live="polite">${pin ? 'The pin is placed. Drag it, or tap the map, to move it.' : use.link() ? 'A Google Maps link is kept for this place. Tap the map to put a pin instead.' : use.tap || 'Tap the map where the containers are.'}</p>
-    <div class="pinmap-btns"><button type="button" class="btn small" data-pinmid="${esc(key)}">Put the pin in the middle of the map</button>${pin ? `<button type="button" class="btn small" data-pinoff="${esc(key)}">Remove the pin</button>` : ''}</div></div>`;
+    <p class="hint pinmap-say" aria-live="polite">${(use.say && use.say()) || (pin ? 'The pin is placed. Drag it, or tap the map, to move it.' : use.link() ? 'A Google Maps link is kept for this place. Tap the map to put a pin instead.' : use.tap || 'Tap the map where the containers are.')}</p>
+    <div class="pinmap-btns"><button type="button" class="btn small" data-pinmid="${esc(key)}">Put the pin in the middle of the map</button>${pin && !use.keep ? `<button type="button" class="btn small" data-pinoff="${esc(key)}">Remove the pin</button>` : ''}</div></div>`;
 }
 const pinRound = p => ({ lat: +(+p.lat).toFixed(6), lng: +(+p.lng).toFixed(6) });
 async function pinMapLib() {
@@ -1401,7 +1403,7 @@ async function pinMapMake(m, key) {
   let ml; try { ml = await pinMapLib(); } catch (e) { PINMAP.dead = true; document.querySelectorAll('.pinmap').forEach(x => { x.hidden = true; }); return; }
   const use = PINMAP.uses[key]; if (!use || !PINMAP.maps.has(key)) return;
   const pin = use.get(), at = pin || use.near(); if (!at) return;
-  const map = m.map = new ml.Map({ container: m.el, style: PINMAP.style, center: [at.lng, at.lat], zoom: pin ? 16 : 15, attributionControl: { compact: false }, cooperativeGestures: true,
+  const map = m.map = new ml.Map({ container: m.el, style: PINMAP.style, center: [at.lng, at.lat], zoom: use.zoom || (pin ? 16 : 15), attributionControl: { compact: false }, cooperativeGestures: true,
     locale: { 'Map.Title': tr('Map: the arrow keys move it'), 'NavigationControl.ZoomIn': tr('Zoom in'), 'NavigationControl.ZoomOut': tr('Zoom out'),
       'CooperativeGesturesHandler.WindowsHelpText': tr('Use Ctrl + scroll to zoom the map'), 'CooperativeGesturesHandler.MacHelpText': tr('Use ⌘ + scroll to zoom the map'), 'CooperativeGesturesHandler.MobileHelpText': tr('Use two fingers to move the map') } });
   map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
@@ -1415,7 +1417,8 @@ function pinMapSync(m, key) {
   if (!pin) { if (m.marker) { m.marker.remove(); m.marker = null; } return; }
   if (m.at === was && m.marker) return;   // the same pin: the host may have moved the map away from it, which is theirs to do
   if (!m.marker) { m.marker = new m.ml.Marker({ draggable: true, color: '#16233b' }).setLngLat([pin.lng, pin.lat]).addTo(m.map);
-    m.marker.on('dragend', () => { const u = PINMAP.uses[key], p = m.marker.getLngLat(); if (u) u.put(pinRound(p)); }); }
+    m.marker.on('dragend', () => { const u = PINMAP.uses[key], p = m.marker.getLngLat(); if (!u) return; u.put(pinRound(p));
+      const q = u.keep && u.get(); if (q) m.marker.setLngLat([q.lng, q.lat]); }); }   // a refused point: the marker back where the pin is
   else m.marker.setLngLat([pin.lng, pin.lat]);
   if (!m.map.getBounds().contains([pin.lng, pin.lat])) m.map.jumpTo({ center: [pin.lng, pin.lat] });   // a pin that is not the one shown (a place removed above this one): shown where it is
 }

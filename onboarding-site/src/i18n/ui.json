@@ -10264,5 +10264,40 @@
 "ca": "A la teva pàgina d’inici",
 "es": "En tu página de inicio",
 "fr": "Sur votre page d’accueil"
+},
+"Where distances are measured from": {
+"ca": "D’on es mesuren les distàncies",
+"es": "Desde dónde se miden las distancias",
+"fr": "D’où sont mesurées les distances"
+},
+"Guests never see a pin on your house. The guide’s map is centred on this point, marked with a small target, and distances are measured from it.": {
+"ca": "Els hostes mai no veuen cap punt damunt de casa teva. El mapa de la guia se centra en aquest punt, marcat amb una petita diana, i les distàncies es mesuren des d’aquí.",
+"es": "Los huéspedes nunca ven una chincheta en tu casa. El mapa de la guía se centra en este punto, marcado con una pequeña diana, y las distancias se miden desde él.",
+"fr": "Les voyageurs ne voient jamais de repère sur votre maison. La carte du guide est centrée sur ce point, marqué d’une petite cible, et les distances sont mesurées depuis ce point."
+},
+"The directions button in your house guide leads here too.": {
+"ca": "El botó «Com arribar» de la teva guia de la casa també porta aquí.",
+"es": "El botón «Cómo llegar» de tu guía de la casa también lleva aquí.",
+"fr": "Le bouton « Itinéraire » de votre guide de la maison mène aussi ici."
+},
+"It comes from your listing. If it sits too exactly on your house, move it a little: up to 1 km.": {
+"ca": "Ve del teu anunci. Si queda massa just damunt de casa teva, mou-lo una mica: fins a 1 km.",
+"es": "Viene de tu anuncio. Si queda demasiado justo sobre tu casa, muévelo un poco: hasta 1 km.",
+"fr": "Il vient de votre annonce. S’il tombe trop exactement sur votre maison, déplacez-le un peu : jusqu’à 1 km."
+},
+"It is the point your guide was built with. If it sits too exactly on your house, move it a little: up to 1 km.": {
+"ca": "És el punt amb què es va crear la teva guia. Si queda massa just damunt de casa teva, mou-lo una mica: fins a 1 km.",
+"es": "Es el punto con el que se creó tu guía. Si queda demasiado justo sobre tu casa, muévelo un poco: hasta 1 km.",
+"fr": "C’est le point avec lequel votre guide a été créé. S’il tombe trop exactement sur votre maison, déplacez-le un peu : jusqu’à 1 km."
+},
+"That is more than 1 km from where the point started, so it stays where it was.": {
+"ca": "Això és a més d’1 km d’on era el punt al principi, així que es queda on era.",
+"es": "Eso está a más de 1 km de donde estaba el punto al principio, así que se queda donde estaba.",
+"fr": "C’est à plus de 1 km de l’endroit où le point était au départ : il reste où il était."
+},
+"Put it back": {
+"ca": "Torna’l a lloc",
+"es": "Devolverlo a su sitio",
+"fr": "Le remettre à sa place"
 }
 }

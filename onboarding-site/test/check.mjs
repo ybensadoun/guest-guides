@@ -243,7 +243,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5979,6 +5979,108 @@ async function gBrandBits() {
     await p.screenshot({ path: join(SH, 'guest-home-360-de.png') });
     ok('brand bits, the guest\'s Home: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
+}
+
+// ---- The house's point (4 Dec 2026; editor.js hpHTML, hpPut, hpBack; engine/src/modules/house/README.md rule 25): in
+// Name and languages, "Where distances are measured from" folded to a quiet "+" that loads no map; opened, the pin map on the guide's
+// point, with no "Remove the pin"; a tap inside 1 km moves the point (the draft holds the two numbers rounded to 5 decimals,
+// the step says Changed), a tap or a drag beyond 1 km is refused with one sentence under the map and the point stays, "Put it
+// back" writes the anchor (the answers' point) again. Invented coordinates only (41.5, 1.5): the guide's own are replaced
+// before anything opens. The map's files are the shared viewer's (g-app/vendor, from the repo), OpenFreeMap answered here
+// with an empty style; saves answered here and kept in memory. At 1280 and 360 px in English and French: nothing overlaps,
+// no word cut, nothing wider than the screen. Pictures in shots/house-point/.
+async function gHousePoint() {
+  const SH = join(SHOTS, 'house-point'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), AT = { lat: 41.5, lng: 1.5 };
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  base.answers = { ...(base.answers || {}), lat: AT.lat, lng: AT.lng }; Object.assign(base.content.files.house, AT);
+  const mapsOn = async ctx => { await ctx.route(u => u.host === 'editor.test' && u.pathname.startsWith('/g-app/vendor/'), r => { const f = new URL(r.request().url()).pathname; return r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript', body: readFileSync(join(GAPP_DIR, f.replace('/g-app/', ''))) }); });
+    await ctx.route(u => u.host === 'tiles.openfreemap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6e0' } }] }) })); };
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  const km = (a, b) => { const r = x => x * Math.PI / 180, x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(x)); };
+  const r5 = x => +(+x).toFixed(5);
+  const T = { en: { add: 'Where distances are measured from', say: 'That is more than 1 km from where the point started, so it stays where it was.', back: 'Put it back', placed: 'The pin is placed. Drag it, or tap the map, to move it.' },
+    fr: { add: 'D’où sont mesurées les distances', say: 'C’est à plus de 1 km de l’endroit où le point était au départ : il reste où il était.', back: 'Le remettre à sa place', placed: 'Le repère est placé. Faites-le glisser, ou touchez la carte, pour le déplacer.' } };
+  const st = p => p.evaluate(() => { const b = document.querySelector('.edz .cm-hp'), pm = b && b.querySelector('.pinmap'), cv = pm && pm.querySelector('canvas');
+    return { box: !!b, add: !!(b && b.querySelector('[data-hpadd]')), btn: b && b.querySelector('[data-hpadd]') ? b.querySelector('[data-hpadd]').textContent.replace(/^\+\s*/, '') : '', lab: (b && b.querySelector('.lab') || {}).textContent || '',
+      map: !!(cv && cv.getBoundingClientRect().height > 100), made: document.querySelectorAll('.cm-hp .pinmap-el').length, marker: pm ? pm.querySelectorAll('.maplibregl-marker').length : 0, off: !!(pm && pm.querySelector('[data-pinoff]')),
+      say: pm ? pm.querySelector('.pinmap-say').textContent : '', live: pm ? pm.querySelector('.pinmap-say').getAttribute('aria-live') : '', back: (b && b.querySelector('[data-hpback]') || {}).textContent || '', pill: (document.getElementById('cmPill') || {}).className || '' }; });
+  const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [], box = document.querySelector('.edz .cm-hp');
+    if (!box) return { bad: ['no control'], wide: false };
+    const br = box.getBoundingClientRect(), blocks = [...box.querySelectorAll(':scope > *, .pinmap > *')].filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).position !== 'absolute' && !e.classList.contains('pinmap') && e.getBoundingClientRect().height > 0).map(e => [e, e.getBoundingClientRect()]);
+    for (const [i, [e, r]] of blocks.entries()) { for (const [f, q] of blocks.slice(i + 1)) if (!e.contains(f) && !f.contains(e) && hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`); if (r.right > br.right + 1 || r.left < br.left - 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const s of [box.nextElementSibling, box.previousElementSibling]) if (s && s.getClientRects().length && hit(br, s.getBoundingClientRect())) bad.push('touches ' + (s.className || s.tagName));
+    for (const e of box.querySelectorAll('.lab, .btn:not([data-pinmid]), .hint')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    for (const e of box.querySelectorAll('.btn:not([data-pinmid])')) { const rg = document.createRange(); rg.selectNodeContents(e); const tops = [...rg.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top + r.height / 2)); if (tops.length && Math.max(...tops) - Math.min(...tops) > 4) bad.push('two lines: ' + e.textContent); }
+    // no word split over two lines in the words
+    for (const e of box.querySelectorAll('.lab, .hint, .btn')) { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) for (const m of n.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const ls = new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))); if (ls.size > 1) bad.push('word split: ' + m[0]); } }
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+  // The map opens on the guide's point at zoom 13 and a tap does not move it (cooperative gestures): a point of its box is
+  // read in Web Mercator (MapLibre's world: 512 px a tile), and a point of the map is found on the screen the same way.
+  const Z = 13, WS = 512 * 2 ** Z, mx = lng => (lng + 180) / 360 * WS, my = lat => (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2 * WS;
+  const unx = x => x / WS * 360 - 180, uny = y => (2 * Math.atan(Math.exp(Math.PI * (1 - 2 * y / WS))) - Math.PI / 2) * 180 / Math.PI;
+  const mapBox = p => p.$eval('.cm-hp .pinmap-el', e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  const at = async (p, fx, fy) => { const b = await mapBox(p), dx = b.w * (fx - 0.5), dy = b.h * (fy - 0.5); return { sx: b.x + b.w * fx, sy: b.y + b.h * fy, lat: uny(my(AT.lat) + dy), lng: unx(mx(AT.lng) + dx) }; };
+  const onScreen = async (p, q) => { const b = await mapBox(p); return { x: b.x + b.w / 2 + mx(q.lng) - mx(AT.lng), y: b.y + b.h / 2 + my(q.lat) - my(AT.lat) }; };
+  // Where the pin stands: the bottom centre of its drawing, less the few pixels between that and its point (TIP, measured on
+  // the guide's point when the map opens: its shadow), read back the same way.
+  let TIP = { x: 0, y: 0 };
+  const pinPx = async p => { const b = await mapBox(p), r = await p.$eval('.cm-hp .maplibregl-marker', e => { const q = e.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.bottom }; }).catch(() => null);
+    return r && { x: r.x - (b.x + b.w / 2), y: r.y - (b.y + b.h / 2) }; };
+  const markerAt = async p => { const r = await pinPx(p); return r && { lat: uny(my(AT.lat) + r.y - TIP.y), lng: unx(mx(AT.lng) + r.x - TIP.x) }; };
+  const dec5 = x => Math.abs(x * 1e5 - Math.round(x * 1e5)) < 1e-6;
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [1280, 860, 'fr'], [360, 780, 'en']]) {
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }), tag = `house point, ${w} ${lang}`; await noPics(ctx); await mapsOn(ctx);
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; else if ('draft' in j && !j.draft) last = null; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      return route.fallback(); });
+    const H = () => (last || { content: base.content }).content.files.house;
+    await p.goto(`http://editor.test/?lang=${lang}#guide`); await ready(p); await settle(p, 900);
+    let s = await st(p);
+    ok(`${tag}: Name and languages has a quiet "+ ${T[lang].add}" and no map loaded yet`, s.box && s.add && s.btn === T[lang].add && !s.made, JSON.stringify(s));
+    await p.$eval('.edz .cm-hp', e => e.scrollIntoView({ block: 'center' })); await p.screenshot({ path: join(SH, `editor-closed-${w}-${lang}.png`) });
+    let c = await clear(p); ok(`${tag}: closed: nothing overlaps, no word cut, nothing wider than the screen`, !c.bad.length && !c.wide, c.bad.join(' | '));
+    await p.click('[data-hpadd]'); await p.waitForSelector('.cm-hp .pinmap canvas', { timeout: 15000 }).catch(() => {}); await settle(p, 1500);
+    s = await st(p);
+    ok(`${tag}: opened: its title, the map with the point's pin, the usual line (aria-live), no "Remove the pin", no "${T[lang].back}" yet, the label focused`, s.lab === T[lang].add && s.map && s.marker === 1 && s.say === T[lang].placed && s.live === 'polite' && !s.off && !s.back
+      && await p.evaluate(() => document.activeElement && document.activeElement.id === 'l_hp'), JSON.stringify(s));
+    const t0 = await pinPx(p); ok(`${tag}: the pin is on the guide's point, in the middle of the map (its point at most 12 px above the bottom of its drawing)`, !!t0 && Math.abs(t0.x) < 1.5 && t0.y >= 0 && t0.y <= 12, JSON.stringify(t0));
+    if (t0) TIP = t0;
+    await p.$eval('.edz .cm-hp', e => e.scrollIntoView({ block: 'center' })); await settle(p, 300);
+    await p.screenshot({ path: join(SH, `editor-open-${w}-${lang}.png`) }); if (w === 360) await p.locator('.edz .cm-hp').screenshot({ path: join(SH, `editor-open-block-${w}-${lang}.png`) });
+    c = await clear(p); ok(`${tag}: opened: nothing overlaps, no word cut, nothing wider than the screen`, !c.bad.length && !c.wide, c.bad.join(' | '));
+    // A tap inside 1 km: the point there, rounded to 5 decimals, in the draft; the step says Changed; "Put it back" comes.
+    const near = await at(p, 0.62, 0.42); ok(`${tag}: (the tap chosen is inside 1 km: ${km(near, AT).toFixed(2)} km)`, km(near, AT) < 0.9 && km(near, AT) > 0.05);
+    await p.mouse.click(near.sx, near.sy); await settle(p, 2500);
+    const h1 = H(); s = await st(p);
+    const mk1 = await markerAt(p);
+    ok(`${tag}: a tap inside 1 km moves the point there (within 2 px): the draft holds lat and lng rounded to 5 decimals, the pin follows`, km(h1, near) < 0.015 && dec5(h1.lat) && dec5(h1.lng) && s.marker === 1 && !!mk1 && km(mk1, h1) < 0.015,
+      JSON.stringify({ h1: [h1.lat, h1.lng], want: [r5(near.lat), r5(near.lng)], pin: mk1 && [r5(mk1.lat), r5(mk1.lng)] }));
+    ok(`${tag}: the step is marked Changed and "${T[lang].back}" shows`, /\bchk\b/.test(s.pill) && s.back === T[lang].back && await p.$eval('#cmGoPub', e => !e.hidden).catch(() => false), JSON.stringify(s));
+    await p.$eval('.edz .cm-hp', e => e.scrollIntoView({ block: 'center' })); await settle(p, 300); await p.screenshot({ path: join(SH, `editor-moved-${w}-${lang}.png`) });
+    c = await clear(p); ok(`${tag}: moved: nothing overlaps, no word cut, nothing wider than the screen`, !c.bad.length && !c.wide, c.bad.join(' | '));
+    // A tap beyond 1 km: refused, one sentence under the map, the point stays.
+    const far = await at(p, 0.03, 0.06); ok(`${tag}: (the tap chosen is beyond 1 km from the anchor: ${km(far, AT).toFixed(2)} km)`, km(far, AT) > 1.05);
+    await p.mouse.click(far.sx, far.sy); await settle(p, 2500);
+    const h2 = H(); s = await st(p);
+    ok(`${tag}: a tap beyond 1 km is refused with one sentence under the map; the point and its pin stay`, h2.lat === h1.lat && h2.lng === h1.lng && s.say === T[lang].say && km(await markerAt(p), h1) < 0.015, JSON.stringify({ say: s.say }));
+    await p.$eval('.edz .cm-hp', e => e.scrollIntoView({ block: 'center' })); await settle(p, 300); await p.screenshot({ path: join(SH, `editor-refused-${w}-${lang}.png`) });
+    if (w === 360) await p.locator('.edz .cm-hp').screenshot({ path: join(SH, `editor-refused-block-${w}-${lang}.png`) });
+    c = await clear(p); ok(`${tag}: refused: nothing overlaps, no word cut, nothing wider than the screen`, !c.bad.length && !c.wide, c.bad.join(' | '));
+    if (w === 1280) {   // a drag beyond 1 km: refused too, the pin goes back to the point
+      const from = await onScreen(p, h1), to = await at(p, 0.02, 0.95);
+      await p.mouse.move(from.x, from.y - 12); await p.mouse.down(); await p.mouse.move(to.sx, to.sy, { steps: 8 }); await p.mouse.up(); await settle(p, 2500);
+      const h3 = H(), mk = await markerAt(p);
+      ok(`${tag}: a drag beyond 1 km (${km(to, AT).toFixed(2)} km) is refused: the point stays and the pin goes back to it`, km(to, AT) > 1.05 && h3.lat === h1.lat && h3.lng === h1.lng && !!mk && km(mk, h1) < 0.015, JSON.stringify({ mk, h3: [h3.lat, h3.lng] }));
+    }
+    // Put it back: the anchor again, the button goes, the step no longer changed.
+    await p.click('[data-hpback]'); await settle(p, 2500);
+    const h4 = H(); s = await st(p);
+    ok(`${tag}: "${T[lang].back}" writes the answers' point again; the button goes, the refusal too, the step is no longer Changed`, h4.lat === AT.lat && h4.lng === AT.lng && !s.back && s.say === T[lang].placed && !/\bchk\b/.test(s.pill) && km(await markerAt(p), AT) < 0.015, JSON.stringify({ s, h4: [h4.lat, h4.lng] }));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
 }
 
 // ---- Home page (the step "tiles", 15 Nov 2026): the board of the guide's Home (onboarding-site/src/board.js; its rules in
