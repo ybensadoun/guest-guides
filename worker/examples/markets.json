@@ -1,5 +1,5 @@
 {
- "_doc": "Markets around the house, from town hall pages, mercadillosemanal.com and mercatsetmanal.cat. Distances are rough road km. Hours flagged check were not confirmed.",
+ "_doc": "Markets around the house, from town hall pages, mercadillosemanal.com and mercatsetmanal.cat. Distances are rough road km. Hours flagged check were not confirmed. The first two entries are an invented example town (Vilaprova), there only to show the shapes: a town's market hall and another market of the same town held on one week of the month (week_of_month). Never copy them into a guide.",
  "categories": [
   "covered",
   "street",
@@ -8,6 +8,90 @@
   "events"
  ],
  "markets": [
+  {
+   "id": "vilaprova-hall",
+   "category": "covered",
+   "name": {
+    "en": "Vilaprova market hall",
+    "fr": "Halle du marché de Vilaprova"
+   },
+   "comarca": "Example",
+   "name_local": "Mercat Municipal de Vilaprova",
+   "town": "Vilaprova",
+   "place": "Plaça del Mercat",
+   "km_from_house": 9,
+   "lat": 41.301,
+   "lng": 1.521,
+   "stalls_approx": 25,
+   "schedule": [
+    {
+     "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat"
+     ],
+     "open": "08:00",
+     "close": "14:00"
+    },
+    {
+     "days": [
+      "thu",
+      "fri"
+     ],
+     "open": "17:30",
+     "close": "20:30"
+    }
+   ],
+   "url": "https://www.example.org/vilaprova/mercat-municipal",
+   "tags": [
+    "fruitveg",
+    "food"
+   ],
+   "flags": [],
+   "description": {
+    "en": "The town's covered market: butchers, fishmongers, cheese and fruit stalls under one roof, open every morning but Sunday.",
+    "fr": "Le marché couvert de la ville, avec bouchers, poissonniers, fromages et fruits sous un même toit, ouvert chaque matin sauf le dimanche."
+   }
+  },
+  {
+   "id": "vilaprova-antiques",
+   "category": "antiques",
+   "name": {
+    "en": "Vilaprova antiques and crafts market",
+    "fr": "Marché d'antiquités et d'artisanat de Vilaprova"
+   },
+   "comarca": "Example",
+   "name_local": "Mercat d'antiguitats i artesania",
+   "town": "Vilaprova",
+   "place": "Rambla",
+   "km_from_house": 9,
+   "lat": 41.299,
+   "lng": 1.519,
+   "stalls_approx": 30,
+   "schedule": [
+    {
+     "days": [
+      "sun"
+     ],
+     "open": "09:00",
+     "close": "14:00",
+     "week_of_month": 1
+    }
+   ],
+   "url": "https://www.example.org/vilaprova/mercat-antiguitats",
+   "tags": [
+    "antiques",
+    "crafts"
+   ],
+   "flags": [],
+   "description": {
+    "en": "On the first Sunday of the month: old furniture, books, records and local crafts along the Rambla.",
+    "fr": "Le premier dimanche du mois, meubles anciens, livres, disques et artisanat local le long de la Rambla."
+   }
+  },
   {
    "id": "bisbal",
    "category": "street",

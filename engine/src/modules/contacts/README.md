@@ -41,7 +41,11 @@ generator and marked `_research`, so that a later research replaces it; the make
 `onboarding-site/src/build.py` as `CONTACTS_MIN`).
 
 Where it comes from: the contacts research of the worker at the build (`worker/guide-worker.mjs`); Ca La Kimberly's was
-written by hand, with its sources (`sites/ca-la-kimberly/docs/RESEARCH-NOTES.md`). Since 3 Dec 2026 the maker adds,
+written by hand, with its sources (`sites/ca-la-kimberly/docs/RESEARCH-NOTES.md`). Since 4 Dec 2026 the research asks for
+the four known groups (`EMERGENCY_RULE` in `worker/research-brief.mjs`: urgent, health, police, town; the police station,
+the town hall, the power distributor's fault line and a 24 h vet only from their own official pages, else left out), and
+a house in Spain gets the national poison line by itself, from a table and with no search
+(`engine/scripts/contacts-national.json`, added once by the generator to a file the research wrote). Since 3 Dec 2026 the maker adds,
 renames, moves and removes a group, and has a contact's "Open 24 hours" switch, its hours and its other link (rules 12 to
 15; the plan's gap D2, proposal 10). What the maker cannot change yet: a contact's map link when it has none (the address
 gives one), the order of the contacts in a group, and `verify` (ours).

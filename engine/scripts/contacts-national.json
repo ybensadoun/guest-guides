@@ -1,0 +1,29 @@
+{
+ "_doc": "National contacts that need no research, by country (ISO code), then by group of the Emergencies page (engine/src/modules/contacts/plan.js GROUPS). generate-site.py adds each item to that group of a guide's content/emergency.json when the house is in that country, the file is the generator's own (_research) and no contact of the file already has the same number; never to a file someone wrote by hand. Not pasted into the maker (that is engine/src/modules/contacts/minimum.json). Only numbers that are the same everywhere in the country: no police numbers, which depend on the region. Items in the shape of content/emergency.json, name and what in the six guest languages. Sources: ES toxic, Servicio de Información Toxicológica of the Instituto Nacional de Toxicología y Ciencias Forenses (Ministerio de Justicia), 91 562 04 20, 24 h, published on the ministry's page in its web field; Ca La Kimberly's research notes cite the same line (sites/ca-la-kimberly/docs/RESEARCH-NOTES.md).",
+ "ES": {
+  "health": [
+   {
+    "id": "toxic",
+    "phone": "91 562 04 20",
+    "always": true,
+    "name": {
+     "en": "Poison information",
+     "es": "Información toxicológica",
+     "fr": "Centre antipoison",
+     "ca": "Informació toxicològica",
+     "de": "Giftnotruf",
+     "nl": "Vergiftigingsinformatie"
+    },
+    "what": {
+     "en": "Swallowed something harmful, a plant, a product or medicine? Advice day and night, in Spanish. If someone is unwell, call 112 first.",
+     "es": "¿Alguien ha tragado algo dañino, una planta, un producto o un medicamento? Consejo de día y de noche. Si alguien se encuentra mal, llama primero al 112.",
+     "fr": "Quelqu'un a avalé quelque chose de nocif, une plante, un produit ou un médicament. Conseils jour et nuit, en espagnol. Si quelqu'un se sent mal, appelez d'abord le 112.",
+     "ca": "Algú s'ha empassat alguna cosa perillosa, una planta, un producte o un medicament? Consell de dia i de nit, en castellà. Si algú es troba malament, truca primer al 112.",
+     "de": "Etwas Schädliches verschluckt, eine Pflanze, ein Mittel oder ein Medikament? Rat bei Tag und Nacht, auf Spanisch. Geht es jemandem schlecht, ruf zuerst 112 an.",
+     "nl": "Iets schadelijks ingeslikt, een plant, een product of een medicijn? Advies dag en nacht, in het Spaans. Voelt iemand zich niet goed, bel dan eerst 112."
+    },
+    "web": "https://www.mjusticia.gob.es/es/institucional/organismos/instituto-nacional/servicios/servicio-informacion/servicio-informacion1"
+   }
+  ]
+ }
+}

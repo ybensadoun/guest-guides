@@ -100,3 +100,21 @@ test('the build joins the two searches with this rule, before the host\'s distan
   assert.match(src, /const r = joinQuick\(JSON\.parse\(readFileSync\(f, 'utf8'\)\), q\);/);
   assert.match(src, /mergeQuick\(researchDir, quick\); reachCut\(researchDir, A\);/);
 });
+
+// The audit's gap 9 (3 Dec 2026): the brief asks for each market of a town as its own entry. A market hall and the street
+// market of the same town on the same morning, on the same square, stay two markets; so do a weekly Sunday market and the
+// antiques market held there on the first Sunday of the month. Made-up towns and pins.
+test('a market hall beside the street market of its town on the same day, and a monthly market beside a weekly one: two markets', () => {
+  const street = M('vilaprova-tue', 'Vilaprova', ['tue'], { lat: 41.3010, lng: 1.5210 });
+  const hall = { ...M('vilaprova-hall', 'Vilaprova', ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], { lat: 41.3012, lng: 1.5212 }), category: 'covered', name: { en: 'Vilaprova market hall' }, name_local: 'Mercat Municipal' };
+  const hallTue = { ...hall, id: 'vilaprova-hall-tue', schedule: [{ days: ['tue'], open: '08:00', close: '14:00' }] };
+  assert.equal(sameMarket(street, hall), false); assert.equal(sameMarket(street, hallTue), false);
+  const sunday = M('vilanostra-sun', 'Vilanostra', ['sun'], { lat: 41.35, lng: 1.60 });
+  const monthly = { ...M('vilanostra-art', 'Vilanostra', ['sun'], { lat: 41.35, lng: 1.60, category: 'antiques' }), schedule: [{ days: ['sun'], open: '10:00', close: '14:00', week_of_month: 1 }] };
+  assert.equal(sameMarket(sunday, monthly), false);
+  const r = joinQuick({ categories: ['street'], markets: [structuredClone(street), structuredClone(sunday)] }, [hallTue, monthly]);
+  assert.equal(r.added, 2); assert.equal(r.joined, 0);
+  assert.deepEqual(r.file.markets.map(m => m.id), ['vilaprova-tue', 'vilanostra-sun', 'vilaprova-hall-tue', 'vilanostra-art']);
+  assert.equal(r.file.markets[3].schedule[0].week_of_month, 1);
+  assert.deepEqual(r.file.categories, ['street', 'covered', 'antiques']);
+});

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { researchPrompt, whereLine, earlyRules, MARKETS_RULE, TODO_RULE, HOURS_RULE, example, inReach, eventsInReach, reachKm, roadKm, EV_EARLY } from '../research-brief.mjs';
+import { researchPrompt, whereLine, earlyRules, MARKETS_RULE, QUICK_MARKETS, TOWN_MARKETS, EMERGENCY_RULE, TODO_RULE, HOURS_RULE, example, inReach, eventsInReach, reachKm, roadKm, EV_EARLY } from '../research-brief.mjs';
 import { hav } from '../places.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -49,14 +49,14 @@ test('the early brief: the municipality, its province and the hamlet named, own 
 
 test('the early rules: a fixed reach for every kind of guest, the old rules kept for the others', () => {
   const car = earlyRules({}), city = earlyRules({ city: true });
-  assert.match(car.markets, /every weekly market within about 30 km by road .* between 30 and 60 km only the notable ones \(large or well known markets, covered market halls, big flea or antiques markets\)/);
+  assert.match(car.markets, /every market of every town and village within about 30 km by road .* between 30 and 60 km only the notable ones \(large or well known markets, the market halls of the bigger towns, big flea or antiques markets\)/);
   assert.match(car.todo, /10 to 14 things to do of every kind, never narrowed to one taste: sights, nature, beaches when the sea is within reach, fun for families, culture, wine and food/);
   assert.match(car.todo, /Most within about 30 km by road, plus a few worth a longer drive, up to 60 km/);
   for (const r of [car.todo, city.todo]) { assert.match(r, /No markets .* no restaurants, cafés or bars/); assert.ok(r.endsWith(HOURS_RULE)); assert.doesNotMatch(r, /fit the host|the host's taste|within the radius/); }
   for (const r of [car.markets, city.markets]) { assert.match(r, /Every market MUST have numeric lat and lng/); assert.ok(r.endsWith(HOURS_RULE)); assert.doesNotMatch(r, /within the radius/); }
   assert.doesNotMatch(city.markets + city.todo, /60 km|30 km/); assert.match(city.markets, /within about 3 km/);
   // The rules of the build's own research and of Find more: as they were (the quick research's rule is cut from this start).
-  assert.ok(MARKETS_RULE.startsWith('Find the weekly and notable local markets within the radius (street markets, covered markets, fairs). Same shape as the example'));
+  assert.ok(MARKETS_RULE.startsWith('Find the local markets within the radius, nearest first (market halls, weekly street markets, flea, antiques, craft and farmers\' markets, fairs). Go town by town.'));
   assert.ok(TODO_RULE.startsWith('Find 8 to 12 things to do within the radius that fit the host\'s taste: sights, nature, fun, culture. No markets'));
   assert.equal(EV_EARLY.far, 60);
 });
@@ -160,4 +160,65 @@ test('whereLine: a second municipality far enough leaves the first as before', (
   assert.match(whereLine({ ...HOST, place: { ...far, metres: 300, others: [{ town: 'Vilanostra', metres: 900 }] } }), /near the edge of several municipalities/);
   // More than 1 km further but less than twice as far: not claimed either.
   assert.match(whereLine({ ...HOST, place: { ...far, metres: 3000, others: [{ town: 'Vilanostra', metres: 4500 }] } }), /near the edge of several municipalities/);
+});
+
+// The audit's gap 9 (3 Dec 2026): the research missed El Vendrell's market hall and four of Vilafranca's five markets, and
+// asked for no police, town hall, power cut line or vet. The brief now asks for them, in the shapes the engine reads.
+test('the markets brief: market halls and every market of a town, each its own entry, the cap of 40, the week of the month', () => {
+  const car = earlyRules({}).markets, city = earlyRules({ city: true }).markets;
+  for (const r of [car, city, MARKETS_RULE]) {
+    assert.ok(r.includes(TOWN_MARKETS));
+    assert.match(r, /its market hall if it has one \(a permanent municipal market building, category "covered", usually open Monday to Saturday, with its real hours as rows\) AND every other market of that town, each as its own entry/);
+    assert.match(r, /A town often has several markets: a market hall and a street market on the same day are two entries, never one\./);
+    assert.match(r, /the town hall's own page or the market's own page/);
+    assert.match(r, /"week_of_month": 1, 2, 3 or 4 counted from the start of the month, or -1 for the last, e\.g\. \{"days":\["sun"\],"open":"10:00","close":"14:00","week_of_month":1\}/);
+    assert.match(r, /a market hall is covered, a craft market antiques, a farmers' market street/);
+    assert.ok(r.endsWith(HOURS_RULE)); assert.doesNotMatch(r, /—|At most 25/);
+  }
+  for (const r of [car, city]) assert.match(r, /Always at least the 4 nearest markets, at most 40 in all, nearest first\./);
+  assert.doesNotMatch(MARKETS_RULE, /at most 40/);   // Find more adds its own count ("Find up to 8")
+  assert.match(QUICK_MARKETS, /^Find only the 5 markets nearest the house, whatever their distance: .* A town's market hall \(category "covered", usually Monday to Saturday\) counts as one of them, and a market hall and a street market of the same town are two entries, never one\./);
+  assert.ok(QUICK_MARKETS.endsWith(HOURS_RULE));
+  // A monthly row is a row, no longer words with a check flag.
+  assert.match(HOURS_RULE, /Opening that is neither weekly nor on a week of the month \(a yearly date, guided tours, dates announced each time\) goes in "hours" as words/);
+  assert.doesNotMatch(HOURS_RULE, /\(the third Sunday of the month, guided tours\) goes in "hours"/);
+});
+
+test('the worked example the model imitates: a market hall and a monthly row of the same town come first, Monday to Saturday shown whole', () => {
+  const ex = JSON.parse(example('markets')), [hall, monthly] = ex.markets;
+  assert.equal(ex.markets.length, 2);
+  assert.equal(hall.category, 'covered'); assert.deepEqual(hall.schedule[0].days, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+  assert.equal(monthly.town, hall.town); assert.notEqual(monthly.category, 'covered');
+  assert.deepEqual(monthly.schedule, [{ days: ['sun'], open: '09:00', close: '14:00', week_of_month: 1 }]);
+  assert.ok(!(monthly.flags || []).includes('check'));
+  assert.match(ex._doc, /invented example town .*Never copy them into a guide/);
+  assert.deepEqual(ex.categories, ['covered', 'street', 'flea', 'antiques', 'events']);   // a list of words stays whole
+  const raw = JSON.parse(readFileSync(resolve(ROOT, 'worker/examples/markets.json'), 'utf8'));
+  assert.ok(raw.markets.length > 2); assert.ok(raw.markets.slice(2).every(m => m.town !== hall.town));
+});
+
+test('the emergency brief: the four groups the engine knows, the new items, real or nothing, the shapes the page draws', () => {
+  const plan = readFileSync(resolve(ROOT, 'engine/src/modules/contacts/plan.js'), 'utf8');
+  assert.match(plan, /export const GROUPS = \['urgent', 'health', 'police', 'town'\];/);
+  assert.match(EMERGENCY_RULE, /in four groups with only these ids, most urgent first\. "urgent": .* "health": .* "police": .* "town": /);
+  assert.match(EMERGENCY_RULE, /the national emergency number 112, the regional health advice line, the nearest hospital with an emergency department/);
+  assert.match(EMERGENCY_RULE, /a vet with 24 h emergencies only when the clinic's own website says it takes emergencies at any hour/);
+  assert.match(EMERGENCY_RULE, /the police station that serves the house's town, with its name, its address and its phone from an official page/);
+  assert.match(EMERGENCY_RULE, /"link" \{"url": "\.\.\.", "label": "reportOnline"\}/);
+  assert.match(EMERGENCY_RULE, /"link" \{"url": "\.\.\.", "label": "dutyPharmacies"\}/);
+  assert.match(EMERGENCY_RULE, /the town hall of the house's municipality, with its phone and opening hours from its own official site/);
+  assert.match(EMERGENCY_RULE, /the power distributor's fault line only when the distributor's own website says which company runs that municipality's network/);
+  assert.match(EMERGENCY_RULE, /"always": true when it is open 24 hours/);
+  assert.match(EMERGENCY_RULE, /"web" set to the official page its phone and hours come from/);
+  assert.match(EMERGENCY_RULE, /never a guess, never a private person's number, never the host's/);
+  assert.doesNotMatch(EMERGENCY_RULE, /only two group ids|—/);
+  // The link labels are words of the guide (contacts README rule 13).
+  const en = JSON.parse(readFileSync(resolve(ROOT, 'engine/src/i18n/en.json'), 'utf8'));
+  for (const k of ['reportOnline', 'dutyPharmacies', 'c_urgent', 'c_health', 'c_police', 'c_town']) assert.ok(en[k], k);
+  // The worker asks it, in the build's research and the quick one, with 10 web searches at the link.
+  const src = readFileSync(resolve(ROOT, 'worker/guide-worker.mjs'), 'utf8');
+  assert.match(src, /\['emergency', EMERGENCY_RULE\]/);
+  assert.match(src, /const QUICK_SEARCHES = \{ markets: 8, emergency: 10 \}/);
+  assert.match(src, /rules: \{ markets: QUICK_MARKETS \}/);
+  assert.doesNotMatch(src, /only two group ids/);
 });
