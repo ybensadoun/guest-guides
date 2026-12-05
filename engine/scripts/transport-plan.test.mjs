@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MODES, modeOf, stopsOf, groupsOf, pageIcon, iconOf, cardOf, cardWords, transportOf, loneRow, leadKinds, listOf } from '../src/modules/transport/plan.js';
+import { refUrl } from './reference-site.mjs';
 
 test('modeOf: train when none, bus, an unknown mode drawn as a train', () => {
   assert.equal(modeOf({}), MODES[0]);
@@ -45,7 +46,7 @@ test('iconOf and cardOf: the card on Home, only with a file and a "tile"', () =>
 });
 
 test('cardOf: Ca La Kimberly\'s Getting around has its card', () => {
-  const data = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/transport.json', import.meta.url), 'utf8'));
+  const data = JSON.parse(readFileSync(refUrl('content/transport.json'), 'utf8'));
   const c = cardOf({ id: 'transport', data });
   assert.equal(c.href, '#s/transport');
   assert.equal(c.icon, 'taxi');

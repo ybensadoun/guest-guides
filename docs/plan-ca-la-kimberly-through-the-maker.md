@@ -88,7 +88,7 @@ The editor changes a part's title, lines, photos and order. It cannot add or rem
 "Add a line", "Add a station", "Add a place" save an empty entry at once. On 30 Oct that put an empty train line and an empty station in the live guide. The viewer hides an empty line since 10 Nov; the editor should not publish them: empty entries are dropped on Publish, and a place with no name is said so in Review.
 
 ### F. What still treats Ca La Kimberly as special, outside its content (decisions first, then about 1 session)
-1. **Monthly research:** Find more runs for Ca La Kimberly only (`MONTHLY_FIND` in `worker/monthly.mjs`).
+1. **Monthly research:** Find more runs for the guides named in `MONTHLY_FIND` in the server's env file (since 5 Dec 2026 the code names none; set to the house's maker-made guide).
 2. **The monthly check:** a guide whose origin is "imported" is "hand-made": report only, nothing replaced or removed. Only Ca La Kimberly is.
 3. **Its own address:** ca-la-kimberly.netlify.app is its own Netlify project, building the viewer for one guide. No host can have that.
 4. **Brand files:** the day-rental site reads `content/house-page.json` and `public/` (logo, favicon, photos) from the folder at build time.

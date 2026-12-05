@@ -10,11 +10,12 @@ import { resolve, relative } from 'node:path';
 import { ENGINE, ROOT, siteDir, readSite } from '../site.config.js';
 import { check as checkHome } from '../src/modules/frame.js';
 import { OFFERS } from '../src/modules/offers.js';
+import { REF } from './reference-site.mjs';
 const FLAGS = JSON.parse(readFileSync(resolve(ENGINE, 'src/flags.json'), 'utf8')).flags;   // the only warnings a place can carry
 const GROUPS = JSON.parse(readFileSync(resolve(ENGINE, 'src/groups.json'), 'utf8')).groups;   // the only quick-filter groups
 
 const ARGS = process.argv.slice(2), HOST = ARGS.includes('--host');
-const SITE = ARGS.find(a => !a.startsWith('--')) || process.env.SITE || 'ca-la-kimberly';
+const SITE = ARGS.find(a => !a.startsWith('--')) || process.env.SITE || REF;
 const SD = siteDir(SITE);
 const site = readSite(SITE);
 const LANGS = site.languages;

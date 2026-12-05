@@ -12,7 +12,8 @@
 //   node worker/monthly.mjs --dry-run --steps find --email   a test of the email that asks Google and Claude nothing
 // Settings (the worker's env file): RESEND_API_KEY and REPORT_EMAIL (no email without them), REPORT_FROM (default Resend's own
 // sender, which only delivers to the Resend account's address), MONTHLY_USD (the Claude day limit for this run's events
-// search, default 30), MONTHLY_FIND (guides that get Find more searches, default ca-la-kimberly).
+// search, default 30), MONTHLY_FIND (the addresses of the guides that get Find more searches, with commas; none set: no
+// guide gets them. The code names no guide).
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,7 @@ const H = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'applic
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const DRY = process.argv.includes('--dry-run'), EMAIL = !DRY || process.argv.includes('--email');
 const STEPS = arg('--steps', 'check,events,find,transit').split(',');
-const FIND_FOR = (env.MONTHLY_FIND || 'ca-la-kimberly').split(',').map(s => s.trim()).filter(Boolean);
+const FIND_FOR = (env.MONTHLY_FIND || '').split(',').map(s => s.trim()).filter(Boolean);
 const today = new Date().toISOString().slice(0, 10), log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
 
 // One of the existing scripts, its whole output kept for the report.
@@ -66,6 +67,7 @@ if (STEPS.includes('find')) {
       lines.push(`${slug}: ${kind} ${r.ok ? 'queued' : 'NOT queued (' + r.status + ')'}`); if (r.ok) sum.queued.push(`${slug} ${kind}`);
     }
   }
+  if (!FIND_FOR.length) lines.push('No guide is set to get them (MONTHLY_FIND in the worker\'s settings).');
   parts.push(`3. New places: Find more searches (things to do, markets). The worker runs them in the next minutes; their suggestions wait 14 days in the editor (Things to do > Find more, Markets > Find more), to keep or skip.\n${lines.join('\n')}`);
 }
 // 4. Spain's public transport stops (worker/transit.mjs): the access point's changed files, the stops remade, published to our

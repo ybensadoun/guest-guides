@@ -9,6 +9,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NAME, ASSET_BASE, AROUND } from './sample-guide.mjs';
 import { WORLDS, worldOf } from '../src/worlds.js';
+import { REF } from './reference-site.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = resolve(ROOT, 'sites/_viewer/public/sample'), BUILT = resolve(ROOT, 'onboarding-site/g-app/sample');
@@ -23,7 +24,7 @@ test('sample guide: the shape the viewer reads (content.site, files, i18n, priva
   assert.equal(C.site.slug, 'sample');
   assert.ok(worldOf(G.theme.world) && WORLDS[G.theme.world], 'a colour world of worlds.js');
   // Ca La Kimberly has no world of its own: the engine's look as it is, which is the world bauhaus (worlds.js BAUHAUS)
-  const clk = JSON.parse(readFileSync(resolve(ROOT, 'sites/ca-la-kimberly/site.json'), 'utf8'));
+  const clk = JSON.parse(readFileSync(resolve(ROOT, 'sites', REF, 'site.json'), 'utf8'));
   assert.equal(clk.theme.world, undefined); assert.equal(G.theme.world, 'bauhaus');
   for (const l of LANGS) assert.ok(C.i18n[l], 'i18n ' + l);
   const secs = C.files.sections.sections;
@@ -39,7 +40,7 @@ test('sample guide: what a guest sees first (name in six languages, cover, logo,
   assert.equal(h.cover, 'photo'); assert.equal(h.checkout, '11:00');
   assert.ok(existsSync(resolve(SRC, h.photo)), 'the cover beside it');
   // the cover at Ca La Kimberly's crop; the logo and every photo of the house page beside the file
-  assert.equal(h.photoPos, JSON.parse(readFileSync(resolve(ROOT, 'sites/ca-la-kimberly/content/house.json'), 'utf8')).photoPos);
+  assert.equal(h.photoPos, JSON.parse(readFileSync(resolve(ROOT, 'sites', REF, 'content/house.json'), 'utf8')).photoPos);
   assert.ok(existsSync(resolve(SRC, C.site.logo)), 'the logo');
   const hp = C.files['house-page'];
   assert.ok(hp.photos.length >= 5 && hp.tour.length >= 5, 'photos by room');

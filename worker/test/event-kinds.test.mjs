@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REF } from '../../engine/scripts/reference-site.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = f => readFileSync(resolve(ROOT, f), 'utf8');
@@ -17,7 +18,7 @@ const TONE = Object.fromEntries([...(sec.match(/\nconst EVENT_TONE = \{([^\n]*)\
 const KINDS = [...(ed.match(/\nconst EV_KINDS = (\[[^\n]*\]);/) || [])[1].matchAll(/\['([a-z]+)', '([^']+)'\]/g)].map(m => [m[1], m[2]]);
 const KEYS = KINDS.map(x => x[0]);
 const WORKER = (read('worker/guide-worker.mjs').match(/"type" is one of: ([^.]*)\. Every event/) || [])[1].replace(/\s*\([^)]*\)/g, '').split(', ');   // the words in brackets after a kind are for Claude
-const DOC = (JSON.parse(read('sites/ca-la-kimberly/content/events.json'))._doc.match(/type \(([a-z/]+)[;)]/) || [])[1].split('/');
+const DOC = (JSON.parse(read(`sites/${REF}/content/events.json`))._doc.match(/type \(([a-z/]+)[;)]/) || [])[1].split('/');
 
 test('event kinds: eighteen, in the maker\'s order, human towers last', () => {
   assert.deepEqual(KEYS, ['festa', 'music', 'food', 'fair', 'tradition', 'sports', 'theatre', 'art', 'kids', 'parade', 'carnival', 'christmas', 'religious', 'fireworks', 'flowers', 'historical', 'film', 'castells']);

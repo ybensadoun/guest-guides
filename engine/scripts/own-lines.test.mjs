@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REF } from './reference-site.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..'), ES = join(ROOT, 'engine/src'), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'];
 const ENG = Object.fromEntries(L.map(l => [l, JSON.parse(readFileSync(join(ES, 'i18n', l + '.json'), 'utf8'))]));
@@ -31,7 +32,7 @@ test('each of those lines, and the map\'s name, has the engine\'s words in all s
 
 test('every string of Ca La Kimberly\'s i18n is written by the maker or drawn by no code of the engine', () => {
   for (const l of L) {
-    const own = JSON.parse(readFileSync(join(ROOT, 'sites/ca-la-kimberly/i18n', l + '.json'), 'utf8'));
+    const own = JSON.parse(readFileSync(join(ROOT, 'sites', REF, 'i18n', l + '.json'), 'utf8'));
     const gap = Object.keys(own).filter(k => !MAKER.has(k) && drawn(k));
     assert.deepEqual(gap, [], `${l}: the engine draws these and the maker cannot write them`);
   }

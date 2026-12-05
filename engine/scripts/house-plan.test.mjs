@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { keyAmenities, shortSummary, longWords, latestQuotes, barK, wifiPayload, wifiShown, netLabel, qrCaption, smallOf, factsWide, roomsShown } from '../src/modules/house/plan.js';
+import { refUrl } from './reference-site.mjs';
 
 const tx = v => (v && typeof v === 'object' ? v.en : v || '');
 const item = en => ({ en, es: en + ' (es)' });
@@ -24,7 +25,7 @@ test('keyAmenities: amenFirst: the most asked for still in the list first, then 
 });
 
 test('keyAmenities: Ca La Kimberly\'s house page (no amenFirst): eight of its 66', () => {
-  const h = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/house-page.json', import.meta.url), 'utf8'));
+  const h = JSON.parse(readFileSync(refUrl('content/house-page.json'), 'utf8'));
   const { all, key } = keyAmenities(h, tx);
   assert.equal(all.length, 66);
   assert.deepEqual(key.map(i => tx(i).split(/[ ,(]/)[0]), ['Private', 'Air', 'Wifi', 'Dedicated', 'Smart', 'Fully', 'Charcoal', 'Washing']);

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { groupKey, mapsSearch, tileLabelKey, phoneShown, contactHours, wordOf, linkOf, groupTitle, linkWords, GROUPS, groupAt } from '../src/modules/contacts/plan.js';
 import { daysList } from '../src/days.js';
+import { REF, refUrl } from './reference-site.mjs';
 
 test('groupKey: c_<id>, health for a hospital, a pharmacy, a clinic or a medical centre', () => {
   assert.equal(groupKey('urgent'), 'c_urgent');
@@ -16,7 +17,7 @@ test('groupKey: c_<id>, health for a hospital, a pharmacy, a clinic or a medical
 test('groupKey: every group of the local guides has a word in English', () => {
   const en = JSON.parse(readFileSync(new URL('../src/i18n/en.json', import.meta.url), 'utf8'));
   let read = 0;
-  for (const s of ['ca-la-kimberly', 'demo-casa-llimona', 'home-in-querol-test', 'torre-de-campos']) {
+  for (const s of [REF, 'demo-casa-llimona', 'home-in-querol-test', 'torre-de-campos']) {
     const at = new URL(`../../sites/${s}/content/emergency.json`, import.meta.url);
     if (!existsSync(at)) continue;   // torre-de-campos is a local test site, not in git: a worktree or a fresh clone has none
     const f = JSON.parse(readFileSync(at, 'utf8')); read++;
@@ -45,7 +46,7 @@ test('phoneShown: a number in one piece is grouped, one written with spaces and 
 });
 
 test('phoneShown: every number Ca La Kimberly holds is shown as it is written', () => {
-  const f = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/emergency.json', import.meta.url), 'utf8'));
+  const f = JSON.parse(readFileSync(refUrl('content/emergency.json'), 'utf8'));
   const all = f.groups.flatMap(g => g.items).map(it => it.phone).filter(Boolean);
   assert.ok(all.length >= 8);
   for (const n of all) assert.equal(phoneShown(n), n);
@@ -68,7 +69,7 @@ test('contactHours: days written as words are read, a row that cannot be read is
 });
 
 test('contactHours: every schedule Ca La Kimberly holds is read as it is written', () => {
-  const f = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/emergency.json', import.meta.url), 'utf8'));
+  const f = JSON.parse(readFileSync(refUrl('content/emergency.json'), 'utf8'));
   const all = f.groups.flatMap(g => g.items).filter(it => it.schedule);
   assert.ok(all.length >= 3);
   for (const it of all) assert.deepEqual(contactHours(it.schedule), it.schedule);
@@ -120,7 +121,7 @@ test('linkWords: a word of the guide or the host\'s own words, and a web address
 });
 
 test('linkWords and groupTitle: every link and group of the local guides is read as before', () => {
-  for (const s of ['ca-la-kimberly', 'demo-casa-llimona', 'home-in-querol-test']) {
+  for (const s of [REF, 'demo-casa-llimona', 'home-in-querol-test']) {
     const at = new URL(`../../sites/${s}/content/emergency.json`, import.meta.url);
     if (!existsSync(at)) continue;
     const f = JSON.parse(readFileSync(at, 'utf8'));

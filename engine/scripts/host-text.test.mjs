@@ -11,6 +11,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { repairText, repairLangs, repairSite } from './host-text.mjs';
+import { REF } from './reference-site.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const EM = '\u2014', EN = '\u2013';
@@ -138,8 +139,8 @@ test('a truly broken guide still fails with --host', () => {
 });
 
 test('the hand-made guide keeps the strict check (no --host from npm run check)', () => {
-  const r = check('ca-la-kimberly', false);
+  const r = check(REF, false);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!/Content notes/.test(r.stderr));
-  assert.ok(existsSync(resolve(ROOT, 'sites/ca-la-kimberly/content/sections.json')));
+  assert.ok(existsSync(resolve(ROOT, 'sites', REF, 'content/sections.json')));
 });

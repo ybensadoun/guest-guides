@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { toneOf, paragraphs, directionsTo, partShown, stayTimes, partItems, isTimeLine, HOW_ASKS, howAsks, tipSaid, tipsFit, TONES, sectionOf, linksOn } from '../src/modules/info/plan.js';
+import { refUrl } from './reference-site.mjs';
 
 test('toneOf: ink, yellow as the taxi\'s, else the tone of that name', () => {
   assert.equal(toneOf('ink'), 'var(--ink)');
@@ -39,7 +40,7 @@ test('partShown: photos alone, the line under the title alone, or empty lines do
 });
 
 test('Ca La Kimberly, the reference: every part of its house guide has words, so guests see all ten', () => {
-  const blocks = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/message.json', import.meta.url), 'utf8')).blocks;
+  const blocks = JSON.parse(readFileSync(refUrl('content/message.json'), 'utf8')).blocks;
   assert.equal(blocks.length, 10);
   assert.deepEqual(blocks.filter(b => !partShown(b)).map(b => b.id), []);
 });
@@ -73,7 +74,7 @@ test('partItems: a guide built before holds the time again as a sentence: not dr
 });
 
 test('Ca La Kimberly: its Check-out part starts with its check-out time, then its nine lines', () => {
-  const dir = new URL('../../sites/ca-la-kimberly/content/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+  const dir = refUrl('content/'), read = f => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
   const co = read('message.json').blocks.find(b => b.id === 'checkout'), house = read('house.json');
   assert.deepEqual(stayTimes(co, house), [['checkout', '12:00']]);
   assert.equal(partItems(co, house).length, 9);
@@ -163,7 +164,7 @@ test('house-guide-parts.json: every known part has an id of its own, an icon of 
 });
 test('Ca La Kimberly, the reference: its parts are known parts, with the icon and tone the list gives them', () => {
   const P = Object.fromEntries(JSON.parse(readFileSync(new URL('./house-guide-parts.json', import.meta.url), 'utf8')).parts.map(x => [x.id, x]));
-  for (const b of JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/message.json', import.meta.url), 'utf8')).blocks) {
+  for (const b of JSON.parse(readFileSync(refUrl('content/message.json'), 'utf8')).blocks) {
     assert.ok(P[b.id], b.id); assert.equal(b.icon, P[b.id].icon, b.id); assert.equal(b.tone, P[b.id].tone, b.id); }
 });
 test('linksOn: a button to a section is drawn while that section is live; the directions always; without on, every button', () => {

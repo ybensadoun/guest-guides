@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { planOf, hourText, anyTime, readGarbage, placesOf, dailyWords, inSentence } from '../src/modules/garbage/plan.js';
 import { colorOf, BIN_COLORS } from '../src/modules/garbage/colors.js';
+import { refUrl } from './reference-site.mjs';
 
 // A guide the maker built: organic collected on Monday and Thursday, packaging on Tuesday, paper on Wednesday, no daily bin.
 const DAYS = { 1: ['organic'], 2: ['packaging'], 3: ['paper'], 4: ['organic'] }, on = d => DAYS[d] || [];
@@ -77,7 +78,7 @@ test('readGarbage: a kind kept in the house never goes out: no day, not daily, a
 });
 
 test('Ca La Kimberly\'s file is in the one shape: a kind kept in the house says inside, the recycling centre is centre, no bridge', () => {
-  const g = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/garbage.json', import.meta.url), 'utf8'));
+  const g = JSON.parse(readFileSync(refUrl('content/garbage.json'), 'utf8'));
   assert.equal('deixalleria' in g, false);
   const R = readGarbage(g);
   assert.deepEqual(R.kinds.filter(f => f.inside).map(f => f.id), ['kitchen']);
@@ -142,7 +143,7 @@ test('binForms: a bin typed with its article gives the name, the article form an
   assert.equal(binForms('das kleine Fass', 'de').name, 'kleines Fass');
   assert.deepEqual(binForms('the', 'en'), { name: 'the', the: '', in: '' }); assert.deepEqual(binForms('', 'en'), { name: '', the: '', in: '' });
   // Ca La Kimberly's file, written by hand before the rule: every bin said in a sentence is what the rule makes of the bin with its article.
-  const g = JSON.parse(readFileSync(new URL('../../sites/ca-la-kimberly/content/garbage.json', import.meta.url), 'utf8'));
+  const g = JSON.parse(readFileSync(refUrl('content/garbage.json'), 'utf8'));
   const art = { en: 'the', es: 'el', fr: 'le', ca: 'el', de: 'die', nl: 'de' };
   for (const [k, said] of Object.entries(g.binsIn)) for (const l of Object.keys(art)) {
     const w = binForms(`${art[l]} ${g.bins[k][l]}`, l);

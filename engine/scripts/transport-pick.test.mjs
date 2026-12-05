@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tpWalk, tpFoot, tpInCity, TP, TP_TAG, tpLine, tpRoadKm, cmMin, tpDoor, tpTime, tpCity, pickStations, tpName, stationEntry, stationsFor, tpFold, tpFind, tpPlaced, tpHave, tpTagOf, tpNear, tpNearest, tpBrandBadges, tpBrandsStale, TP_BRANDS } from '../src/modules/transport/pick.js';
+import { REF } from './reference-site.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = p => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
@@ -159,7 +160,7 @@ test('the role words: six languages, two words or so', () => {
 });
 
 test('Renfe\'s file on Ca La Kimberly\'s house: El Vendrell, Sant Vicenç de Calders, Camp de Tarragona', () => {
-  const D = read('onboarding-site/stations-es.json'), h = read('sites/ca-la-kimberly/content/house.json'), house = { lat: h.lat, lng: h.lng };
+  const D = read('onboarding-site/stations-es.json'), h = read(`sites/${REF}/content/house.json`), house = { lat: h.lat, lng: h.lng };
   assert.equal(tpCity(house, D).id, 'barcelona');
   assert.deepEqual(pickStations(house, D).map(x => [x.st.name, x.role]), [['El Vendrell', 'near'], ['Sant Vicenç de Calders', 'quick'], ['Camp de Tarragona', 'fast']]);
   const E = stationsFor(house, D, ['en', 'es', 'fr', 'ca', 'de', 'nl']);

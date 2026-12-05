@@ -21,10 +21,11 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { REF } from './reference-site.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SLUG = 'sample-garden-house', DIR_OUT = join(ROOT, 'sites/_viewer/public/sample'), OUT = join(DIR_OUT, 'guide.json');
-const CLK = join(ROOT, 'sites/ca-la-kimberly/public');
+const CLK = join(ROOT, 'sites', REF, 'public');
 export const ASSET_BASE = '/g-app/sample/';
 
 // The house's name in the guide's six languages (the maker's phone shows the guide in the maker's language).

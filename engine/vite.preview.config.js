@@ -4,8 +4,9 @@ import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { resolve } from 'node:path';
 import { ENGINE, ROOT, siteDir, sitePlugin } from './site.config.js';
+import { REF } from './scripts/reference-site.mjs';
 
-const SITE = process.env.SITE || 'ca-la-kimberly';
+const SITE = process.env.SITE || REF;
 const SD = siteDir(SITE);
 
 export default defineConfig({

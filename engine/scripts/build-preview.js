@@ -3,8 +3,9 @@ import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, unlinkSync, readdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ENGINE, ROOT, siteDir, readSite } from '../site.config.js';
+import { REF } from './reference-site.mjs';
 
-const SITE = process.argv[2] || process.env.SITE || 'ca-la-kimberly';
+const SITE = process.argv[2] || process.env.SITE || REF;
 const SD = siteDir(SITE);
 const site = readSite(SITE);
 execSync(`npx vite build --config "${resolve(ENGINE, 'vite.preview.config.js')}"`, { stdio: 'inherit', cwd: ROOT, env: { ...process.env, SITE } });

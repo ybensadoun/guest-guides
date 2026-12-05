@@ -7,8 +7,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ENGINE, ROOT, siteDir, readSite, sitePlugin, siteFonts } from './site.config.js';
 import { licensesPlugin } from './scripts/licenses.mjs';
+import { REF } from './scripts/reference-site.mjs';
 
-const SITE = process.env.SITE || 'ca-la-kimberly';
+const SITE = process.env.SITE || REF;
 const SD = siteDir(SITE);
 const site = readSite(SITE);
 const theme = site.theme || {};
