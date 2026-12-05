@@ -1,5 +1,7 @@
 # Ca La Kimberly guest guide (GUIDE)
 
+> **Since 5 Dec 2026 this folder is no longer the guide.** The house's guide is the maker-made one in the database (name `ca-la-kimberly`, edited in the maker at hellohouse.guide, live at https://hellohouse.guide/ca-la-kimberly; the old address ca-la-kimberly.netlify.app opens the same guide until its Netlify project is deleted). Never `guide:push` this folder (the script refuses) and do not `guide:pull` into it: it stays as the sample guide the tests and checks read (`engine/scripts/reference-site.mjs`). What follows describes how it worked before.
+
 Read first: `../../../CLAUDE.md` (shared rules), `../../CLAUDE.md` (engine and commands), `../../../CHANGES.md`.
 Our own Airbnb house at Can Gordei, La Bisbal del Penedès: whole house for up to 8, pool, garden, barbecue. Guests are families and groups, many from abroad, on their phones. Site #1 of the engine.
 

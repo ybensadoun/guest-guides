@@ -54,6 +54,12 @@ function writeJson(file, data) {   // rewrite only when the data changed, keepin
 
 const row = (await rest(`/rest/v1/guides?select=id,slug,status,origin,updated_at,content,theme,draft&slug=eq.${encodeURIComponent(slug)}`))[0];
 const DRAFT = !!(row && row.draft && row.draft.content);   // unpublished changes from the editor
+// A guide the maker built is edited in the maker (5 Dec 2026): a folder is never pushed onto it, with or without --force.
+// Its photos have the maker's own names, so a folder's content would point at other pictures.
+if (cmd === 'push' && row && row.origin !== 'imported') {
+  console.error(`Refused: /${slug} was built by the maker and is edited there. A folder is never pushed onto it.`);
+  process.exit(1);
+}
 
 if (cmd === 'pull') {
   if (!row || !row.content) { console.error(`No guide /${slug} in the database.`); process.exit(1); }
