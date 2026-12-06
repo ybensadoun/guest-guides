@@ -12,7 +12,7 @@ import { readFileSync, existsSync, statSync, mkdtempSync, rmSync } from 'fs'; im
 const [site, exe] = process.argv.slice(2);
 if (!site) { console.error('Usage: node engine/scripts/track-check.mjs <site> [chromium path]'); process.exit(1); }
 const { chromium } = await import('playwright');
-const TMP = mkdtempSync(join(tmpdir(), 'track-check-')), ID = 'test-id-not-real', LIVE = 'https://ca-la-kimberly.netlify.app';
+const TMP = mkdtempSync(join(tmpdir(), 'track-check-')), ID = 'test-id-not-real', LIVE = 'https://hellohouse.guide';
 const slug = JSON.parse(readFileSync(resolve('sites', site, 'site.json'), 'utf8')).slug;
 const build = (name, id) => {
   const out = join(TMP, name), env = { ...process.env, SITE: site };
@@ -60,7 +60,7 @@ async function open({ root = WITH, path = '/', guest = true, script = 'fake', be
   const a = await g.attrs();
   ok(g.seen.script === 1, 'a guest on the live address: Umami\'s script is asked for once');
   ok(a && a.websiteId === ID && a.autoTrack === 'false', 'the script gets the website id and counts nothing on its own');
-  ok(a && a.domains === 'hellohouse.guide,ca-la-kimberly.netlify.app', 'only the live addresses are named to Umami');
+  ok(a && a.domains === 'hellohouse.guide', 'only the live address is named to Umami');
   ok(a && a.tag === slug, `the guide's name goes along as the tag (${a && a.tag})`);
   let s = await g.sent();
   ok(s.length === 2 && s[0].type === 'page' && s[0].url === '/guide/home' && s[0].title === 'home', 'opening the guide: one page, /guide/home');
