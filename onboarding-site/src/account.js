@@ -60,6 +60,14 @@ function niceError(e){
 #acct .ac-card h2{margin:0}
 #acct .gbtn{width:100%;gap:10px;min-height:52px;font-size:16px}
 #acct .gbtn svg{width:20px;height:20px;flex:none}   /* Google's own mark, untouched */
+#acct .gbtn[hidden]{display:none}
+/* Google's own button (below, "Google's own button"): a box of our button's height kept for it, so nothing moves when it
+   comes or when ours takes its place; the veil over it while the consent tick is missing. */
+#acct .gsi{position:relative;min-height:52px;display:flex;align-items:center;justify-content:center;color-scheme:light}
+#acct .gsi[hidden]{display:none}
+#acct .gsi-b{display:flex;justify-content:center;width:100%;max-width:400px}
+#acct .gsi-veil{position:absolute;inset:0;border:0;padding:0;background:transparent;cursor:pointer;border-radius:26px}
+#acct .gsi-veil[hidden]{display:none}
 #acct .or{display:flex;align-items:center;gap:12px;margin:14px 0 0;font-size:13.5px;color:var(--ac-muted)}
 #acct .or::before,#acct .or::after{content:"";flex:1;border-top:1px solid var(--ac-line)}
 #acct .ac-card label{display:block;font-weight:700;font-size:15px;margin:14px 0 6px}   /* the form's labels, not the language picker */
@@ -235,6 +243,32 @@ async function googleOn(){
   catch (e) { window.__googleOn = false; }
   return window.__googleOn;
 }
+// Google's own button (Google Identity Services; Yohann, 6 Dec 2026: "The free way"). Our button sends the host to our
+// database's address, which Google then names on its screen ("to continue to ....supabase.co"). Google's own button
+// asks Google from this page: its screen names hellohouse.guide, and "Hello House Guide" once Google has verified the
+// brand. Google hands the page a signed token, which our database takes in place of a password (Supabase:
+// signInWithIdToken, here its plain call), with a number used once (the nonce: its hash to Google, itself to the
+// database). Only where Google's console allows it (the client's JavaScript origins): hellohouse.guide; ?gsi=1 for the
+// checks, ?gsi=0 to see ours. Our button stays the fall-back: Google's script not loaded in 4 s, or the database
+// refusing the token (then our button's way at once, and for the rest of the visit).
+const GSI_CLIENT = '5080081713-c1o1lkasv9jcoj6qpeac86g7qp4p0voh.apps.googleusercontent.com', GSI_SRC = 'https://accounts.google.com/gsi/client';
+const gsiWanted = () => {
+  try { if (sessionStorage.getItem('porta-gsi-off')) return false; } catch (e) {}
+  const q = new URLSearchParams(location.search).get('gsi');
+  return q === '0' ? false : q === '1' || location.hostname === 'hellohouse.guide';
+};
+let gsiP = null;
+const gsiLoad = () => gsiP || (gsiP = new Promise(res => {
+  const id = () => (window.google && google.accounts && google.accounts.id) || null;
+  if (id()) return res(id());
+  const sc = document.createElement('script'); sc.src = GSI_SRC; sc.async = true; sc.onload = () => res(id()); sc.onerror = () => res(null);
+  document.head.appendChild(sc); setTimeout(() => res(null), 4000);
+}));
+async function gsiNonce(){
+  const raw = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return [raw, [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('')];
+}
 (function(){ if (document.getElementById('jostFont')) return; const l = document.createElement('link'); l.id = 'jostFont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap'; document.head.appendChild(l); })();
 // The phone's stand-in (Yohann, 29 Oct 2026: "keep it like Ca La Kimberly, with the fake live info"; since 21 Nov 2026
 // only in the phone, until the guide is there): the sample guide's Home drawn at once (2 Dec 2026, Yohann: "Make it super
@@ -332,7 +366,7 @@ const CONSENT_TEXT = 'I own these photos and texts or may use them, and I unders
 async function gate(mode0, notice, noticeOk, sheet, o = {}){
   await googleOn();
   return new Promise(resolve => {
-    let mode = mode0 || 'start', drawn = 0, mail = false;   // mail: the email fields opened under "Continue with Google"
+    let mode = mode0 || 'start', drawn = 0, mail = false, gsiDrawn = 0;   // mail: the email fields opened under "Continue with Google"; gsiDrawn: which drawing Google's button belongs to
     // A sheet over the first page (no listing link) goes inside it, so the page stays as it is under it, and closing the
     // sheet leaves the page there.
     const page = sheet && document.querySelector('#acct:not(.only)');
@@ -357,11 +391,12 @@ async function gate(mode0, notice, noticeOk, sheet, o = {}){
       const named = sheet || start ? 'acHead' : 'acTitle';
       // Signing up (Yohann, 23 Nov 2026): the consent tick first, then Google, big; the email and password behind one quiet
       // line under it. Login keeps Google, "or with your email" and the fields, as before.
+      const gsiBox = google && gsiWanted() ? '<div class="gsi" id="acGsi"><div class="gsi-b"></div><button type="button" class="gsi-veil" id="acGsiVeil" aria-label="Continue with Google" hidden></button></div>' : '';
       const card = `<section class="ac-card${sheet ? '' : ' st-form'}">
           ${sheet ? `<h2 id="acHead">${head}</h2><p class="lead">${lead}</p>` : start ? `<h2 class="sr" id="acHead">${head}</h2>` : ''}
           ${up ? `<label class="ac-consent"><input type="checkbox" id="acConsent"${A.consent ? ' checked' : ''}><span>${CONSENT_TEXT}</span></label><p class="acmsg ac-tick" id="acTick" role="status"></p>` : ''}
-          ${google && up ? `<button class="btn gbtn" type="button" id="acGoogle">${GOOGLE_G}Continue with Google</button><button type="button" class="ac-mail" id="acMail"${mail ? ' hidden' : ''}>or use your email</button>`
-            : google ? `<button class="btn gbtn" type="button" id="acGoogle">${GOOGLE_G}Continue with Google</button><div class="or">or with your email</div>` : ''}
+          ${google && up ? `${gsiBox}<button class="btn gbtn" type="button" id="acGoogle"${gsiBox ? ' hidden' : ''}>${GOOGLE_G}Continue with Google</button><button type="button" class="ac-mail" id="acMail"${mail ? ' hidden' : ''}>or use your email</button>`
+            : google ? `${gsiBox}<button class="btn gbtn" type="button" id="acGoogle"${gsiBox ? ' hidden' : ''}>${GOOGLE_G}Continue with Google</button><div class="or">or with your email</div>` : ''}
           <form id="acForm" novalidate aria-labelledby="${named}"${up && !mail ? ' hidden' : ''}>
           ${start ? `<label for="acUrl"${sheet ? '' : ' class="sr"'}>Your listing link</label><input id="acUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.airbnb.com/rooms/…" data-ph-short="airbnb.com/rooms/…" value="${esc(v('listingUrl'))}">` : ''}
           ${start || reset ? '' : '<label for="acEmail">Email</label><input id="acEmail" type="email" autocomplete="email" inputmode="email" required>'}
@@ -398,9 +433,33 @@ async function gate(mode0, notice, noticeOk, sheet, o = {}){
       }
       // Signing up needs the tick: the buttons stay on, and one without it says so under the tick and puts the focus there.
       const tick = el.querySelector('#acConsent'), tickMsg = el.querySelector('#acTick');
-      if (tick) tick.onchange = () => { A.consent = tick.checked; queueSave(); if (tick.checked) tickMsg.textContent = ''; };
+      const veil = () => { const v = el.querySelector('#acGsiVeil'); if (v) v.hidden = !(up && tick && !tick.checked); };
+      if (tick) tick.onchange = () => { A.consent = tick.checked; queueSave(); if (tick.checked) tickMsg.textContent = ''; veil(); };
       const ticked = () => { if (!up || !tick || tick.checked) return true; tickMsg.textContent = 'Tick this box to go on.'; tick.focus(); return false; };
-      const gb = el.querySelector('#acGoogle'); if (gb) gb.onclick = () => { if (!ticked()) return; gb.disabled = true; flush(); try { sessionStorage.setItem('porta-return', o.to || location.hash); if (o.steps) sessionStorage.setItem('porta-steps', '1'); if (sheet) sessionStorage.setItem('porta-saved', '1'); } catch (e) {} location.href = `${SB.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + '/')}`; };
+      const gb = el.querySelector('#acGoogle'), ours = () => { if (!ticked()) return; gb.disabled = true; flush(); try { sessionStorage.setItem('porta-return', o.to || location.hash); if (o.steps) sessionStorage.setItem('porta-steps', '1'); if (sheet) sessionStorage.setItem('porta-saved', '1'); } catch (e) {} location.href = `${SB.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + '/')}`; };
+      if (gb) gb.onclick = ours;
+      // Google's own button in the box kept for it; ours in its place when Google's cannot come. Without the consent tick a
+      // veil over it takes the press and says so under the tick, like every other button here.
+      const gx = el.querySelector('#acGsi');
+      if (gb && gx) {
+        const mine = ++gsiDrawn, fall = () => { if (mine === gsiDrawn && gx.isConnected) { gx.hidden = true; gb.hidden = false; } };
+        gx.querySelector('#acGsiVeil').onclick = () => ticked();
+        Promise.all([gsiLoad(), gsiNonce()]).then(([gid, [raw, hashed]]) => {
+          if (mine !== gsiDrawn || !gx.isConnected) return;
+          if (!gid) return fall();
+          gid.initialize({ client_id: GSI_CLIENT, nonce: hashed, ux_mode: 'popup', callback: async r => {
+            if (!ticked()) return;
+            try {
+              const j = await sb('/auth/v1/token?grant_type=id_token', { method: 'POST', body: { provider: 'google', id_token: r.credential, nonce: raw }, token: SB.key });
+              authStore(toSession(j));
+              if (Date.now() - Date.parse((j.user && j.user.created_at) || 0) < 10 * 60000) { try { await nf('signup', { sid, email: j.user.email, device: deviceLine(device()) }); } catch (e) {} }   // a new account made with Google
+              done(true);
+            } catch (e) { try { sessionStorage.setItem('porta-gsi-off', '1'); } catch (e2) {} fall(); ours(); }
+          } });
+          gid.renderButton(gx.querySelector('.gsi-b'), { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'left', width: Math.max(200, Math.min(400, Math.floor(gx.clientWidth))), locale: UIL });
+          veil();
+        }).catch(fall);
+      }
       // "or use your email": the fields open in place, the sheet's top where it was as long as the sheet still fits under it.
       const mb = el.querySelector('#acMail'); if (mb) mb.onclick = () => {
         const sh = el.querySelector('.ac-sheet'), t0 = sh ? sh.getBoundingClientRect().top : 0;

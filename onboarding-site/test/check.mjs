@@ -243,7 +243,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -6810,6 +6810,121 @@ async function gFdFinish() {
 // (g-app/), the real service worker (g-sw.js, guide-path.js) and the real maker. 127.0.0.1, so the browser lets a service
 // worker run. Its own browser, which can reach nothing but this computer (a request the checks do not answer, the service
 // worker's own included, finds no host); the database's answers are the kept guide's, as everywhere here.
+// ---- Google's own button in the sign-in sheet (6 Dec 2026; src/account.js, "Google's own button"). Google's script is
+// faked here, never a real call; ?gsi=1 stands for hellohouse.guide, the one address Google's console allows. ----
+async function gGoogleButton() {
+  const { createHash } = await import('node:crypto');
+  const UID = '00000000-0000-0000-0000-0000000090aa', SESSION = { access_token: 'tk', refresh_token: 'rt', expires_in: 3600, user: { id: UID, email: 'host@example.org', created_at: '2026-01-01T00:00:00Z' } };
+  const GSI = `window.google = { accounts: { id: {
+    initialize(c) { window.__gsi = { cfg: { client_id: c.client_id, nonce: c.nonce, ux_mode: c.ux_mode }, cb: c.callback }; },
+    renderButton(el, o) { window.__gsi.opt = { width: o.width, locale: o.locale, text: o.text };
+      el.innerHTML = '<div class="fake-gsi" role="button" tabindex="0" translate="no" style="box-sizing:border-box;height:40px;width:' + o.width + 'px;border:1px solid #747775;border-radius:20px;font:500 14px sans-serif;display:flex;align-items:center;justify-content:center;background:#fff;color:#1f1f1f">Google</div>';
+      el.firstChild.onclick = () => window.__gsi.cb({ credential: 'fake.id.token' }); } } } };`;
+  // The test address is plain http, where a browser gives a page no crypto.subtle (hellohouse.guide is https): the hash
+  // is made here for it.
+  const SUBTLE = () => { if (crypto.subtle) return; Object.defineProperty(crypto, 'subtle', { configurable: true, value: { digest: async (_, buf) => Uint8Array.from(await window.__sha256([...new Uint8Array(buf)])).buffer } }); };
+  const subtle = ctx => ctx.exposeFunction('__sha256', bytes => [...createHash('sha256').update(Buffer.from(bytes)).digest()]);
+  const fakeGoogle = (route, script) => script === 'ok' ? route.fulfill({ status: 200, contentType: 'text/javascript', body: GSI }) : route.abort();
+  const idToken = u => u.origin === SB && u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'id_token';
+  const open = async (w, h, { script = 'ok', token = 'ok', lang } = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } }), seen = { authorize: [], token: [], google: 0 };
+    if (lang) await ctx.addInitScript(l => { try { localStorage.setItem('porta-lang-v1', l); } catch (e) {} }, lang);
+    await subtle(ctx); await ctx.addInitScript(SUBTLE);
+    await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
+      if (u.host === 'accounts.google.com') { seen.google++; return fakeGoogle(route, script); }
+      if (u.host === 'editor.test' && (atGuide(u.pathname) || atSample(u.pathname))) return fakeGuide(route);
+      if (u.host === 'editor.test' && u.pathname.startsWith('/g-app/sample/')) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+      if (u.host === 'editor.test') return u.pathname.startsWith('/api/') ? json(route, { ok: false }) : route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
+      if (u.origin !== SB) return route.continue();
+      if (u.pathname === '/auth/v1/settings') return json(route, { external: { google: true, email: true } });
+      if (u.pathname === '/auth/v1/authorize') { seen.authorize.push(u.toString()); return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>Google</p>' }); }
+      if (idToken(u)) { seen.token.push(JSON.parse(req.postData() || '{}')); return token === 'ok' ? json(route, SESSION) : route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"invalid request","error_description":"Bad ID token"}' }); }
+      if (u.pathname.startsWith('/auth/v1/user')) return json(route, SESSION.user);
+      return json(route, u.pathname.startsWith('/auth/') ? {} : []); });
+    const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto('http://editor.test/?gsi=1'); await p.waitForSelector('#acct .ac-card', { timeout: 15000 }).catch(() => {}); await settle(p, 300);
+    return { ctx, p, errors, seen };
+  };
+  // What the sheet holds where Google's button goes: the box, Google's button in it, ours, the veil, the card's height.
+  const look = p => p.evaluate(() => { const R = e => { if (!e || getComputedStyle(e).display === 'none' || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+    const g = window.__gsi || {}, card = document.querySelector('#acct .ac-card:has(#acGoogle)');
+    const next = document.querySelector('#acMail:not([hidden]), #acct .or');
+    return { cfg: g.cfg || null, opt: g.opt || null, box: R(document.getElementById('acGsi')), fake: R(document.querySelector('#acGsi .fake-gsi')), ours: R(document.getElementById('acGoogle')), veil: R(document.getElementById('acGsiVeil')),
+      card: card ? card.getBoundingClientRect().height : 0, next: R(next), wide: document.documentElement.scrollWidth > innerWidth, search: location.search }; });
+  const inside = (a, b) => !!a && !!b && a.l >= b.l - 0.5 && a.r <= b.r + 0.5 && a.t >= b.t - 0.5 && a.b <= b.b + 0.5;
+  const kept = {};
+  for (const [w, h, tag] of [[360, 780, '360 px'], [1280, 860, 'desktop']]) for (const lang of ['en', 'fr']) {
+    const { ctx, p, errors, seen } = await open(w, h, { lang }), t = `${tag}, ${lang}`;
+    ok(`Google's button, ${t}: the first page asks Google for nothing (no account asked yet)`, seen.google === 0 && !(await p.$('#acGsi')));
+    await p.click('#acct [data-m="login"]:visible'); await p.waitForSelector('#acGsi .fake-gsi', { timeout: 6000 }).catch(() => {}); await settle(p, 200);
+    const st = await look(p); kept[t] = st;
+    ok(`Google's button, ${t}: Log in shows Google's own button in its box, ours hidden, no veil (no tick is asked to log in)`, !!st.fake && inside(st.fake, st.box) && !st.ours && !st.veil, JSON.stringify({ fake: st.fake, box: st.box, ours: st.ours, veil: st.veil, search: st.search }));
+    ok(`Google's button, ${t}: Google is given our client, the hash of a number used once, the maker's language and a width that fits (400 px at most)`,
+      !!st.cfg && /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(st.cfg.client_id) && /^[0-9a-f]{64}$/.test(st.cfg.nonce || '') && st.cfg.ux_mode === 'popup' && !!st.opt && st.opt.locale === lang && st.opt.width <= 400 && st.opt.width <= st.box.w + 0.5 && st.opt.text === 'continue_with', JSON.stringify({ cfg: st.cfg, opt: st.opt }));
+    ok(`Google's button, ${t}: the box is as tall as our button (52 px), clear of the line under it, the page no wider than the screen`, !!st.box && Math.abs(st.box.h - 52) < 1 && !!st.next && st.next.t >= st.box.b - 0.5 && !st.wide, JSON.stringify({ box: st.box, next: st.next, wide: st.wide }));
+    if (lang === 'en' || w === 360) await p.screenshot({ path: join(SHOTS, `google-button-login-${lang}-${w}.png`) });
+    await p.click('#acGsi .fake-gsi'); await p.waitForFunction(() => !document.getElementById('acGsi'), null, { timeout: 6000 }).catch(() => {}); await settle(p, 400);
+    const sent = seen.token[0] || {};
+    ok(`Google's button, ${t}: a press signs in on this page: Google's token and the number itself go to our database, no trip to its address`,
+      seen.token.length === 1 && sent.provider === 'google' && sent.id_token === 'fake.id.token' && !!sent.nonce && createHash('sha256').update(sent.nonce).digest('hex') === st.cfg.nonce && !seen.authorize.length && !(await p.$('#acGsi')) && !!(await p.$('.logoutTop')),
+      JSON.stringify({ token: seen.token.length, authorize: seen.authorize.length, logout: !!(await p.$('.logoutTop')) }));
+    ok(`Google's button, ${t}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // Google's script does not come (blocked, offline): our button, where Google's would have been, and its own way.
+  for (const [w, h, tag] of [[360, 780, '360 px'], [1280, 860, 'desktop']]) {
+    const { ctx, p, errors, seen } = await open(w, h, { script: 'blocked', lang: 'en' }), was = kept[`${tag}, en`] || {};
+    await p.click('#acct [data-m="login"]:visible'); await p.waitForSelector('#acGoogle:visible', { timeout: 8000 }).catch(() => {}); await settle(p, 200);
+    const st = await look(p);
+    ok(`Google's button, ${tag}: Google's script not there, our button takes its place: the same top, the same card height, nothing moved`, !!st.ours && !st.box && !!was.box && Math.abs(st.ours.t - was.box.t) < 1 && Math.abs(st.ours.h - was.box.h) < 1 && Math.abs(st.card - was.card) < 1, JSON.stringify({ ours: st.ours, box: was.box, card: [st.card, was.card] }));
+    await p.click('#acGoogle'); await settle(p, 800);
+    const to = seen.authorize[0] ? new URL(seen.authorize[0]) : null;
+    ok(`Google's button, ${tag}: our button goes its own way (our database's sign-in, back to this site)`, !!to && to.searchParams.get('provider') === 'google' && to.searchParams.get('redirect_to') === 'http://editor.test/' && !seen.token.length, seen.authorize[0] || 'no call');
+    ok(`Google's button, ${tag}, script not there: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // Our database refuses Google's token: the host is not left there, our button's way at once.
+  { const { ctx, p, errors, seen } = await open(360, 780, { token: 'refuse', lang: 'en' });
+    await p.click('#acct [data-m="login"]:visible'); await p.waitForSelector('#acGsi .fake-gsi', { timeout: 6000 }).catch(() => {}); await settle(p, 200);
+    await p.click('#acGsi .fake-gsi'); await settle(p, 1000);
+    ok('Google\'s button: the token refused by our database, the host goes on by our button\'s way at once', seen.token.length === 1 && seen.authorize.length === 1 && new URL(seen.authorize[0]).searchParams.get('provider') === 'google', JSON.stringify({ token: seen.token.length, authorize: seen.authorize }));
+    ok('Google\'s button, token refused: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // Signing up ("Save your guide"): the consent tick first. Without it a veil over Google's button takes the press.
+  for (const [w, h, tag] of [[360, 780, '360 px'], [1280, 860, 'desktop']]) {
+    const { ctx, p, errors } = await visitor(w, h), tok = [];
+    await ctx.route(u => u.host === 'accounts.google.com', route => fakeGoogle(route, 'ok'));
+    await ctx.route(idToken, route => { tok.push(JSON.parse(route.request().postData() || '{}')); return json(route, SESSION); });
+    await subtle(ctx); await p.evaluate(SUBTLE);
+    await p.evaluate(() => history.replaceState(history.state, '', '?gsi=1' + location.hash));
+    await p.click('#yoursTx button[data-acctnow]'); await p.waitForSelector('#acct.only #acGsi .fake-gsi', { timeout: 6000 }).catch(() => {}); await settle(p, 300);
+    const st = await look(p);
+    ok(`Google's button, sign up, ${tag}: Google's own button under the tick, the veil over all of it while the tick is missing, ours hidden`, !!st.fake && !!st.veil && inside(st.fake, st.veil) && !st.ours && !(await p.isChecked('#acConsent')), JSON.stringify({ fake: st.fake, veil: st.veil, ours: st.ours, search: st.search }));
+    await p.screenshot({ path: join(SHOTS, `google-button-signup-${w}.png`) });
+    await p.mouse.click((st.fake.l + st.fake.r) / 2, (st.fake.t + st.fake.b) / 2); await settle(p, 300);
+    ok(`Google's button, sign up, ${tag}: a press without the tick says so under the tick, nothing is sent`, /Tick this box/.test(await p.textContent('#acTick').catch(() => '')) && !tok.length, await p.textContent('#acTick').catch(() => ''));
+    await p.check('#acConsent'); await settle(p, 150);
+    const st2 = await look(p);
+    ok(`Google's button, sign up, ${tag}: the tick takes the veil away, nothing moves`, !st2.veil && !!st2.fake && Math.abs(st2.fake.t - st.fake.t) < 1, JSON.stringify({ veil: st2.veil, top: [st.fake.t, st2.fake && st2.fake.t] }));
+    await p.mouse.click((st2.fake.l + st2.fake.r) / 2, (st2.fake.t + st2.fake.b) / 2); await p.waitForFunction(() => !document.querySelector('#acct.only'), null, { timeout: 8000 }).catch(() => {}); await settle(p, 400);
+    ok(`Google's button, sign up, ${tag}: then a press signs in on this page and the sheet is gone`, tok.length === 1 && tok[0].provider === 'google' && !(await p.$('#acct.only #acGsi')), JSON.stringify({ sent: tok.length }));
+    ok(`Google's button, sign up, ${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // Anywhere but hellohouse.guide (a test copy, a preview): our button, Google's script never asked for.
+  { const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } }); let google = 0;
+    await ctx.route('**/*', route => { const u = new URL(route.request().url());
+      if (u.host === 'accounts.google.com') { google++; return route.abort(); }
+      if (u.host === 'editor.test' && (atGuide(u.pathname) || atSample(u.pathname))) return fakeGuide(route);
+      if (u.host === 'editor.test') return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
+      if (u.origin !== SB) return route.continue();
+      if (u.pathname === '/auth/v1/settings') return json(route, { external: { google: true, email: true } });
+      return json(route, u.pathname.startsWith('/auth/') ? {} : []); });
+    const p = await ctx.newPage(); await p.goto('http://editor.test/'); await p.waitForSelector('#acct .ac-card', { timeout: 15000 }).catch(() => {}); await settle(p, 300);
+    await p.click('#acct [data-m="login"]:visible'); await settle(p, 500);
+    ok('Google\'s button: on another address than hellohouse.guide, our button and no call to Google', !!(await p.$('#acGoogle:visible')) && !(await p.$('#acGsi')) && google === 0, 'calls to Google: ' + google);
+    await ctx.close(); }
+}
 async function gGuideAddress() {
   const { createServer } = await import('node:http');
   const SITE = join(ROOT, 'onboarding-site'), TYPE = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.txt': 'text/plain', '.png': 'image/png', '.svg': 'image/svg+xml' };
