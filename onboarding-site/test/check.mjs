@@ -6943,13 +6943,13 @@ async function gGuideAddress() {
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const O = `http://127.0.0.1:${srv.address().port}`;
   const own = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
-  const ctx = await own.newContext({ viewport: { width: 360, height: 780 } });
-  await ctx.route(u => u.origin === SB, route => { const u = new URL(route.request().url());
+  const wire = async c => { await c.route(u => u.origin === SB, route => { const u = new URL(route.request().url());
     if (u.pathname === '/rest/v1/rpc/get_published_guide') return json(route, JSON.parse(route.request().postData() || '{}').p_slug === E.slug ? { content: E.content, theme: E.theme } : null);
     if (u.pathname.startsWith('/storage/')) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG4 });
     if (u.pathname === '/auth/v1/settings') return json(route, { external: { google: false, email: true } });
     return json(route, []); });
-  await ctx.route(u => u.hostname === 'cdn.jsdelivr.net', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    await c.route(u => u.hostname === 'cdn.jsdelivr.net', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' })); };
+  const ctx = await own.newContext({ viewport: { width: 360, height: 780 } }); await wire(ctx);
   const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
   const drawn = q => q.waitForSelector('#view a[href^="#s/"]', { timeout: 15000 }).then(() => true).catch(() => false);
   const said = q => q.evaluate(() => (document.querySelector('#view h2') || {}).textContent || '').catch(() => '');
@@ -6978,11 +6978,43 @@ async function gGuideAddress() {
     { const m = await ctx.newPage(); await m.goto(O + `/g/${E.slug}?lang=fr`); const d = await drawn(m);
       ok('guide address: the old /g/<slug>?lang=fr arrives at /<slug>?lang=fr with the guide', d && new URL(m.url()).pathname === '/' + E.slug && new URL(m.url()).search === '?lang=fr', m.url()); await m.close(); }
     // Names that are no guide: the viewer's own page, never the maker (its old preview at /<name> is gone).
-    for (const [path, want] of [['/login', /being prepared/], ['/my-house', /being prepared/], ['/robots.txt', /Guide not found/], ['/ab', /Guide not found/]]) {
-      const m = await ctx.newPage(); await m.goto(O + path); await m.waitForFunction(() => /\S/.test((document.querySelector('#view h2') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
-      const t = await said(m), maker = !!(await m.$('#acUrl, .mhead, .pv-shell'));
+    for (const [path, want] of [['/login?lang=en', /not live yet/], ['/my-house?lang=en', /not live yet/], ['/robots.txt', /Guide not found/], ['/ab', /Guide not found/]]) {
+      const m = await ctx.newPage(); await m.goto(O + path); await m.waitForFunction(() => /\S/.test((document.querySelector('#notLive h1, #view h2') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+      const t = await m.evaluate(() => (document.querySelector('#notLive h1, #view h2') || {}).textContent || '').catch(() => ''), maker = !!(await m.$('#acUrl, .mhead, .pv-shell'));
       ok(`guide address: ${path} is the viewer's "${String(want).slice(1, -1)}", not the maker nor its old preview`, want.test(t) && !maker, t || '(nothing)'); await m.close();
     }
+    // The page of a guide that is not live (engine/src/not-live.js, 6 Dec 2026): the product's look, the owner's way in, the
+    // sample guide in a phone, one button to make a guide; in the guides' six languages, nothing broken or overlapping.
+    for (const [w, h] of [[360, 780], [1280, 860]]) for (const lang of ['en', 'de', 'fr', 'es', 'ca', 'nl']) {
+      const c2 = await own.newContext({ viewport: { width: w, height: h } }); await wire(c2);
+      const m = await c2.newPage(), errs = []; m.on('pageerror', e => errs.push(e.message));
+      await m.goto(O + `/my-house?lang=${lang}`); await m.waitForSelector('#notLive h1', { timeout: 10000 }).catch(() => {}); await m.evaluate(() => document.fonts.ready); await m.waitForTimeout(600);
+      const st = await m.evaluate(() => { const root = document.getElementById('notLive'); if (!root) return null;
+        const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+        const parts = [...root.querySelectorAll('.nl-brand, .nl-tag, h1, .nl-lead, .nl-mine, .nl-show h2, .nl-phone, .nl-note, .nl-make p, .nl-make .nl-btn')].filter(vis), r = parts.map(e => e.getBoundingClientRect()), bad = [];
+        for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (Math.min(r[i].right, r[j].right) - Math.max(r[i].left, r[j].left) > 1 && Math.min(r[i].bottom, r[j].bottom) - Math.max(r[i].top, r[j].top) > 1) bad.push(parts[i].className + ' / ' + parts[j].className);
+        // a word wider than its line, or broken with a hyphen the text does not have
+        for (const e of root.querySelectorAll('h1, h2, p, b, a, span')) { if (!vis(e) || e.children.length) continue; if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') bad.push('too wide: ' + e.textContent.slice(0, 24)); if (getComputedStyle(e).hyphens === 'auto') bad.push('hyphens on: ' + e.textContent.slice(0, 24)); }
+        const mine = root.querySelector('.nl-mine a'), make = root.querySelector('.nl-make a'), fr = root.querySelector('iframe'), brand = root.querySelector('.nl-brand');
+        return { bad, wide: root.scrollWidth > innerWidth + 1, h1: root.querySelector('h1').textContent, serif: /Gloock/.test(getComputedStyle(root.querySelector('h1')).fontFamily),
+          mine: mine && mine.getAttribute('href'), mineH: mine && mine.getBoundingClientRect().height, make: make && make.getAttribute('href'), frame: fr && fr.getAttribute('src'), brand: brand && brand.getAttribute('href'),
+          lang: document.documentElement.lang, frameW: fr && fr.offsetWidth, fits: fr && Math.abs(fr.getBoundingClientRect().width - root.querySelector('.nl-scr').clientWidth) < 1.5 && Math.abs(fr.getBoundingClientRect().height - root.querySelector('.nl-scr').clientHeight) < 1.5 }; });
+      ok(`not live, ${lang}, ${w} px: the product's page in ${lang}, its title in the serif, nothing overlaps, no word too wide or broken, the page no wider than the screen`, !!st && st.lang === lang && st.serif && !st.bad.length && !st.wide && st.h1.length > 8, JSON.stringify(st && { bad: st.bad, wide: st.wide, h1: st.h1, lang: st.lang }));
+      ok(`not live, ${lang}, ${w} px: the owner's way in opens Log in on the maker (/?login), a button of 52 px; the sample guide in the phone in ${lang}, drawn 390 px wide and scaled to the frame; one button to make a guide; the logo goes home`, !!st && st.mine === '/?login' && st.mineH >= 52 && st.frame === `/sample?embed&lang=${lang}` && st.frameW === 390 && st.fits && st.make === '/' && st.brand === '/', JSON.stringify(st && { mine: st.mine, mineH: st.mineH, frame: st.frame, frameW: st.frameW, fits: st.fits, make: st.make }));
+      if (w === 360 || lang === 'en') await m.screenshot({ path: join(SHOTS, `not-live-${lang}-${w}.png`), fullPage: true });
+      if (lang === 'en') { const f = m.frames().find(x => /\/sample\?embed/.test(x.url())); const shown = f ? await f.waitForSelector('#view a[href^="#s/"], #view .tile, #view a', { timeout: 15000 }).then(() => true).catch(() => false) : false;
+        ok(`not live, ${w} px: the phone holds the sample guide, drawn`, shown, f ? f.url() : 'no frame');
+        ok(`not live, ${w} px: no page errors`, !errs.length, errs.join(' | ')); }
+      await c2.close();
+    }
+    // The sample does not come (its file refused): the phone goes, the words and both buttons stay, nothing empty.
+    { const c2 = await own.newContext({ viewport: { width: 360, height: 780 } }); await wire(c2); await c2.route(u => /\/g-app\/sample\/guide\.json$/.test(u.pathname), r => r.fulfill({ status: 500, body: '' }));
+      const m = await c2.newPage(); await m.goto(O + '/my-house?lang=en'); await m.waitForSelector('#notLive .nl-card.plain', { timeout: 12000 }).catch(() => {});
+      const st = await m.evaluate(() => { const r = document.getElementById('notLive'); return r && { plain: !!r.querySelector('.nl-card.plain'), phone: !!(r.querySelector('.nl-phone') || {}).offsetHeight, frame: !!r.querySelector('iframe'), h1: !!r.querySelector('h1').offsetHeight, btns: [...r.querySelectorAll('.nl-btn')].filter(b => b.offsetHeight).length }; });
+      ok('not live: when the sample does not come the phone goes and the page stays whole (title, Log in, Make my guide)', !!st && st.plain && !st.phone && !st.frame && st.h1 && st.btns === 2, JSON.stringify(st)); await c2.close(); }
+    // The maker opened with ?login (the owner's way in from that page): Log in at once, not the first page.
+    { const m = await ctx.newPage(); await m.goto(O + '/?login&lang=en'); await m.waitForSelector('#acct #acEmail, #acUrl', { timeout: 15000 }).catch(() => {}); await m.waitForTimeout(400);
+      ok('not live: /?login opens the maker on Log in (the email and password, no listing link asked)', !!(await m.$('#acct #acEmail')) && !(await m.$('#acct #acUrl')) && /Welcome back/.test(await m.textContent('#acct').catch(() => '')), (await m.textContent('#acct h1, #acct h2').catch(() => '')) || '(nothing)'); await m.close(); }
     // A phone that holds the worker of before (scope /g/): it updates to this one, which takes itself off; the guide's stays.
     { const m = await ctx.newPage(); await m.goto(O + '/privacy/');
       const reg = await m.evaluate(() => navigator.serviceWorker.register('/g-sw.js', { scope: '/g/' }).then(r => r.scope, e => 'error ' + e)); await m.waitForTimeout(2000);

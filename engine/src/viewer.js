@@ -44,9 +44,17 @@ if (EMBED) {
 function say(title, text) {
   document.title = title;
   const v = V();
-  if (v) v.innerHTML = `<div style="padding:40px 20px;max-width:520px;margin:0 auto;text-align:center"><h2 style="margin:0 0 10px">${title}</h2><p style="margin:0;opacity:.75;line-height:1.5">${text}</p></div>`;
+  if (v) v.innerHTML = `<div style="padding:40px 20px;max-width:520px;margin:0 auto;text-align:center;hyphens:manual;-webkit-hyphens:manual"><h2 style="margin:0 0 10px">${title}</h2><p style="margin:0;opacity:.75;line-height:1.5">${text}</p></div>`;
 }
 const notShown = (title, text) => { say(title, text); tell(false); };
+// No guide to show at this address (not published yet, taken offline, or mistyped): the product's own page, never a
+// dead end (not-live.js). Inside another page (the maker's phone) only the short words: that page shows its own stand-in.
+async function notLive() {
+  tell(false);
+  if (EMBED) return say('This guide is not live yet', 'Its host is still getting it ready.');
+  try { const m = await import('./not-live.js'); V().innerHTML = ''; m.notLive({ home: FIXED ? 'https://hellohouse.guide/' : '/', sample: FIXED ? 'https://hellohouse.guide/sample' : '/sample' }); }
+  catch (e) { say('This guide is not live yet', 'Its host is still getting it ready. Come back a little later.'); }
+}
 
 // ?preview: the host's unpublished changes (guides.draft, saved by the editor), only for the host logged in on this site.
 const PREVIEW = new URLSearchParams(location.search).has('preview');
@@ -142,7 +150,7 @@ function goOffline(site, files, base, slug, paper, icons = {}) {
   let row;
   try { row = await fetchGuide(slug); if ((row && row.preview) || slug === SAMPLE) { /* a preview, or the sample, is never the copy kept for offline use */ } else if (row) saveCopy(slug, row); else dropCopy(slug); }
   catch (e) { row = loadCopy(slug); if (!row) return notShown('No connection', 'We could not reach the guide. Check your internet and reload the page.'); }
-  if (!row) return notShown('This guide is being prepared', 'Its host is still setting it up. Please check back soon.');
+  if (!row) return notLive();
 
   const c = row.content, th = row.theme || {};
   const base = c.assetBase || '';
@@ -182,8 +190,13 @@ function goOffline(site, files, base, slug, paper, icons = {}) {
   // Only the host sees this: a small label floating at the bottom (the top edge holds the back and language buttons).
   // The page gets room at its end, so nothing stays under the label.
   if (row.preview || (row.status && row.status !== 'published')) {
-    const b = document.createElement('div');
-    b.textContent = row.preview === 'draft' ? 'Preview: your changes, not live yet' : row.preview === 'live' ? 'Preview: no changes waiting' : 'Draft: only you can see this';
+    // A guide not published yet, opened on its own by its host (Yohann, 2 Dec 2026: "a tag or label that shows, like,
+    // almost there"): the label says so and is the way back to the maker, where it is finished. Inside the maker's own
+    // phone it stays a plain label.
+    const finish = !row.preview && window.parent === window && !FIXED;
+    const b = document.createElement(finish ? 'a' : 'div');
+    if (finish) { b.href = '/'; b.style.textDecoration = 'none'; }
+    b.textContent = row.preview === 'draft' ? 'Preview: your changes, not live yet' : row.preview === 'live' ? 'Preview: no changes waiting' : finish ? 'Almost there · Finish your guide' : 'Draft: only you can see this';
     b.style.cssText = `position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;max-width:calc(100% - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 13px/1 system-ui,sans-serif;padding:9px 14px;border-radius:999px;background:#F2B33D;color:#1b1407;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none`;
     document.body.appendChild(b); document.body.style.paddingBottom = `calc(${getComputedStyle(document.body).paddingBottom} + 48px)`;
   }

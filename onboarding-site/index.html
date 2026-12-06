@@ -5480,7 +5480,7 @@ async function resetAll(){
 (function(){
   const st = document.createElement('style'); st.textContent = '#ver{text-align:center;font-size:10px;opacity:.45;padding:18px 0 96px;letter-spacing:.02em}'; document.head.appendChild(st);
   // "Start over" is at the end of Review and send (#resetAll): a floating copy sat on top of the step bar.
-  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 06 Dec 2026, 15:26 (Madrid time, after commit cd8168a)'; document.body.appendChild(d);
+  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 06 Dec 2026, 18:26 (Madrid time, after commit eeea6e3)'; document.body.appendChild(d);
 })();
 
 /* ---------- The "Places nearby" search needs a Google key on our side. Without it the step keeps only the fields to add places by hand. ---------- */
@@ -6710,7 +6710,8 @@ async function accountBoot(){
   try { const back = sessionStorage.getItem('porta-return'); if (back != null) { sessionStorage.removeItem('porta-return'); if (AUTH && back) history.replaceState(null, '', location.pathname + location.search + back); } } catch (e) {}   // back from Google or the account just made: where the host was, or the first step
   // Not signed in: the first page asks for the listing link; a visitor who already started goes on where they were. The
   // answers stay on this device until they make an account (acctNow).
-  if (!AUTH && !startedHere()) await gate('start', notice, noticeOk);
+  // ?login in the address (the page of a guide that is not live, "Is this your guide?": engine/src/not-live.js): Log in at once.
+  if (!AUTH && !startedHere()) await gate(new URLSearchParams(location.search).has('login') ? 'login' : 'start', notice, noticeOk);
   if (!AUTH) { if (!document.querySelector('.loginTop')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'loginTop'; b.textContent = 'Log in'; acctBar().appendChild(b); } return; }
   try { if (sessionStorage.getItem('porta-saved')) { sessionStorage.removeItem('porta-saved'); setTimeout(() => toast('Your guide is saved to your account.'), 700); } } catch (e) {}
   try { await acctAttach(); }

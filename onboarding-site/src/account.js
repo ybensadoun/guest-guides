@@ -906,7 +906,8 @@ async function accountBoot(){
   try { const back = sessionStorage.getItem('porta-return'); if (back != null) { sessionStorage.removeItem('porta-return'); if (AUTH && back) history.replaceState(null, '', location.pathname + location.search + back); } } catch (e) {}   // back from Google or the account just made: where the host was, or the first step
   // Not signed in: the first page asks for the listing link; a visitor who already started goes on where they were. The
   // answers stay on this device until they make an account (acctNow).
-  if (!AUTH && !startedHere()) await gate('start', notice, noticeOk);
+  // ?login in the address (the page of a guide that is not live, "Is this your guide?": engine/src/not-live.js): Log in at once.
+  if (!AUTH && !startedHere()) await gate(new URLSearchParams(location.search).has('login') ? 'login' : 'start', notice, noticeOk);
   if (!AUTH) { if (!document.querySelector('.loginTop')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'loginTop'; b.textContent = 'Log in'; acctBar().appendChild(b); } return; }
   try { if (sessionStorage.getItem('porta-saved')) { sessionStorage.removeItem('porta-saved'); setTimeout(() => toast('Your guide is saved to your account.'), 700); } } catch (e) {}
   try { await acctAttach(); }
