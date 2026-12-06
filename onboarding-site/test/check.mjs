@@ -6818,7 +6818,7 @@ async function gGoogleButton() {
   const GSI = `window.google = { accounts: { id: {
     initialize(c) { window.__gsi = { cfg: { client_id: c.client_id, nonce: c.nonce, ux_mode: c.ux_mode }, cb: c.callback }; },
     renderButton(el, o) { window.__gsi.opt = { width: o.width, locale: o.locale, text: o.text };
-      el.innerHTML = '<div class="fake-gsi" role="button" tabindex="0" translate="no" style="box-sizing:border-box;height:40px;width:' + o.width + 'px;border:1px solid #747775;border-radius:20px;font:500 14px sans-serif;display:flex;align-items:center;justify-content:center;background:#fff;color:#1f1f1f">Google</div>';
+      el.innerHTML = '<div class="fake-gsi" role="button" tabindex="0" translate="no" style="box-sizing:border-box;height:40px;width:' + o.width + 'px;border:1px solid #747775;border-radius:20px;font:500 14px sans-serif;display:flex;align-items:center;justify-content:center;background:#fff;color:#1f1f1f">Google</div><div class="fake-gsi-2" style="height:44px;width:' + o.width + 'px"></div>';   // Google draws its real button under the plain one for a moment
       el.firstChild.onclick = () => window.__gsi.cb({ credential: 'fake.id.token' }); } } } };`;
   // The test address is plain http, where a browser gives a page no crypto.subtle (hellohouse.guide is https): the hash
   // is made here for it.
@@ -6861,7 +6861,7 @@ async function gGoogleButton() {
     ok(`Google's button, ${t}: Log in shows Google's own button in its box, ours hidden, no veil (no tick is asked to log in)`, !!st.fake && inside(st.fake, st.box) && !st.ours && !st.veil, JSON.stringify({ fake: st.fake, box: st.box, ours: st.ours, veil: st.veil, search: st.search }));
     ok(`Google's button, ${t}: Google is given our client, the hash of a number used once, the maker's language and a width that fits (400 px at most)`,
       !!st.cfg && /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(st.cfg.client_id) && /^[0-9a-f]{64}$/.test(st.cfg.nonce || '') && st.cfg.ux_mode === 'popup' && !!st.opt && st.opt.locale === lang && st.opt.width <= 400 && st.opt.width <= st.box.w + 0.5 && st.opt.text === 'continue_with', JSON.stringify({ cfg: st.cfg, opt: st.opt }));
-    ok(`Google's button, ${t}: the box is as tall as our button (52 px), clear of the line under it, the page no wider than the screen`, !!st.box && Math.abs(st.box.h - 52) < 1 && !!st.next && st.next.t >= st.box.b - 0.5 && !st.wide, JSON.stringify({ box: st.box, next: st.next, wide: st.wide }));
+    ok(`Google's button, ${t}: the box is as tall as our button (52 px) even while Google draws two buttons one under the other, clear of the line under it, the page no wider than the screen`, !!st.box && Math.abs(st.box.h - 52) < 1 && !!st.next && st.next.t >= st.box.b - 0.5 && !st.wide, JSON.stringify({ box: st.box, next: st.next, wide: st.wide }));
     if (lang === 'en' || w === 360) await p.screenshot({ path: join(SHOTS, `google-button-login-${lang}-${w}.png`) });
     await p.click('#acGsi .fake-gsi'); await p.waitForFunction(() => !document.getElementById('acGsi'), null, { timeout: 6000 }).catch(() => {}); await settle(p, 400);
     const sent = seen.token[0] || {};

@@ -62,10 +62,12 @@ function niceError(e){
 #acct .gbtn svg{width:20px;height:20px;flex:none}   /* Google's own mark, untouched */
 #acct .gbtn[hidden]{display:none}
 /* Google's own button (below, "Google's own button"): a box of our button's height kept for it, so nothing moves when it
-   comes or when ours takes its place; the veil over it while the consent tick is missing. */
-#acct .gsi{position:relative;min-height:52px;display:flex;align-items:center;justify-content:center;color-scheme:light}
+   comes or when ours takes its place; the veil over it while the consent tick is missing. Google first draws a plain
+   button, then its real one under it, then takes the plain one away: the box shows one at a time (its height fixed, the
+   rest cut), so the card does not grow for that moment (seen live, 6 Dec 2026). */
+#acct .gsi{position:relative;height:52px;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;color-scheme:light}
 #acct .gsi[hidden]{display:none}
-#acct .gsi-b{display:flex;justify-content:center;width:100%;max-width:400px}
+#acct .gsi-b{display:flex;justify-content:center;width:100%;max-width:400px;margin-top:6px}
 #acct .gsi-veil{position:absolute;inset:0;border:0;padding:0;background:transparent;cursor:pointer;border-radius:26px}
 #acct .gsi-veil[hidden]{display:none}
 #acct .or{display:flex;align-items:center;gap:12px;margin:14px 0 0;font-size:13.5px;color:var(--ac-muted)}
