@@ -63,6 +63,18 @@ if (!CHILD && !kept && E && B0) { try { let old = {}; try { old = JSON.parse(rea
   mkdirSync(dirname(KEPT), { recursive: true }); writeFileSync(KEPT, JSON.stringify({ at: new Date().toISOString().slice(0, 10), rows: { ...old, [SLUGS[0]]: E, [SLUGS[1]]: B0 } }), { mode: 0o600 }); chmodSync(KEPT, 0o600); } catch (e) { /* the copy is a convenience: the run goes on */ } }
 if (!E || !B0) { console.error('Guide not found.'); process.exit(1); }
 E.draft = null; if (E.content.private) E.content.private = {};
+// The language the editor shows the editor guide in: the one its host wrote it in (answers.sourceLang), else English, else
+// its first (editor.js cmInit, CM.lang). A guide the maker built is often written in Spanish; one made by hand has none.
+const EL = [(E.answers || {}).sourceLang, 'en'].find(l => l && (E.content.site.languages || ['en']).includes(l)) || (E.content.site.languages || ['en'])[0];
+// The address the editor gives the editor guide (editor.js cmLiveUrl): its own Netlify site when it has one, else the
+// maker's address and its slug (the maker is http://editor.test here, https://hellohouse.guide live).
+const E_LIVE = (n => n && n.project ? `https://${n.project}.netlify.app` : `http://editor.test/${E.slug}`)((E.content.site || {}).netlify);
+// The engine's lists the editor names things with, read here rather than copied: kinds of places, the amenities' groups,
+// and the generator's words for a House guide part added from "+ Add a part" (onboarding-site/src/build.py, HG_PARTS).
+const ENG_KINDS = JSON.parse(readFileSync(join(ROOT, 'engine/src/kinds.json'), 'utf8'));
+const AMEN = JSON.parse(readFileSync(join(ROOT, 'engine/src/amenities.json'), 'utf8'));
+const HG_TITLE = id => { const p = JSON.parse(readFileSync(join(ROOT, 'engine/scripts/house-guide-parts.json'), 'utf8')).parts.find(x => x.id === id);
+  return p ? JSON.parse(readFileSync(join(ROOT, 'engine/scripts/generator-words.json'), 'utf8')).lines[p.title] : null; };
 // The builder's host: listing read, nothing else answered, done or seen yet (no colour world picked either: the guide the
 // answers come from has one since 14 Nov 2026).
 const a = { ...B0.answers, _done: { listing: true }, _seen: [], _savedAt: Date.now(), _acct: B0.owner };
@@ -2156,7 +2168,8 @@ async function gTrains() {
     { const S = stationsSaved(saved) || []; ok(`near your house, ${tag}: picked from that list, Sant Vicenç keeps "Faster" as its verdict`, S.length === 2 && S[1].id === 'st71600' && S[1].tag.en === 'Faster', JSON.stringify(S.map(x => [x.id, x.tag && x.tag.en]))); }
     // The closed rows: the lines as coloured badges, wrapping cleanly.
     await p.evaluate(() => document.querySelectorAll('details.cmi[open]').forEach(d => { d.open = false; })); await settle(p, 200);
-    const rows = await p.evaluate(() => [...document.querySelectorAll('details.cmi')].filter(d => /station|gare/i.test(d.querySelector('summary').textContent)).map(d => ({ n: d.querySelector('summary b').textContent, badges: [...d.querySelectorAll('summary .cm-cbadges .cm-badge')].map(b => [b.textContent, getComputedStyle(b).backgroundColor, Math.round(b.getBoundingClientRect().width)]), meta: (d.querySelector('summary small') || {}).textContent })));
+    // The station cards by where they write (a word of the summary is in the guide's own language, Spanish for some).
+    const rows = await p.evaluate(() => [...document.querySelectorAll('details.cmi[data-open^="files/transport/stations/"]')].map(d => ({ n: d.querySelector('summary b').textContent, badges: [...d.querySelectorAll('summary .cm-cbadges .cm-badge')].map(b => [b.textContent, getComputedStyle(b).backgroundColor, Math.round(b.getBoundingClientRect().width)]), meta: (d.querySelector('summary small') || {}).textContent })));
     ok(`closed rows, ${tag}: each station shows its lines as coloured badges, not as text`, rows.length === 2 && rows[1].badges.length === 7 && rows[1].badges.every(b => b[1] !== 'rgba(0, 0, 0, 0)' && b[2] < 90) && new Set(rows[1].badges.map(b => b[2])).size > 1 && !/R2 Sud|R15/.test(rows[1].meta || ''), JSON.stringify(rows));
     ok(`closed rows, ${tag}: nothing in a closed row overlaps, sticks out, is cut, or breaks a word`, !(await boxClear(p, 'details.cmi:not([open]) > summary', 'b, small, .cm-badge, .chev')).length, (await boxClear(p, 'details.cmi:not([open]) > summary', 'b, small, .cm-badge, .chev')).join('; '));
     if (!fr) { await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); const h = [...document.querySelectorAll('h3.cm-h')].find(x => x.textContent.trim() === 'Trains'); if (h) h.scrollIntoView({ block: 'start' }); scrollBy(0, -20); }); await settle(p, 400); await p.screenshot({ path: join(M2, `closed-rows-${w}.png`) }); }
@@ -2585,7 +2598,7 @@ async function gTowns() {
     await p.locator(box).scrollIntoViewIfNeeded(); await settle(p, 200); await p.screenshot({ path: join(SHOTS, `towns-editor-list-${w}.png`) });
     await p.click(box + ' button.pl-tw'); await settle(p, 2500);
     const got = await p.evaluate(() => { const d = document.querySelector('details.cmi[open]:has([data-gsp])'); return d ? { head: d.querySelector('summary').textContent.replace(/\s+/g, ' ').trim(), icon: !!d.querySelector('summary .pl-ic svg'), at: (d.querySelector('.pl-at.ok') || {}).textContent, name: (d.querySelector('input[data-p$="/name"]') || {}).value, glive: !!d.querySelector('[data-glive]') } : null; });
-    ok(`towns, editor, ${tag}: picking it names the new place Barcelona, with the city's tile, its kind and distance, credited to GeoNames`, !!got && got.name === 'Barcelona' && got.icon && /City/.test(got.head) && /\d+\s?km/.test(got.head) && /City · Barcelona province · \d+.km GeoNames/.test((got.at || '').replace(/\s+/g, ' ')) && !got.glive, JSON.stringify(got));
+    ok(`towns, editor, ${tag}: picking it names the new place Barcelona, with the city's tile, its kind and distance, credited to GeoNames`, !!got && got.name === 'Barcelona' && got.icon && got.head.includes(ENG_KINDS.todo.city.name[EL]) && /\d+\s?km/.test(got.head) && /City · Barcelona province · \d+.km GeoNames/.test((got.at || '').replace(/\s+/g, ' ')) && !got.glive, JSON.stringify(got));
     { let it = null; try { const c = JSON.parse(saved[saved.length - 1] || '{}').draft.content; it = c.files.todo.items.find(x => /^custom-/.test(x.id) && x.name && (x.name.en || Object.values(x.name)[0]) === 'Barcelona'); } catch (e) { /* not saved */ }   // the new place, not the guide's own Barcelona
       ok(`towns, editor, ${tag}: the draft keeps GeoNames' position (no date), the city kind, the distance, and no Google id`, !!it && Math.abs(it.lat - 41.3888) < 0.001 && it.icon === 'city' && it.group === 'sights' && it.town === 'Barcelona' && typeof it.km_from_house === 'number' && it.km_from_house > 0 && !it.gid && !it.pos && !it.nomap && /query=Barcelona%2C%20Barcelona$/.test(it.gmaps || ''), JSON.stringify(it)); }
     ok(`towns, editor, ${tag}: no request to Google for it, and no lookup of its facts`, !g.asked.id.length && g.asked.suggest.length === 1 && !jobs.some(j => /place-facts/.test(j || '')), JSON.stringify(g.asked) + ' ' + jobs.join(' | '));
@@ -2659,7 +2672,7 @@ async function gRoomsOffers() {
     await ed.p.goto('http://editor.test/'); await ready(ed.p); await go(ed.p, '#housepage'); await settle(ed.p, 300);
     ok('editor: the house page a build writes opens, with its rooms in order', (await ed.p.$$('[data-cardmove="files/house-page/tour/1"]')).length === 2 && !ed.errors.length, ed.errors.join(' | '));
     await ed.p.fill('#cmAmQ', 'dish'); await settle(ed.p, 150); await ed.p.click('[data-amput="dishwasher"]'); await settle(ed.p, 300);
-    ok('editor: an amenity from the list goes into its group, already in every language', (await ed.p.$$eval('.cmi summary b', els => els.map(e => e.textContent))).includes('Kitchen and dining') && !ed.errors.length, ed.errors.join(' | '));
+    ok('editor: an amenity from the list goes into its group, already in every language', (await ed.p.$$eval('.cmi summary b', els => els.map(e => e.textContent))).includes(AMEN.groups.find(g => g.id === 'kitchen').t[EL]) && !ed.errors.length, ed.errors.join(' | '));
     await ed.p.fill('#cmAmQ', 'dish'); await settle(ed.p, 150);
     ok('editor: an amenity already in the guide is not offered again', !(await ed.p.$('[data-amput="dishwasher"]')));
     await ed.ctx.close(); }
@@ -3072,7 +3085,7 @@ async function gEditor() {
     await p.click('[data-hgadd="checkout"]'); await settle(p, 250);
     const h2 = await p.evaluate(() => { const c = [...document.querySelectorAll('details.cmi[data-open^="files/message/blocks/"]')].pop(), a = document.activeElement;
       return { title: c.querySelector('summary b').textContent, open: c.open, note: (c.querySelector('summary .pl-hid:not(.hg-ok)') || {}).textContent || '', focus: a && a.dataset ? a.dataset.p || '' : '', add: !!document.querySelector('#hgAdd [data-hgadd="checkout"]') }; });
-    ok(`editor ${w}: House guide: the Check-out part added from "+ Add a part": once, at the end, its title the generator's, open, its first line ready to type; the house has a check-out time, so guests see the part at once (rule 14)`, h2.title === 'Check-in and check-out' && h2.open && !h2.note && /\/items\/0$/.test(h2.focus) && !h2.add && (await hg(p)).cards === h1.cards + 1, JSON.stringify(h2));
+    ok(`editor ${w}: House guide: the Check-out part added from "+ Add a part": once, at the end, its title the generator's, open, its first line ready to type; the house has a check-out time, so guests see the part at once (rule 14)`, h2.title === HG_TITLE('checkout')[EL] && h2.open && !h2.note && /\/items\/0$/.test(h2.focus) && !h2.add && (await hg(p)).cards === h1.cards + 1, JSON.stringify(h2));
     await p.keyboard.type('Leave the keys on the table.'); await settle(p, 300);
     const h3 = await hg(p);
     ok(`editor ${w}: House guide: with a line typed in the new part, still only the part with no words says guests do not see it`, h3.hidden.length === 1, JSON.stringify(h3.hidden));
@@ -3279,14 +3292,14 @@ async function gPlaceCard() {
       const rows = await p.$$eval('.edz details.cmi > summary', ss => ss.map(s => ({ tile: !!s.querySelector('i.pl-ic'), svg: !!s.querySelector('i.pl-ic svg'), meta: (s.querySelector('small') || {}).textContent || '' })));
       const lr = rows[ri] || {};
       ok('place card: every row of Eat and drink starts with its kind\'s tile, drawn with the guide\'s icon when it has a kind', rows.length > 3 && rows.every(r => r.tile) && rows.filter(r => r.svg).length === items('restaurants').filter(x => x.icon).length, `${rows.filter(r => r.svg).length} of ${rows.length}`);
-      ok('place card: the row says kind · town · km, and never the town twice', lr.meta.replace(/\u00a0/g, ' ') === [L0.type.en, L0.type.en.toLowerCase().includes(L0.town.toLowerCase()) ? '' : L0.town, L0.km_from_house + ' km'].filter(Boolean).join(' · '), lr.meta);
+      ok('place card: the row says kind · town · km, and never the town twice', lr.meta.replace(/\u00a0/g, ' ') === [L0.type[EL], L0.type[EL].toLowerCase().includes(L0.town.toLowerCase()) ? '' : L0.town, L0.km_from_house + ' km'].filter(Boolean).join(' · '), lr.meta);
       await p.$eval(card(RP), e => e.scrollIntoView({ block: 'start' })); await p.evaluate(() => scrollBy(0, -10)); await p.screenshot({ path: join(SHOTS, 'place-card-closed-list-360.png') });
       await p.click(card(RP) + ' > summary'); await settle(p, 300);
       const order = await p.evaluate(sel => { const c = document.querySelector(sel), y = s => { const e = c.querySelector(s); return e ? e.getBoundingClientRect().top : -1; };
         return [y(`[data-p$="/name"]`), y(`[data-p$="/description"]`), y('[data-cfav]'), y('.pl-found')]; }, card(RP));
       ok('place card: Name, Your comment, Our favourite, then "Filled in for you", in that order', order.every(x => x > 0) && order.every((x, i) => !i || x > order[i - 1]) && /Your comment/.test(await p.textContent(card(RP) + ' label[for$="_description"]').catch(() => '')), order.map(Math.round).join(' < '));
       const panel = (await p.textContent(card(RP) + ' .pl-found').catch(() => '')).replace(/\s+/g, ' ');
-      ok('place card, La Locanda: the panel has the kind, the hours by days, the price, the phone, the website, the marks, the note on the price and Change', ['Filled in for you', L0.type.en, 'Tue-Sat 13:00-16:00, 20:00-23:30', '€20-25 per person', L0.phone, 'facebook.com', 'Vegetarian options', 'Book ahead', 'A pizza each', 'Change'].every(x => panel.includes(x)) && !panel.includes('tapas') && !/Our favourite/.test(panel), panel.slice(0, 200));
+      ok('place card, La Locanda: the panel has the kind, the hours by days, the price, the phone, the website, the marks, the note on the price and Change', ['Filled in for you', L0.type[EL], 'Tue-Sat 13:00-16:00, 20:00-23:30', '€20-25 per person', L0.phone, 'facebook.com', 'Vegetarian options', 'Book ahead', String((L0.priceNote || {})[EL] || '').replace(/\s+/g, ' ').split(' ').slice(0, 3).join(' ') || 'no note on the price', 'Change'].every(x => panel.includes(x)) && !panel.includes('tapas') && !/Our favourite/.test(panel), panel.slice(0, 200));
       const pnH = await height(p, card(RP) + ' .pl-found'), h1 = await height(p, card(RP));
       ok(`place card, 360 px: the opened card with Change closed is about one and a half screens (${h1} px, its panel ${pnH} px)`, h1 > 0 && h1 <= 1250, `${h1} px`);
       ok('place card, 360 px, Change closed: nothing overlaps, nothing sticks out, no sideways scroll', !(await clash(p, card(RP))).length, (await clash(p, card(RP))).join('; '));
@@ -3351,7 +3364,7 @@ async function gPlaceCard() {
       const A1 = items('todo')[ti];
       await p.click(card(TP) + ' > summary'); await settle(p, 200);
       const panel = (await p.textContent(card(TP) + ' .pl-found').catch(() => '')).replace(/\s+/g, ' '), hl = await p.$$eval(card(TP) + ' .pl-hl', e => e.length);
-      ok('place card, Aqualeon: the panel has its kind, one line per season of hours with its dates, the phone, the website by its name, Great for kids', panel.includes(A1.type.en) && hl === 3 && /Every day 11:00-18:00 from 13 Jun to 12 Jul/.test(panel) && panel.includes('aqualeon.es') && panel.includes('Great for kids') && !/https?:/.test(panel), `${hl} lines: ${panel.slice(0, 160)}`);
+      ok('place card, Aqualeon: the panel has its kind, one line per season of hours with its dates, the phone, the website by its name, Great for kids', panel.includes(A1.type[EL]) && hl === 3 && /Every day 11:00-18:00 from 13 Jun to 12 Jul/.test(panel) && panel.includes('aqualeon.es') && panel.includes('Great for kids') && !/https?:/.test(panel), `${hl} lines: ${panel.slice(0, 160)}`);
       const wine = items('todo').findIndex(x => x.icon === 'wine' && !(x.schedule || []).length && !x.always && !x.hours), WP = `files/todo/items/${wine}`;
       if (wine >= 0) { await p.click(card(WP) + ' > summary'); await settle(p, 200);
         const wt = (await p.textContent(card(WP) + ' .pl-found').catch(() => '')).replace(/\s+/g, ' '), wc = await p.$eval(card(WP) + ' summary .pl-ic', e => e.style.getPropertyValue('--kc')).catch(() => '');
@@ -4101,7 +4114,10 @@ async function gEditorCards() {
       await ctx.close(); } }
   // A guide whose host kept no place: Attractions is empty, the research waits there as cards, and the first one kept makes the section live.
   { const files = { ...E.content.files, todo: { ...E.content.files.todo, items: [] }, sections: { ...E.content.files.sections, sections: E.content.files.sections.sections.map(x => x.id === 'todo' ? { ...x, status: 'soon' } : x) } };
-    const { ctx, p, errors } = await open(browser, { ...E, draft: null, content: { ...E.content, files } }, 360, 780); const saved = [];
+    // A host back in the editor, not just after a build: a guide the maker built in the last 14 days (answers._sentAt) opens
+    // on the ready screen instead (runtime.js readyLanding, checked in build-ready), so its build time is left out here.
+    const { _sentAt, ...notJustBuilt } = E.answers || {};
+    const { ctx, p, errors } = await open(browser, { ...E, answers: notJustBuilt, draft: null, content: { ...E.content, files } }, 360, 780); const saved = [];
     await ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => json(r, [{ id: 'job-cards', status: 'done', message: '1 things to do found', created_at: new Date().toISOString(), result: { items: [{ id: 'cards-castle', name: { en: 'Cards Castle', es: 'Castillo Cartas' }, type: { en: 'Castle' }, town: 'Testville', lat: A0.lat, lng: A0.lng, km_from_house: 3, description: { en: 'A castle for the test.' }, _google: 'On Google' }] } }]));
     await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { if (route.request().method() !== 'PATCH') return route.fallback(); saved.push(route.request().postData() || ''); return route.fulfill({ status: 204, body: '' }); });
     await p.goto('http://editor.test/?step=todo'); await ready(p); await p.waitForSelector('.cm-fcard', { timeout: 6000 }).catch(() => {});
@@ -4124,7 +4140,9 @@ async function gFindClosed() {
     { id: 'ed-none', name: { en: 'Rincon Escondido' }, type: { en: 'Beach' }, town: 'Othertown', lat: A0.lat - 0.09, lng: A0.lng, km_from_house: 8, description: { en: 'A cove only locals know.' }, _google: 'Not found on Google: the web source is the only proof' }];
   const edFind = async (w, h, lang, list, ms = {}) => {
     const files = { ...E.content.files, todo: { ...E.content.files.todo, items: [] }, sections: { ...E.content.files.sections, sections: E.content.files.sections.sections.map(x => x.id === 'todo' ? { ...x, status: 'soon' } : x) } };
-    const o = await open(browser, { ...E, draft: null, content: { ...E.content, files } }, w, h); o.saved = []; o.asked = [];
+    // Not just after a build (answers._sentAt left out), as in gEditorCards: the editor's Find more, not the ready screen.
+    const { _sentAt, ...notJustBuilt } = E.answers || {};
+    const o = await open(browser, { ...E, answers: notJustBuilt, draft: null, content: { ...E.content, files } }, w, h); o.saved = []; o.asked = [];
     await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => json(r, [{ id: 'job-closed-' + w + lang + list.length, status: 'done', message: list.length + ' things to do found', created_at: new Date().toISOString(), result: { items: list } }]));
     await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { if (route.request().method() !== 'PATCH') return route.fallback(); o.saved.push(route.request().postData() || ''); return route.fulfill({ status: 204, body: '' }); });
     await o.ctx.route(u => u.pathname === '/api/places', r => new URL(r.request().url()).searchParams.get('open') ? openAnswer(r, o.asked, ms) : json(r, { ok: false }));
@@ -4541,6 +4559,9 @@ async function gRubbish() {
       fractions: ['organic', 'packaging', 'paper', 'glass', 'rest'].map(id => ({ id, bin: DAYS[id] ? (id === 'organic' ? 'brown' : 'grey') : 'street', days: DAYS[id] || [], name: six(GD.names[id]), examples: six(DAYS[id] ? GD.examples[id] : GD.examples_street[id] || GD.examples[id]) })),
       steps: GD.steps_home.map(six), missed: six(GD.missed_home), containers: [{ where: six({ en: 'At the end of the lane' }), takes: ['glass', 'rest'] }], items: [] };
     const shaped = JSON.parse(JSON.stringify(E)); shaped.content.files.garbage = GEN;
+    // Written in English: the bins below are typed in English, and the editor edits a guide in the language its host wrote
+    // it in (answers.sourceLang), where the article rule of that language applies.
+    shaped.answers = { ...shaped.answers, sourceLang: 'en' };
     const K = i => `details.cmi[data-open="files/garbage/fractions/${i}"]`, PL = k => `details.cmi[data-open="files/garbage/items/${k}"]`;
     const openCard = async (p, sel) => { await p.$eval(`${sel} summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 400); };
     const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
@@ -5402,7 +5423,7 @@ async function gLayout() {
       await p.click('[data-copylink]').catch(() => {}); await settle(p, 200);
       const got = await p.evaluate(() => window.__copied.slice(-1)[0] || ''), said = await p.textContent('[data-copylink]').catch(() => '');
       await settle(p, 2200); const after = await p.textContent('[data-copylink]').catch(() => '');
-      ok('editor, Publish changes: Copy link copies the guide\'s full address, says Copied, then Copy link again', /^https:\/\//.test(want) && got === want && /Copied/.test(said) && /Copy link/.test(after), `${want} -> ${got}, "${said}" then "${after}"`);
+      ok('editor, Publish changes: Copy link copies the guide\'s full address, says Copied, then Copy link again', want === E_LIVE && got === want && /Copied/.test(said) && /Copy link/.test(after), `${want} -> ${got}, "${said}" then "${after}"`);
     }
     await ctx.close(); }
   for (const lang of ['de', 'fr']) {
@@ -5907,7 +5928,7 @@ async function gBrandBits() {
     let s = await sh();
     ok(`${tag}: "${T_SHARE[lang]}" offers the cover photo, the logo and the guide's own picture (${S0.shareImage}) pressed; the card shows that picture, the name, the text under the link and the address`,
       s.lab === T_SHARE[lang] && cmpSame(s.opts.map(o => o[0]), ['cover', 'logo', 'own']) && cmpSame(s.opts.map(o => o[1]), ['false', 'false', 'true']) && s.opts[0][2].endsWith('/' + H0.photo) && s.opts[1][2].endsWith('/' + S0.logo) && s.opts[2][2].endsWith('/' + S0.shareImage)
-      && !!s.card && s.card.img.endsWith('/' + S0.shareImage) && s.card.name === S0.name && s.card.text === (S0.shareDescription != null ? S0.shareDescription : S0.description) && /\.\w+$/.test(s.card.at) && !last, JSON.stringify(s));
+      && !!s.card && s.card.img.endsWith('/' + S0.shareImage) && s.card.name === S0.name && s.card.text === (S0.shareDescription != null ? S0.shareDescription : S0.description) && s.card.at === E_LIVE.replace(/^https?:\/\//, '') && !last, JSON.stringify(s));
     await (await p.$('.cm-share')).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SH, `editor-share-${w}-${lang}.png`) });
     if (w === 360) await p.locator('.cm-share').screenshot({ path: join(SH, `editor-share-block-${w}-${lang}.png`) });
     let c0 = await clear(p, '.cm-share'); ok(`${tag}: the link's picture and its card: nothing overlaps, no word cut, each button on one line, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
