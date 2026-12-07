@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { hav, nameOf, locateById, get } from './places.mjs';
 import { makeStore, isGid } from './place-store.mjs';
 import { townPoint } from './place-facts.mjs';
+import { problem } from './alert.mjs';   // a failure of a real run (--apply) is told to the owner (worker/alert.mjs, timer_failed)
 
 export const RENEW_DAYS = 20;
 const num = v => typeof v === 'number' && Number.isFinite(v);
@@ -126,7 +127,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const select = 'select=id,slug,status,updated_at,content,draft,answers';   // answers: the house's town, for its own point
   const read = slug => rest(`/rest/v1/guides?${select}&${slug ? 'slug=eq.' + encodeURIComponent(slug) : 'status=eq.published'}`);
   let guides = [];
-  try { guides = await read(SLUG) || []; } catch (e) { console.error(`Could not read the guides: ${e.message}`); process.exit(1); }
+  try { guides = await read(SLUG) || []; } catch (e) { console.error(`Could not read the guides: ${e.message}`); if (APPLY) await problem('timer_failed', `renew-positions.mjs: could not read the guides: ${e.message}`); process.exit(1); }
   for (let g of guides) {
     for (let attempt = 1; ; attempt++) {
       if (!g || !g.content || !g.content.files) break;
@@ -172,5 +173,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   console.log(`\n${guides.length} guide(s), ${calls} Google request(s)${APPLY ? '' : ' (dry run: nothing written, add --apply)'}.`);
+  if (bad && APPLY) await problem('timer_failed', `renew-positions.mjs: ${bad} guide(s) not saved (journalctl -u guide-worker-renew)`);
   process.exit(bad ? 1 : 0);
 }

@@ -2927,13 +2927,18 @@ async function cmSave() {
   if (CM.saving) { CM.again = true; return CM.saving; }
   CM.saving = (async () => {
     const dirty = !cmSame(cmW(), CM.live);   // the whole draft, notes included: a host's "It is still open" is kept even with nothing to publish
-    try { await ensureFresh(); await sb('/rest/v1/guides?id=eq.' + CM.g.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { draft: dirty ? { content: CM.g.content, theme: CM.g.theme, savedAt: new Date().toISOString() } : null } }); CM.saveErr = null; setSave('ok', cmSaveText()); }
-    catch (e) { CM.saveErr = e; setSave('err', 'Not saved: ' + niceError(e)); return; }
+    try { await ensureFresh(); await sb('/rest/v1/guides?id=eq.' + CM.g.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { draft: dirty ? { content: CM.g.content, theme: CM.g.theme, savedAt: new Date().toISOString() } : null } }); CM.saveErr = null; clearTimeout(CM.retry); setSave('ok', cmSaveText()); }
+    catch (e) { CM.saveErr = e; setSave('err', 'Not saved: ' + niceError(e)); clearTimeout(CM.retry); CM.retry = setTimeout(cmSaveAgain, 20000); return; }
     cmPhoneRefresh();
   })();
   try { await CM.saving; } finally { CM.saving = null; }
   if (CM.again) { CM.again = false; return cmSave(); }
 }
+// A save that failed is tried again by itself, every 20 s and as soon as the connection is back, and closing the page
+// while a change is not saved asks first: before, the change was lost with the tab (7 Dec 2026).
+function cmSaveAgain() { if (CM.on && CM.saveErr && !CM.saving) cmSave(); }
+addEventListener('online', cmSaveAgain);
+addEventListener('beforeunload', e => { if (CM.on && CM.saveErr) { e.preventDefault(); e.returnValue = ''; } });
 /* --- Publish never sends an empty thing (Yohann, 10 Nov 2026) ---
    The Add buttons put an empty entry in at once; one never filled in reached guests (30 Oct: an empty train line and an
    empty station in Ca La Kimberly). Before Publish, cmTidy takes out of the content what is still as its Add button made

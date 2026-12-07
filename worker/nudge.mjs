@@ -35,6 +35,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { problem } from './alert.mjs';   // a failure of a real run (--send) is told to the owner (worker/alert.mjs, timer_failed)
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
 const H1 = 3600e3, DAY = 24 * H1;
@@ -538,4 +539,10 @@ async function main() {
   log(`done: ${sent} sent, ${failed} failed`);
   if (failed) process.exitCode = 1;
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+// Run by its timer with --send: a run that stops, or emails not sent, are told (a dry run or a preview never)
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const SENDING = process.argv.includes('--send') && !process.argv.includes('--preview') && !process.argv.includes('--report');
+  try { await main(); }
+  catch (e) { if (SENDING) await problem('timer_failed', `nudge.mjs: ${e.message}`); throw e; }
+  if (SENDING && process.exitCode === 1) await problem('timer_failed', 'nudge.mjs: some emails to hosts were not sent (journalctl -u guide-worker-nudge)');
+}

@@ -18,6 +18,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { problem } from './alert.mjs';   // a step that stopped in a real run is told to the owner (worker/alert.mjs, timer_failed)
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
 // An option it does not know stops it before anything runs: a run with no option is the whole run, Claude included.
@@ -42,16 +43,18 @@ function step(file, args, extraEnv = {}) {
   const out = [(r.stdout || '').trim(), (r.stderr || '').trim()].filter(Boolean).join('\n');
   return { ok: r.status === 0 && !r.error, out: out || (r.error ? r.error.message : ''), status: r.status };
 }
-const parts = [], sum = { humans: 0, sites: 0, claudeUsd: 0, added: 0, queued: [] };
+const parts = [], sum = { humans: 0, sites: 0, claudeUsd: 0, added: 0, queued: [] }, broke = [];   // broke: the steps that stopped with an error
 
 if (STEPS.includes('check')) {
   const r = step('check-guides.mjs', DRY ? [] : ['--apply']);
+  if (!r.ok) broke.push(`the check of the guides (code ${r.status})`);
   for (const m of r.out.matchAll(/, (\d+) for a human/g)) sum.humans += +m[1];
   sum.sites = +((r.out.match(/(\d+) website\(s\) opened in all/) || [])[1] || 0);
   parts.push(`1. Our own check of every published guide: its website, our open directory. Google is not asked; a note for the host on a place, never a change guests see${DRY ? ' (dry run: nothing written)' : ', notes applied'}${r.ok ? '' : ` (it stopped with an error, code ${r.status})`}\n${r.out}`);
 }
 if (STEPS.includes('events')) {
   const r = step('guide-worker.mjs', ['--refresh-events', ...(DRY ? [] : ['--apply'])], { RESEARCH_USD_PER_DAY: env.MONTHLY_USD || '30', RESEARCH_BUDGET: 'monthly' });
+  if (!r.ok) broke.push(`automatic events (code ${r.status})`);
   for (const m of r.out.matchAll(/claude api, .*?about ([\d.]+) USD \(/g)) sum.claudeUsd += +m[1];
   sum.added = (r.out.match(/^\s+\+ /gm) || []).length;   // refresh-events prints one "  + " line per event it adds
   parts.push(`2. Automatic events, next three months${DRY ? ' (dry run: nothing written)' : ''}${r.ok ? '' : ` (it stopped with an error, code ${r.status})`}\n${r.out}`);
@@ -102,3 +105,5 @@ if (EMAIL && env.RESEND_API_KEY && env.REPORT_EMAIL) {
   const d = await r.json().catch(() => ({}));   // Resend's own words go to the log only
   log(r.ok ? 'report emailed' : `report NOT emailed: ${r.status} ${String(d.message || d.name || '').slice(0, 200)}`);
 } else if (EMAIL) log('no email: RESEND_API_KEY or REPORT_EMAIL is not set');
+// The report says it too, but a step that stopped is also a problem of its own (the report may not have gone out).
+if (!DRY && broke.length) await problem('timer_failed', `monthly.mjs: ${broke.join(', ')} stopped with an error; the monthly report has the details`);

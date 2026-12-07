@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { problem } from './alert.mjs';   // a failure of a real run (publishing) is told to the owner (worker/alert.mjs, timer_failed)
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
 export const OUT = join(homedir(), '.cache', 'guest-guides', 'stops-es');
@@ -137,5 +138,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const log = (...a) => console.log(new Date().toLocaleString('sv-SE'), ...a);
   const r = await refreshTransit({ log, env, dry: DRY || mac, storage, fetchFeeds: !NOFETCH });
   console.log(reportLines(r).join('\n'));
+  if (!r.ok && !(DRY || mac)) await problem('timer_failed', `transit.mjs: ${r.note || 'the stops were not remade'}`);
   process.exit(r.ok ? 0 : 1);
 }

@@ -42,6 +42,7 @@ import { openPublic, NET, webUrl, denied, nearby } from './place-facts.mjs';
 import { sameNamed } from './host-places.mjs';
 import { makeStore, isGid } from './place-store.mjs';
 import { NO_DOOR } from './reread-places.mjs';
+import { problem } from './alert.mjs';   // a failure of a real run (--apply) is told to the owner (worker/alert.mjs, timer_failed)
 
 export const WHY = ['site', 'directory'];
 export const SITE_MS = 10000, SECOND_LOOK_MS = 120000, SUSPECT_MIN = 4;
@@ -199,7 +200,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const store = makeStore(rest), now = new Date(), python = env.OVERTURE_PYTHON || 'python3';
   const select = 'select=id,slug,status,updated_at,content,draft';
   let guides = [];
-  try { guides = await rest(`/rest/v1/guides?${select}&${SLUG ? 'slug=eq.' + encodeURIComponent(SLUG) : 'status=eq.published'}`) || []; } catch (e) { console.error(`Could not read the guides: ${e.message}`); process.exit(1); }
+  try { guides = await rest(`/rest/v1/guides?${select}&${SLUG ? 'slug=eq.' + encodeURIComponent(SLUG) : 'status=eq.published'}`) || []; } catch (e) { console.error(`Could not read the guides: ${e.message}`); if (APPLY) await problem('timer_failed', `check-guides.mjs: could not read the guides: ${e.message}`); process.exit(1); }
   const filesOf = g => [g && g.content && g.content.files, g && g.draft && g.draft.content && g.draft.content.files].filter(Boolean);
 
   // 1. Every website of the run, once (a place in several guides, or in a guide and its draft): a first look, then a second
@@ -268,5 +269,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   console.log(`\n${guides.length} guide(s), ${urls.length} website(s) opened in all, open directory ${release ? 'release ' + release : 'not read'}${notRead && release ? ` (not read for ${notRead} guide(s))` : ''}; Google and Claude not asked${APPLY ? '' : ' (dry run: nothing written, add --apply)'}.`);
+  if (bad && APPLY) await problem('timer_failed', `check-guides.mjs: ${bad} guide(s) not saved`);
   process.exit(bad ? 1 : 0);
 }

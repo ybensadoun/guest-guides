@@ -85,7 +85,9 @@ function startHTML(){
 // The link, then the wow (docs/plan-fast-builder.md, step 3): "This is your guide" opens at once, the phone shows the
 // house as soon as its listing page is read (a few seconds), and fills in when Claude has written the rest.
 // Claude writes the guide in the maker's language (i18n.js): that language is the guide's own, the others are translations of it.
-const listingAsk = body => fetch('/api/listing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, lang: UIL }) }).then(r => r.json());
+// An answer that is not ours (the reading ran past the server's time limit and the host's service answered in its place)
+// is told apart from no connection: the host's connection is fine, pressing again usually works.
+const listingAsk = async body => { const r = await fetch('/api/listing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, lang: UIL }) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { throw Object.assign(new Error('listing ' + r.status), { slow: true }); } };
 async function createDraft(fromStep){
   const url = cleanLink(v('listingUrl')), text = v('listingText').trim(), town = v('town').trim();
   if (url !== v('listingUrl')) A.listingUrl = url;
@@ -107,7 +109,7 @@ async function createDraft(fromStep){
     applyDraft(d); log('draft_ok', d.source); classifyPhotos(); researchStart();
     A._done = { ...(A._done || {}), listing: true }; START.need = ''; START.msg = '';
     WOW.stage = 'done'; PHONE.build = true; yoursRefresh(); phoneRender();
-  } catch (e) { back('retry', 'We could not reach the assistant. Check your connection and press the button again.'); }
+  } catch (e) { log('draft_fail', e && e.slow ? 'slow' : 'network'); back('retry', e && e.slow ? 'Reading your listing took too long this time. Press the button again.' : 'We could not reach the assistant. Check your connection and press the button again.'); }
   finally { START.busy = false; queueSave(); if (WOW.stage !== 'done' || route() !== 'yours') render(); }
 }
 /* ---------- Research of the area (docs/plan-fast-builder.md, step 8), in two stages (worker/README.md):

@@ -30,6 +30,7 @@ import { brandsJob, refreshBrands, applyToFiles, brandsList, hsStations, brandsP
 import { makeTranslate } from './translate.mjs';   // the translation's parts, asked side by side, a cut answer asked again in halves
 import { makeDraftLane, firstDraftJob, storageFor } from './first-draft.mjs';   // job first-draft: a guide from the answers, nothing paid, in a lane of its own
 import { finishOf, finishMerge, finishSave, FINISH_FAILED } from './finish-merge.mjs';   // "Finish my guide" on a first draft: the build merged with the host's draft
+import { makeAlert } from './alert.mjs';   // a problem recorded and, within limits, emailed to the owner (we are told when something breaks)
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
 const env = { ...process.env };
@@ -86,6 +87,15 @@ async function costToday() {
 function costRecord(usd, info) { return rest('/rest/v1/events', { method: 'POST', body: { kind: 'claude_cost', data: { budget: env.RESEARCH_BUDGET || 'daily', usd: +usd.toFixed(4), ...info } }, headers: { Prefer: 'return=minimal' } }); }
 const patch = (id, body) => rest('/rest/v1/guides?id=eq.' + id, { method: 'PATCH', body, headers: { Prefer: 'return=minimal' } });
 const sweepPhotos = makeSweep({ url: URL_, headers: H, rest, fetchRetry, log });   // photos of deleted houses (worker/sweep-photos.mjs)
+// The host's screen says "We have been told" when a build fails: problem() makes it true (worker/alert.mjs, the kinds in
+// worker/README.md, "When something breaks"). It never throws, so it is called without waiting where nothing depends on it.
+const problem = makeAlert({ rest, env, fetch: (...a) => fetch(...a), log });
+// A crash is told before the process goes (Docker starts it again); a promise nobody waited for is told and the worker
+// goes on. The alert gets 5 seconds at most.
+let crashing = false;
+const crashTold = (how, e) => Promise.race([problem('worker_crash', `${how}: ${(e && e.stack) || e}`), new Promise(r => setTimeout(r, 5000).unref())]);
+process.on('uncaughtException', async e => { log('CRASH, uncaught exception:', (e && e.stack) || e); if (crashing) return; crashing = true; await crashTold('uncaught exception', e); process.exit(1); });
+process.on('unhandledRejection', e => { log('unhandled rejection:', (e && e.stack) || e); crashTold('unhandled rejection', e); });
 let lastSay = Promise.resolve();   // status messages go out in order, and the final result waits for them
 const say = (id, message) => { lastSay = lastSay.then(() => patch(id, { message }).catch(() => {})); };
 
@@ -169,7 +179,7 @@ async function research(A, outDir, id, opt = {}) {
     if (id) say(id, `Researching: ${kind}`);
     const rules = (opt.rules || {})[kind] || rules0;
     try { const o = located(clean(await claudeJson(researchPrompt(kind, A, rules + ' ' + allowed, { early: !!opt.early }), kind, opt.meter, (opt.searches || {})[kind]))); for (const k of ['markets', 'items']) (o[k] || []).forEach(normSchedule); normGroups(o); writeFileSync(join(outDir, kind + '.json'), JSON.stringify(o, null, 1)); if (opt.onPart) await opt.onPart(kind); }
-    catch (e) { log(`  research ${kind} skipped:`, e.message); }
+    catch (e) { log(`  research ${kind} skipped:`, e.message); if (opt.thin) opt.thin.push(`research ${kind} skipped: ${e.message}`); }   // opt.thin: a build's list for build_thin
   };
   if (opt.together) await Promise.all(list.map(one)); else for (const j of list) await one(j);
 }
@@ -257,8 +267,11 @@ async function build(g) {
   const srcLang = ['en', 'es', 'fr', 'ca', 'de', 'nl'].includes(A.sourceLang) ? A.sourceLang : 'en';
   const gen = ['engine/scripts/generate-site.py', join(job, 'src'), '--slug', tmp, '--lat', String(A.lat), '--lng', String(A.lng), '--src', srcLang];
 
+  // What this build had to do without (a research part, translations): told once at its end (build_thin), never to the
+  // host, and the build's result stays the same.
+  const thin = [], who = { guide: id, owner: g.owner, slug: g.slug };
   let researchDir = null;
-  if (RESEARCHING) { researchDir = join(job, 'research'); const quick = await areaResearch(A, researchDir, id); await research(A, researchDir, id); mergeQuick(researchDir, quick); reachCut(researchDir, A); gen.push('--research', researchDir); }
+  if (RESEARCHING) { researchDir = join(job, 'research'); const quick = await areaResearch(A, researchDir, id); await research(A, researchDir, id, { thin }); mergeQuick(researchDir, quick); reachCut(researchDir, A); gen.push('--research', researchDir); }
   say(id, 'Building the guide');
   let out = run('python3', gen).stdout;
   if (RESEARCHING) {
@@ -267,7 +280,18 @@ async function build(g) {
     const langs = ((A.languages || []).filter(l => ['en', 'es', 'fr', 'ca', 'de', 'nl'].includes(l)).length ? A.languages : ['en', 'es', 'fr', 'ca', 'de', 'nl']).filter(l => l !== srcLang && ['en', 'es', 'fr', 'ca', 'de', 'nl'].includes(l));
     // Into the guide's own language too: a listing read from airbnb.es is in Spanish, whatever language the guide is in.
     if (need.length) { say(id, 'Translating'); const map = await translate(need, [srcLang, ...langs], srcLang);
+      // A text that did not come back (Claude down, the day's budget spent, a cut answer) stays as it is: worker/translate.mjs.
+      const asked = [...new Set(need)], left = asked.filter(t => !map[t]).length;
+      if (left) thin.push(`translation: ${left} of ${asked.length} text(s) left untranslated${left === asked.length ? ' (none came back: skipped)' : ''}`);
       if (Object.keys(map).length) { const tf = join(job, 'translations.json'); writeFileSync(tf, JSON.stringify(map, null, 1)); out = run('python3', [...gen, '--translations', tf]).stdout; } }
+  }
+  // The listing's photos the generator could not download (engine/scripts/generate-site.py prints a line for each, "listing
+  // photo not downloaded: <address> <error>", and the same for the cover): in the log, and told once with their count.
+  const lost = String(out || '').split('\n').filter(l => /^(listing photo|cover photo) not downloaded:/.test(l.trim()));
+  if (lost.length) {
+    for (const l of lost) log(' ', l.trim().slice(0, 300));
+    problem('photos_missing', `${lost.length} listing photo(s) did not download and are left out of the guide. ${lost.slice(0, 5).map(l => l.replace(/https?:\/\/\S+/g, '').trim()).join(' | ')}`.slice(0, 2000),
+      { ...who, more: { photos: lost.slice(0, 10).map(l => (l.match(/https?:\/\/\S+/) || [''])[0]) } });
   }
   if (LA.on('transport/brands')) await brandsOnSite(siteDir);
   // What a host typed never stops the build (Yohann, 22 Nov 2026): what can be repaired safely is, in the language it is
@@ -295,6 +319,7 @@ async function build(g) {
   rest('/rest/v1/events', { method: 'POST', body: { user_id: g.owner, guide_id: id, kind: 'guide_built', data: { slug: g.slug, images: n, status } }, headers: { Prefer: 'return=minimal' } }).catch(() => {});
   rmSync(siteDir, { recursive: true, force: true });
   log(`  built ${g.slug}: ${n} images, status ${status}`);
+  if (thin.length) problem('build_thin', thin.join('\n'), who);
 }
 
 // iryo and Ouigo on the generated guide's high speed stations (worker/rail-brands.mjs): the shared record, renewed first
@@ -345,7 +370,28 @@ async function claim() {
 }
 async function recover() {   // a guide left "generating" by a crashed run goes back in the queue
   const old = new Date(Date.now() - 30 * 60000).toISOString();
-  await rest('/rest/v1/guides?status=eq.generating&updated_at=lt.' + old, { method: 'PATCH', body: { status: 'queued', message: 'Waiting for its turn' }, headers: { Prefer: 'return=minimal' } }).catch(() => {});
+  const left = await rest('/rest/v1/guides?select=id,slug,owner&status=eq.generating&updated_at=lt.' + old).catch(() => []);
+  for (const g of left || []) await requeue(g, 'Waiting for its turn', '&updated_at=lt.' + old);
+}
+// A guide put back in the queue (recover, or the start below) is recorded each time (problem requeued, no email). A guide
+// that keeps stopping its build (it crashed the worker three times in a day, say) would otherwise loop for ever and stop
+// every other host's build with it: at 3 in the last 24 hours it is set failed, as a failed build is, and we are told
+// (build_loop). The count not read: put back as before. `also` narrows the write (recover: still old).
+const LOOP_FAILED = 'The build stopped three times. We have been told.';
+async function requeue(g, message, also = '') {
+  let n = null;
+  try { n = ((await rest(`/rest/v1/events?select=id&kind=eq.problem&guide_id=eq.${g.id}&data->>what=eq.requeued&created_at=gte.${new Date(Date.now() - 24 * 3600e3).toISOString()}`)) || []).length; }
+  catch (e) { log(`  ${g.slug}: times put back not read (${e.message}), put back as before`); }
+  if (n != null && n >= 3) {
+    log(`  ${g.slug}: put back ${n} times in 24 hours, set failed`);
+    await patch(g.id, { status: 'failed', message: LOOP_FAILED, finished_at: new Date().toISOString() }).catch(e => log(`  ${g.slug}: failed status not written:`, e.message));
+    problem('build_loop', `${g.slug} was put back in the queue ${n} times in 24 hours (its build never ended); set failed instead of building it again.`, { guide: g.id, owner: g.owner, slug: g.slug });
+    return false;
+  }
+  const back = await rest(`/rest/v1/guides?id=eq.${g.id}&status=eq.generating${also}`, { method: 'PATCH', body: { status: 'queued', message }, headers: { Prefer: 'return=representation' } }).catch(e => { log(`  ${g.slug}: not put back in the queue:`, e.message); return []; });
+  if (!(back || []).length) return false;
+  await problem('requeued', `${g.slug} put back in the queue (${message})`, { guide: g.id, owner: g.owner, slug: g.slug, quiet: true });
+  return true;
 }
 /* ---------- Translation jobs from the editor ----------
    The editor saves its changes as a draft (guides.draft) first, so the job translates the draft, or makes one from the
@@ -916,13 +962,13 @@ async function runJobs() {
   for (const j of jobs || []) {
     if (RUNNING.size >= MAX_JOBS) break;
     if (WRITES(j.kind) && [...RUNNING.values()].some(r => r.guide === j.guide_id && WRITES(r.kind))) continue;
-    const jp = b => rest('/rest/v1/guide_jobs?id=eq.' + j.id, { method: 'PATCH', body: b, headers: { Prefer: 'return=minimal' } }).catch(() => {});
+    const jp = b => rest('/rest/v1/guide_jobs?id=eq.' + j.id, { method: 'PATCH', body: b, headers: { Prefer: 'return=minimal' } }).catch(e => log('  job', j.id.slice(0, 8), 'status not written:', e.message));
     const won = await rest('/rest/v1/guide_jobs?id=eq.' + j.id + '&status=eq.queued', { method: 'PATCH', body: { status: 'running', message: j.kind === 'translate' ? 'Translating' : j.kind === 'cover-art' ? 'Starting the drawing' : j.kind === 'place-facts' ? 'Starting to look' : 'Starting the search' }, headers: { Prefer: 'return=representation' } });
     if (!won || !won[0]) continue;
     log(j.kind === 'translate' ? 'translating' : j.kind === 'cover-art' ? 'drawing' : j.kind === 'place-facts' ? 'looking up a place,' : 'searching', 'job', j.id.slice(0, 8), j.kind === 'translate' ? (j.langs || []).join(',') : j.kind);
     const work = (async () => {
       try { if (j.kind === 'translate') await translateJob(j, jp); else if (j.kind === 'cover-art') await coverArtJob(j, jp); else if (j.kind === 'auto-events') await autoEventsJob(j, jp); else if (j.kind === 'find-transport') await transportJob(j, jp); else if (j.kind === 'research') await researchJob(j, jp); else if (j.kind === 'place-facts') await placeJob(j, jp); else if (FIND[j.kind]) await findJob(j, jp); else throw new Error('Unknown job: ' + j.kind); }
-      catch (e) { log('  job FAILED:', e.message); await jp({ status: 'failed', message: String(e.message).slice(0, 200), finished_at: new Date().toISOString() }); }
+      catch (e) { log('  job FAILED:', e.message); problem('job_failed', `${j.kind}: ${e.message}`, { guide: j.guide_id, more: { job: j.id, kind: j.kind } }); await jp({ status: 'failed', message: String(e.message).slice(0, 200), finished_at: new Date().toISOString() }); }
     })();
     RUNNING.set(j.id, { guide: j.guide_id, kind: j.kind, work });
     work.finally(() => RUNNING.delete(j.id));
@@ -937,8 +983,9 @@ async function tick() {
     try { await build(g); }
     catch (e) {
       log('  FAILED:', e.message);
+      problem('build_failed', e.message, { guide: g.id, owner: g.owner, slug: g.slug });
       await lastSay;
-      await patch(g.id, g.fdFinish ? { status: 'draft', message: FINISH_FAILED } : { status: 'failed', message: String(e.message).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});   // a first draft stays one, its draft untouched
+      await patch(g.id, g.fdFinish ? { status: 'draft', message: FINISH_FAILED } : { status: 'failed', message: String(e.message).slice(0, 300), finished_at: new Date().toISOString() }).catch(e2 => log('  failed status not written:', e2.message));   // a first draft stays one, its draft untouched
       try { rmSync(resolve(ROOT, 'sites', 'w-' + g.id.slice(0, 8)), { recursive: true, force: true }); } catch (e2) {}
     }
   }
@@ -1066,12 +1113,19 @@ const beat = () => { if (env.HEARTBEAT_URL && Date.now() - lastBeat > 60000) { l
   if ((back || []).length) log(`${back.length} job(s) interrupted by the last stop: queued again.`);
   const areas = await rest('/rest/v1/area_research?status=eq.running', { method: 'PATCH', body: { status: 'queued' }, headers: { Prefer: 'return=representation' } }).catch(() => []);
   if ((areas || []).length) log(`${areas.length} area research(es) interrupted by the last stop: queued again.`);
-  const built = await rest('/rest/v1/guides?status=eq.generating&select=slug', { method: 'PATCH', body: { status: 'queued', message: 'Starting again' }, headers: { Prefer: 'return=representation' } }).catch(() => []);
-  if ((built || []).length) log(`${built.map(g => g.slug).join(', ')}: build interrupted by the last stop, queued again.`); }
+  // Each one through requeue(): counted, and a guide whose build stopped three times in a day is set failed instead.
+  const stopped = await rest('/rest/v1/guides?status=eq.generating&select=id,slug,owner').catch(() => []);
+  const built = [];
+  for (const g of stopped || []) if (await requeue(g, 'Starting again')) built.push(g);
+  if (built.length) log(`${built.map(g => g.slug).join(', ')}: build interrupted by the last stop, queued again.`); }
 if (ONCE) { await tick(); while (RUNNING.size || DRAFTS.running.size) { await Promise.all([...RUNNING.values(), ...DRAFTS.running.values()].map(r => r.work)); await tick(); } log('done'); }
 else {
   const timer = setInterval(() => runJobs().catch(e => log('jobs:', e.message)), POLL);   // jobs from the editor start even while a guide is being built
-  while (!STOPPING) { try { await tick(); beat(); sweepPhotos().catch(e => log('photos of deleted houses:', e.message)); } catch (e) { log('waiting, could not reach the database:', e.message); } await new Promise(r => setTimeout(r, POLL)); }
+  // The heartbeat also goes from a timer while a tick is under way: a build of 15 minutes must not look like a dead worker.
+  // Only during a tick, so a worker stuck outside one (the database out of reach between ticks) still goes silent.
+  let ticking = false;
+  setInterval(() => { if (ticking) beat(); }, POLL).unref();
+  while (!STOPPING) { ticking = true; try { await tick(); beat(); sweepPhotos().catch(e => log('photos of deleted houses:', e.message)); } catch (e) { log('waiting, could not reach the database:', e.message); } ticking = false; await new Promise(r => setTimeout(r, POLL)); }
   clearInterval(timer);
   await Promise.all([...RUNNING.values(), ...DRAFTS.running.values()].map(r => r.work));
   log('stopped'); process.exit(0);

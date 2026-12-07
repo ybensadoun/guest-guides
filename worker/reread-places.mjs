@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { nameOf } from './places.mjs';
 import { placeFacts, cleanHours, cleanSeason } from './place-facts.mjs';
 import { makeStore, isGid } from './place-store.mjs';
+import { problem } from './alert.mjs';   // a failure of a real run (--apply) is told to the owner (worker/alert.mjs, timer_failed)
 import { seasonOf, seasonKinds, inSeasonOn, nextStart, daysBetween } from '../engine/src/season.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
@@ -130,7 +131,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   let bad = 0, reads = 0, stopped = false;
   const select = 'select=id,slug,status,updated_at,content,draft';
   let guides = [];
-  try { guides = await rest(`/rest/v1/guides?${select}&${SLUG ? 'slug=eq.' + encodeURIComponent(SLUG) : 'status=eq.published'}`) || []; } catch (e) { console.error(`Could not read the guides: ${e.message}`); process.exit(1); }
+  try { guides = await rest(`/rest/v1/guides?${select}&${SLUG ? 'slug=eq.' + encodeURIComponent(SLUG) : 'status=eq.published'}`) || []; } catch (e) { console.error(`Could not read the guides: ${e.message}`); if (APPLY) await problem('timer_failed', `reread-places.mjs: could not read the guides: ${e.message}`); process.exit(1); }
   for (let g of guides) {
     for (let attempt = 1; ; attempt++) {
       if (!g || !g.content || !g.content.files) break;
@@ -171,5 +172,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   console.log(`\n${guides.length} guide(s), ${reads} reading(s), about ${meter.usd.toFixed(2)} USD${stopped ? ` (stopped at this run's limit, REREAD_USD=${LIMIT})` : ''}${APPLY ? '' : LIST ? ' (list only: nothing asked, nothing written)' : ' (dry run: nothing written to the guides, add --apply)'}.`);
+  if (bad && APPLY) await problem('timer_failed', `reread-places.mjs: ${bad} guide(s) not saved (journalctl -u guide-worker-reread)`);
   process.exit(bad ? 1 : 0);
 }

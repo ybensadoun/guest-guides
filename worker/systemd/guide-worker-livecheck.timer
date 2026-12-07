@@ -1,0 +1,9 @@
+[Unit]
+Description=The guide worker's live check, every day at 7:10 (Madrid)
+
+[Timer]
+OnCalendar=*-*-* 07:10:00 Europe/Madrid
+Persistent=true
+
+[Install]
+WantedBy=timers.target

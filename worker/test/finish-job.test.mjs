@@ -118,7 +118,7 @@ test('the worker: five lines, in their places; a guide with no _fd builds and sa
   assert.equal(save, body + 1);
   assert.equal(lines.filter(l => /await patch\(id, \{ content: row\.content/.test(l)).length, 0, 'the old write is gone: one body, one write');
   // the build's own write for any other guide is exactly the old one: patch(id, body) with the same body
-  const fail = at(/^ {6}await patch\(g\.id, g\.fdFinish \? \{ status: 'draft', message: FINISH_FAILED \} : \{ status: 'failed', message: String\(e\.message\)\.slice\(0, 300\), finished_at: new Date\(\)\.toISOString\(\) \}\)\.catch\(\(\) => \{\}\);/);
+  const fail = at(/^ {6}await patch\(g\.id, g\.fdFinish \? \{ status: 'draft', message: FINISH_FAILED \} : \{ status: 'failed', message: String\(e\.message\)\.slice\(0, 300\), finished_at: new Date\(\)\.toISOString\(\) \}\)\.catch\(e2 => log\('  failed status not written:', e2\.message\)\);/);   // its own failure logged since 7 Dec 2026 (worker/alert.mjs)
   assert.ok(fail > at(/^async function tick\(\) \{/));
   assert.equal(FINISH_FAILED, 'Your guide could not be finished just now. Your changes are kept.');
   // no other line of the worker names the new calls

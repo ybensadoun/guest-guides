@@ -655,6 +655,11 @@
 "es": "El asistente de redacción aún no está configurado. Puedes rellenar los pasos a mano.",
 "fr": "L’assistant de rédaction n’est pas encore configuré. Vous pouvez remplir les étapes à la main."
 },
+"Reading your listing took too long this time. Press the button again.": {
+"ca": "Aquesta vegada la lectura de l’anunci ha trigat massa. Torna a prémer el botó.",
+"es": "Esta vez la lectura de tu anuncio ha tardado demasiado. Vuelve a pulsar el botón.",
+"fr": "Cette fois, la lecture de votre annonce a pris trop de temps. Appuyez à nouveau sur le bouton."
+},
 "We could not reach the assistant. Check your connection and press the button again.": {
 "ca": "No hem pogut contactar amb l’assistent. Comprova la connexió i torna a prémer el botó.",
 "es": "No hemos podido contactar con el asistente. Comprueba tu conexión y vuelve a pulsar el botón.",

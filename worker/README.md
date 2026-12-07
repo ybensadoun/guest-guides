@@ -210,3 +210,26 @@ When (Yohann: "based on the user's time zone", then "suggest what you think is b
 - `node worker/nudge.mjs` dry run: who would get what this hour, nothing sent or written. `--send`: sends and records (the timer). `--preview [ca|es|fr|en]`: every email for a made-up house, to `REPORT_EMAIL` only; its guide buttons open the published guide named in `PREVIEW_SLUG` (needed, the code names none). `--report`: the last 30 days. Tests: `node --test worker/test/nudge.test.mjs`.
 - Install on the server once (after the push): `sudo cp worker/systemd/guide-worker-nudge.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now guide-worker-nudge.timer`. Log: `journalctl -u guide-worker-nudge`.
 - Cost: Resend's free plan, 3,000 emails a month and 100 a day. No Claude, no Google.
+
+## When something breaks (7 Dec 2026): `worker/alert.mjs`
+A failure is no longer one log line nobody reads (the host's screen says "We have been told"). Every problem is a row in the database (`events`, kind `problem`: `data.what`, `data.text`, `data.slug`, `data.emailed`; the guide and its owner in the row's own columns) and, within limits, an email to `REPORT_EMAIL` through Resend (`RESEND_API_KEY`, `REPORT_FROM`), as the monthly report goes. The email says what happened, the guide's address, the time (Madrid), the technical text and where to look (`ssh guide-worker`, the worker's log); never a host's email address.
+- `build_failed`: a guide's build stopped (the worker's build catch). `job_failed`: a job from the editor failed (its kind in the text).
+- `build_thin`: a build that ended well but had to do without something: a research part skipped (Claude failed, the day's budget spent) or texts left untranslated. One alert at the build's end; the host sees nothing of it and the build is the same.
+- `photos_missing`: listing photos the generator could not download (its lines "listing photo not downloaded" and "cover photo not downloaded" now go to the worker's log), with their count.
+- `build_loop`: a guide put back in the queue (by `recover()` or at the worker's start, each time a row `requeued`, never emailed) 3 times in 24 hours is set failed ("The build stopped three times. We have been told.") instead of looping.
+- `worker_crash`: an uncaught exception (told, then the worker exits and Docker starts it again) or an unhandled rejection (told, the worker goes on).
+- `timer_failed`: a timer's script that stops with an error in a real run (`--apply`, `--send`, transit publishing): `monthly.mjs`, `check-guides.mjs`, `reread-places.mjs`, `renew-positions.mjs`, `nudge.mjs`, `transit.mjs`. Never in a dry run. They read the keys from the environment (the server's env file); on the Mac without them only the log says it.
+- `update_failed`: `worker/server-update.sh` builds the new image and runs `node --check` on every `worker/*.mjs` in it before it replaces the running worker; when the build or the check fails, the old worker keeps running and tells, once per commit.
+- `live_check`: the daily live check (below) found something.
+
+The email's limits: the same `what` for the same guide (or both without a guide) once in 6 hours; at most 10 emails in 24 hours; none with `ALERTS=0` in the env file. Beyond them the row is still written (`emailed: false`). A row that cannot be read for these limits never holds an email back. From a shell: `node worker/alert.mjs <what> <text...>` (always exits 0). Tests: `node --test worker/test/alert.test.mjs`. The latest problems: `select created_at, data->>'what', data->>'slug', data->>'text' from events where kind = 'problem' order by created_at desc;`
+
+The heartbeat (`HEARTBEAT_URL`) is now also pinged every `POLL_SECONDS` during a tick, so a long build is not taken for a dead worker.
+
+### The daily live check: `node worker/live-check.mjs`
+From outside, as a host or a guest: the maker's page answers and says "Hello House Guide"; 3 published guides answer at `hellohouse.guide/<slug>`; no guide waits in `queued` or `generating` for more than 2 hours; and, only when `CHECK_LISTING` holds a listing's address, the listing function's first stage (`stage: 'page'`, no writing assistant, nothing paid) gives a title and a photo. 10 seconds a request. Dry by default (prints); `--apply` sends one `live_check` alert with every failed point. On the server, the timer `guide-worker-livecheck` (`worker/systemd/guide-worker-livecheck.service` and `.timer`) runs it with `--apply` every day at 7:10 (Madrid). Not installed yet; once on main and pulled, as root on the server:
+```
+cp /opt/guest-guides/worker/systemd/guide-worker-livecheck.* /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now guide-worker-livecheck.timer
+systemctl start guide-worker-livecheck                  # a run now, by hand; its log: journalctl -u guide-worker-livecheck
+```

@@ -1,0 +1,10 @@
+[Unit]
+Description=The guide worker's daily live check (worker/live-check.mjs): the maker's page, published guides, builds waiting too long
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/guest-guides
+ExecStart=/usr/bin/docker compose -f worker/compose.yaml run --rm -T worker node worker/live-check.mjs --apply
+TimeoutStartSec=15min

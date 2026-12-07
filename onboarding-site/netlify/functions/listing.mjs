@@ -60,12 +60,20 @@ export function tourPics(tour, max = PHOTO_MAX){
   return got.sort((a, b) => a.i - b.i || a.r - b.r).map(({ url, caption, room }) => ({ url, caption, room }));
 }
 
+// Asked for a listing, the site answered with its first page, a search or its sign-in. Exported for the tests.
+export function landedElsewhere(asked, final){
+  try { const fin = new URL(final), gone = fin.pathname === '/' || /^\/(s\/|login|signup_login|searchresults|search|index\.)/i.test(fin.pathname); return gone && new URL(asked).pathname !== fin.pathname; }
+  catch (e) { return false; }   // no final address to look at
+}
 async function readPage(url){
   try {
     const r = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(7000), headers: {
       'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
       'accept-language': 'en-GB,en;q=0.9', accept: 'text/html' } });
     if (!r.ok) return null;
+    // A listing taken down or made private sends a browser to the site's first page, a search or the sign-in: that page
+    // is not the listing, and a draft must never be written from it (7 Dec 2026).
+    if (landedElsewhere(url, r.url)) return null;
     const html = await r.text();
     const coords = html.match(/"lat(?:itude)?"\s*:\s*(-?\d+\.\d+)\s*,\s*"(?:lng|longitude)"\s*:\s*(-?\d+\.\d+)/);
     const cl = x => x.replace(/\\u0026/g, '&').replace(/\\"/g, '"').replace(/\\u2019/g, '’').replace(/\\n/g, ' ').trim();
@@ -103,6 +111,8 @@ async function readPage(url){
     out.thin = out.text.length - about.length - extra.length < 6000;
     // A blocked or empty page has almost no text and no title.
     if (!out.title && out.text.length < 1500) return null;
+    // Nor the listing site's own first page under the listing's address (the reader's rule, readerIsListing).
+    if (/^(airbnb|booking\.com|vrbo)\s*[:|]/i.test(String(out.title || out.pageTitle || '').trim())) return null;
     out.via = 'page';
     return out;
   } catch (e) { return null; }
