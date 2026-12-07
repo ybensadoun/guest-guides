@@ -123,7 +123,7 @@ function hbSel(R) {
 // The forms a tile is offered in (the arranger's rule 13: fixed forms, never a free size), each as a small picture of the
 // tile itself in the guide's colours, in the two columns of Home.
 function hbMini(x, C) {
-  if (x.kind === 'highlight') { const [bg] = ENG_TILE.card[x.id] || ENG_TILE.card._; return `<i class="mt card" style="--c:${C.t['--white']};--i:${C.t['--ink-card']};--q:${C.v(`var(${bg})`)}"></i>`; }
+  if (x.kind === 'highlight') { const [bg] = ENG_TILE.card[x.id] || ENG_TILE.card._; return `<i class="mt crd" style="--c:${C.t['--white']};--i:${C.t['--ink-card']};--q:${C.v(`var(${bg})`)}"></i>`; }
   const k = x.kind === 'map' ? 'map' : x.id, look = ENG_LOOK[k] || ENG_LOOK.todo, bg = C.v(look.color), shape = ENG_TILE.shape[k];
   return `<i class="mt" style="--c:${bg};--i:${look.ink ? C.t['--ink'] : '#fff'};--s:${shape ? C.v(`var(${shape})`) : 'transparent'}${bg.toUpperCase() === String(C.t['--white']).toUpperCase() ? `;--b:${C.t['--ink']}` : ''}">${look.icon}</i>`;
 }
@@ -171,8 +171,12 @@ function hbOffers(R) {
 function hbAdd(R, C) {
   const opts = hbOffers(R); if (!opts.length) return '';
   const col = o => C.v((ENG_LOOK[o.look] || {}).color || 'var(--strong-card)');
+  // Each choice as a small picture of what it puts on Home (rule 21): a section's tile or the map's bar in its colours, a
+  // white card with its mark for a place.
+  const pic = o => { const x = o.sec ? (o.sec === 'map' ? { kind: 'map' } : { kind: 'section', id: o.sec }) : o.k === 'events' ? { kind: 'section', id: o.id } : null;
+    return `<span class="hb-mini one" aria-hidden="true">${x ? hbMini(x, C) : `<i class="mt crd" style="--c:${C.t['--white']};--i:${C.t['--ink-card']};--q:${col(o)}"></i>`}</span>`; };
   return `<div class="hb-pan hb-addp"><h3>Add to your home page</h3><p>What each part of your guide can show here.</p><div class="hb-opts">${opts.map(o => {
-    const open = HB.add === o.k, head = `<button class="hb-opt" type="button" data-hbadd="${o.k}" aria-expanded="${open}"><span class="hb-ic" style="--c:${col(o)}" aria-hidden="true"></span><span><b>${esc(o.title)}</b><small>${esc(o.sub)}</small></span><em aria-hidden="true">${open ? '‹' : '›'}</em></button>`;
+    const open = HB.add === o.k, head = `<button class="hb-opt" type="button" data-hbadd="${o.k}" aria-expanded="${open}">${pic(o)}<span><b>${esc(o.title)}</b><small>${esc(o.sub)}</small></span><em aria-hidden="true">${open ? '‹' : '›'}</em></button>`;
     if (!open) return head;
     if (o.free) return `${head}<div class="hb-pick"><div class="f full"><label class="sr" for="hbQ">Find a place</label><input type="text" id="hbQ" autocomplete="off" enterkeyhint="search" placeholder="Name or town" value="${esc(HB.q)}"></div><div class="hb-pl" id="hbPl">${hbPickList(o)}</div></div>`;
     if (o.k === 'own') return `${head}<div class="hb-pick hb-row">${ED_TILES.map(([icon, label]) => `<button class="btn small" type="button" data-hbown="${icon}">+ ${esc(label)}</button>`).join('')}</div>`;
@@ -187,8 +191,8 @@ function hbPickList(o) {
 /* --- The step --- */
 function hbBox() {
   const R = hbView(), C = hbTok(), s = hbSel(R); if (!s) HB.sel = null;
-  const ph = hbPhoneMode(); HBP.drawn = ph;
-  return `<p class="hint hb-hint">${ph ? 'Your home page is in the phone on the right. Drag a tile there to move it, click one to choose how it looks.' : 'Drag a tile to move it, tap it to choose how it looks.'}</p><div class="hb${ph ? ' on-phone' : ''}">${ph ? '' : hbPlan(R, C)}<div class="hb-side">${s ? hbPanel(s) : ''}${hbAdd(R, C)}
+  const bd = hbBoard(), ph = bd === 'side', add = hbAdd(R, C); HBP.drawn = bd;
+  return `<p class="hint hb-hint">${ph ? 'Your home page is in the phone on the right. Drag a tile there to move it, click one to choose how it looks.' : 'Drag a tile to move it, tap it to choose how it looks.'}</p>${add && !ph ? '<p class="hb-toadd"><button type="button" class="hb-link" data-hbtoadd>Add to your home page</button></p>' : ''}<div class="hb${ph ? ' on-phone' : ''}">${ph ? '' : bd ? `<div class="hb-inl" id="hbInl" style="height:${HBP.inlH ? Math.ceil(HBP.inlH * (HBP.k || .8)) : 620}px"></div>` : hbPlan(R, C)}<div class="hb-side">${s ? hbPanel(s) : ''}${add}
     ${hbOwn() ? `<p class="hb-foot"><button type="button" class="hb-link" id="hbReset" data-hbreset>Back to the arrangement we suggest</button></p>` : ''}</div></div>${s ? hbDock(s) : ''}`;
 }
 function hbStepHTML() {
@@ -205,24 +209,44 @@ function hbStepHTML() {
 function hbRedraw() {
   const b = document.getElementById('hbBox'); if (!b) return;
   const fid = document.activeElement && document.activeElement.id;
-  b.innerHTML = hbBox();
+  const tmp = document.createElement('div'); tmp.innerHTML = hbBox();
+  const keep = HBP.drawn === 'inline' && b.querySelector('#hbInl'), kn = keep && keep.querySelector('iframe') && tmp.querySelector('#hbInl');
+  if (!kn || !hbSwapAround(b, tmp, keep, kn)) b.replaceChildren(...tmp.childNodes);
   if (fid) { const el = document.getElementById(fid); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
   hbAfter();
+}
+// A part of the page drawn again around one node that stays where it is (the guide's frame: taken out of the page and put
+// back, it would load the guide again): everything beside it and beside each of its parents is replaced.
+function hbSwapAround(oldRoot, newRoot, keep, keepNew) {
+  const chain = (root, n) => { const c = []; for (let x = n; x && x !== root; x = x.parentElement) c.unshift(x); return c; };
+  const A = chain(oldRoot, keep), B = chain(newRoot, keepNew); if (!A.length || A.length !== B.length) return false;
+  let po = oldRoot, pn = newRoot;
+  for (let i = 0; i < A.length; i++) {
+    const co = A[i], cn = B[i]; let before = true;
+    for (const c of [...po.childNodes]) if (c !== co) c.remove();
+    for (const c of [...pn.childNodes]) { if (c === cn) { before = false; continue; } po.insertBefore(c, before ? co : null); }
+    if (i < A.length - 1) { for (const a of [...co.attributes]) if (!cn.hasAttribute(a.name)) co.removeAttribute(a.name); for (const a of [...cn.attributes]) if (co.getAttribute(a.name) !== a.value) co.setAttribute(a.name, a.value); }
+    po = co; pn = cn;
+  }
+  return true;
 }
 // On a phone the selected tile's bar sits above the step bar, and the page scrolls so that the tile stays above it.
 function hbAfter() {
   const pad = document.getElementById('hbPad'), dock = document.querySelector('.hb-dock'), scroll = HB.scroll; HB.scroll = false;
-  HBP.reveal = scroll; hbPhoneWire();
-  if (!pad) return;
-  if (!dock || !matchMedia(HB_PHONE).matches) { pad.style.height = ''; return; }
-  const nb = document.getElementById('navbar'), r = nb && !nb.hidden ? nb.getBoundingClientRect() : null;
-  dock.style.bottom = (r && r.height ? Math.max(0, innerHeight - r.top) : 0) + 8 + 'px';
-  pad.style.height = dock.offsetHeight + 16 + 'px';
+  const docked = !!pad && !!dock && matchMedia(HB_PHONE).matches;
+  if (pad) pad.style.height = '';
+  if (docked) {
+    const nb = document.getElementById('navbar'), r = nb && !nb.hidden ? nb.getBoundingClientRect() : null;
+    dock.style.bottom = (r && r.height ? Math.max(0, innerHeight - r.top) : 0) + 8 + 'px';
+    pad.style.height = dock.offsetHeight + 16 + 'px';
+  }
+  hbInlOn(); HBP.reveal = scroll; hbPhoneWire();
+  if (!docked) return;
   const t = scroll && document.querySelector('.hb-plan .hb-t.sel'); if (!t) return;
   const a = t.getBoundingClientRect(), room = dock.getBoundingClientRect().top - 12;
   if (a.bottom > room) scrollBy(0, a.bottom - room); else if (a.top < 12) scrollBy(0, a.top - 12);
 }
-addEventListener('resize', () => { if (!CM.on || route() !== 'tiles') return; if (HBP.drawn !== hbPhoneMode()) hbRedraw(); else hbAfter(); });
+addEventListener('resize', () => { if (!CM.on || route() !== 'tiles') return; if (HBP.drawn !== hbBoard()) hbRedraw(); else hbAfter(); });
 // What a screen reader hears after a move: "Markets is now before Eat and drink."
 function hbSay(key, vis, R) {
   let el = document.getElementById('hbLive');
@@ -269,6 +293,7 @@ document.addEventListener('input', e => {
 document.addEventListener('click', e => {
   if (!CM.on || route() !== 'tiles') return;
   if (HBD.noClick && e.target.closest && e.target.closest('.hb-plan')) { HBD.noClick = false; e.preventDefault(); e.stopPropagation(); return; }
+  if (e.target.closest && e.target.closest('[data-hbtoadd]')) { const a = document.querySelector('.hb-addp'); if (HB.sel) { HB.sel = null; hbRedraw(); } if (a) scrollTo(0, Math.max(0, a.getBoundingClientRect().top + scrollY - 12)); return; }
   const t = e.target.closest && e.target.closest('[data-hbk],[data-hbsize],[data-hbmove],[data-hbadd],[data-hbpin],[data-hbown],[data-hbdel],[data-hbwords],[data-hbreset],[data-hbshow]');
   if (!t) { if (HB.sel && !(e.target.closest && e.target.closest('.hb-plan, .hb-dock, .hb-side'))) { HB.sel = null; hbRedraw(); } return; }
   const d = t.dataset;
@@ -401,9 +426,36 @@ function hbDrop() {
    Home's two groups again when asked (engine/src/main.js __homeArrange), so the order tried is drawn by the engine itself,
    never by a second copy of its rules. A guide that cannot (an older copy kept by a phone, no connection) leaves the plan.
    Rules: engine/src/modules/README.md, "The arranger (maker)". */
-const HBP = { f: null, gid: '', on: false, failed: false, tries: 0, timer: 0, base: '', w: null, d: null, st: null, noClick: false, drawn: false, reveal: false };
+const HBP = { f: null, gid: '', on: false, failed: false, tries: 0, timer: 0, base: '', w: null, d: null, st: null, noClick: false, drawn: '', reveal: false, inl: false, k: 0, inlH: 0 };
 const HBP_WIDE = '(min-width:1240px)';
-const hbPhoneMode = () => { if (HBP.gid !== CM.g.id) { HBP.gid = CM.g.id; HBP.failed = false; } return !!CM.g.slug && !HBP.failed && matchMedia(HBP_WIDE).matches; };
+// Where the host arranges: 'side', the editor's phone beside the step (from 1240 px); 'inline', the guide's Home itself
+// inside the step, whole, on a narrower screen and on a phone; '', the plan of boxes (no web address yet, no connection,
+// or a guide that cannot show an arrangement).
+const hbBoard = () => { if (HBP.gid !== CM.g.id) { HBP.gid = CM.g.id; HBP.failed = false; HBP.inlH = 0; } return !CM.g.slug || HBP.failed ? '' : matchMedia(HBP_WIDE).matches ? 'side' : navigator.onLine === false ? '' : 'inline'; };
+const hbPhoneMode = () => !!hbBoard();
+// The guide inside the step: a frame as wide as a phone, scaled to its place and as tall as Home itself, so that it never
+// scrolls by itself: the maker's page does.
+function hbInlOn() {
+  const h = document.getElementById('hbInl'); if (!h) return;
+  let f = h.querySelector('iframe');
+  if (!f) {
+    f = document.createElement('iframe'); f.id = 'hbInlFrame'; f.title = 'Your guide, as guests will see it'; f.setAttribute('scrolling', 'no');
+    f.addEventListener('load', () => hbPhoneSeen(f));
+    h.appendChild(f); f.src = cmPreviewUrl() + '#home';
+  }
+  hbInlFit();
+}
+function hbInlFit() {
+  const h = document.getElementById('hbInl'), f = h && h.querySelector('iframe'); if (!f || !h.clientWidth) return;
+  const k = h.clientWidth / PHONE_W; let H = HBP.inlH || Math.round(620 / k);
+  if (HBP.on && HBP.f === f) try {
+    const b = HBP.d.body.getBoundingClientRect().height; if (b > 100) H = Math.ceil(b);
+  } catch (e) { /* the page is gone */ }
+  HBP.k = k; HBP.inlH = H; f.style.height = H + 'px'; f.style.transform = `scale(${k})`; h.style.height = Math.ceil(H * k) + 'px';
+}
+// What of the screen is free for the guide inside the step: under the top, above the step bar.
+const hbInlRoom = () => { const nb = document.getElementById('navbar'), r = nb && !nb.hidden ? nb.getBoundingClientRect() : null; return [0, r && r.height && r.top > innerHeight / 2 ? r.top : innerHeight]; };
+const hbDelBtn = () => document.querySelector(matchMedia(HB_PHONE).matches ? '.hb-dock [data-hbdel]' : '.hb-side [data-hbdel]');
 // Everything of the draft but Home's arrangement: while it is what the phone loaded, a change of arrangement needs no new load.
 const hbRest = () => { const c = edC(), { home, ...files } = c.files || {}; return JSON.stringify([{ ...c, files }, CM.g.theme || null]); };
 const hbPhoneLive = () => HBP.on && CM.on && route() === 'tiles';
@@ -412,8 +464,10 @@ function hbPhoneFail() { clearTimeout(HBP.timer); if (HBP.failed) return; HBP.fa
 function hbPhoneSeen(f) { let ok = false; try { if (f.contentWindow.location.href === 'about:blank') return;   /* the frame's first, empty page */ ok = !!f.contentWindow.__arranges; } catch (e) { /* not ours to read */ } hbPhoneMode(); if (!ok) return hbPhoneFail(); HBP.tries = 0; if (CM.on && route() === 'tiles') hbPhoneWire(); }
 function hbPhoneWire() {
   clearTimeout(HBP.timer);
-  if (!CM.on || route() !== 'tiles' || !hbPhoneMode()) { HBP.on = false; return; }
-  const f = document.getElementById('cmPhoneFrame'); if (HBP.f !== f) { HBP.f = f; HBP.on = false; HBP.tries = 0; }
+  const bd = hbBoard();
+  if (!CM.on || route() !== 'tiles' || !bd) { HBP.on = false; return; }
+  const inl = bd === 'inline', f = document.getElementById(inl ? 'hbInlFrame' : 'cmPhoneFrame'); if (HBP.f !== f) { HBP.f = f; HBP.on = false; HBP.tries = 0; }
+  HBP.inl = inl;
   let w = null, d = null; try { w = f && f.contentWindow; d = w && w.document; } catch (e) { return hbPhoneFail(); }
   const again = () => { HBP.on = false; if (HBP.tries++ < 50) HBP.timer = setTimeout(hbPhoneWire, 300); else hbPhoneFail(); };
   if (!d || w.location.href === 'about:blank' || d.readyState !== 'complete') return again();
@@ -423,9 +477,10 @@ function hbPhoneWire() {
   HBP.tries = 0; HBP.w = w; HBP.d = d;
   const first = !d.__hb;
   if (first) { d.__hb = true; hbPhoneInit(w, d); HBP.base = CM.timer || CM.saving ? '' : hbRest(); }
+  d.documentElement.classList.toggle('hb-inl', inl); if (inl) f.classList.add('on');
   HBP.on = true; hbPhoneShow();
   // Opened at the top: the phone goes to the first group, since the welcome card above it does not move.
-  if (first && !CM.phoneY && w.scrollY < 4) { const h = d.querySelector('#view > .wrap > h2.sh'); if (h) w.scrollTo(0, Math.max(0, h.getBoundingClientRect().top + w.scrollY - hbpTop())); }
+  if (first && !inl && !CM.phoneY && w.scrollY < 4) { const h = d.querySelector('#view > .wrap > h2.sh'); if (h) w.scrollTo(0, Math.max(0, h.getBoundingClientRect().top + w.scrollY - hbpTop())); }
 }
 // A saved change that only moved Home: the phone already shows it, so it is not loaded again (editor.js cmPhoneRefresh).
 function hbPhoneKeeps() { if (!hbPhoneLive() || !HBP.base || HBP.base !== hbRest()) return false; hbPhoneShow(); return true; }
@@ -433,9 +488,15 @@ function hbPhoneKeeps() { if (!hbPhoneLive() || !HBP.base || HBP.base !== hbRest
 function hbPhoneShow(home = hbOwn()) {
   if (!HBP.on) return;
   try {
-    HBP.w.__homeArrange(home || null); const a = hbpMark(), w = HBP.w, top = hbpTop();
+    HBP.w.__homeArrange(home || null); if (HBP.inl) hbInlFit();
+    const a = hbpMark(), w = HBP.w, top = hbpTop();
     // A tile chosen or changed from the step: the phone scrolls just enough to show it, below the phone's notch.
-    if (HBP.reveal && a && !HBP.st) { const r = a.getBoundingClientRect(); if (r.top < top) w.scrollBy(0, r.top - top); else if (r.bottom > w.innerHeight - 12) w.scrollBy(0, Math.min(r.bottom - w.innerHeight + 12, r.top - top)); }
+    if (HBP.reveal && a && !HBP.st && HBP.inl) {
+      // Inside the step, the maker's page scrolls: the tile stays above its bar (a phone) or the step bar.
+      const fr = HBP.f.getBoundingClientRect(), r = a.getBoundingClientRect(), k = HBP.k || 1, dock = matchMedia(HB_PHONE).matches && document.querySelector('.hb-dock');
+      const y0 = fr.top + r.top * k, y1 = fr.top + r.bottom * k, room = (dock ? dock.getBoundingClientRect().top : hbInlRoom()[1]) - 12;
+      if (y1 > room) scrollBy(0, Math.min(y1 - room, y0 - 12)); else if (y0 < 12) scrollBy(0, y0 - 12);
+    } else if (HBP.reveal && a && !HBP.st) { const r = a.getBoundingClientRect(); if (r.top < top) w.scrollBy(0, r.top - top); else if (r.bottom > w.innerHeight - 12) w.scrollBy(0, Math.min(r.bottom - w.innerHeight + 12, r.top - top)); }
   } catch (e) { HBP.on = false; }
   HBP.reveal = false;
 }
@@ -450,8 +511,8 @@ function hbpMark() {
   const b = s && s.on && hbpEl(s.key); if (b) b.classList.add('hb-ph');
   // The chosen tile's minus, at its corner: the same as "Remove from the home page" in its panel, whose words it takes.
   d.querySelectorAll('.hb-minus').forEach(e => e.remove());
-  const del = a && document.querySelector('.hb-side [data-hbdel]');
-  if (del) { const r = a.getBoundingClientRect(), m = d.createElement('button'); m.type = 'button'; m.className = 'hb-minus'; m.setAttribute('aria-label', del.textContent.trim()); m.style.left = Math.max(2, r.left + HBP.w.scrollX - 14) + 'px'; m.style.top = r.top + HBP.w.scrollY - 14 + 'px'; d.body.appendChild(m); }
+  const del = a && document.querySelector('.hb-side [data-hbdel]'), o = HBP.inl ? 18 : 14;
+  if (del) { const r = a.getBoundingClientRect(), m = d.createElement('button'); m.type = 'button'; m.className = 'hb-minus'; m.setAttribute('aria-label', del.textContent.trim()); m.style.left = Math.max(2, r.left + HBP.w.scrollX - o) + 'px'; m.style.top = Math.max(2, r.top + HBP.w.scrollY - o) + 'px'; d.body.appendChild(m); }
   return a || null;
 }
 const HBP_CSS = `html.hb-arr #view .gt,html.hb-arr #view .qcall{cursor:grab;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -464,14 +525,20 @@ html.hb-arr #view .hb-ph{background:rgba(20,35,58,.07)!important;box-shadow:none
 html.hb-arr #view .hb-ph>*,html.hb-arr #view .hb-ph::before,html.hb-arr #view .hb-ph::after{visibility:hidden}
 #view>.wrap.hb-ghost{position:fixed;z-index:9999;display:block;margin:0;padding:0;min-height:0;max-width:none;pointer-events:none;transform:rotate(-2deg) scale(1.03);transform-origin:50% 50%;filter:drop-shadow(0 12px 16px rgba(0,0,0,.3))}
 #view>.wrap.hb-ghost>*{display:block;margin:0;padding:0}
-html.hb-drag,html.hb-drag *{cursor:grabbing!important}`;
+html.hb-drag,html.hb-drag *{cursor:grabbing!important}
+html.hb-inl,html.hb-inl body{overflow:hidden}html.hb-inl body{padding-bottom:14px!important;min-height:0!important}
+html.hb-inl .hero{display:none}
+html.hb-inl #view>.wrap{padding-top:14px}
+html.hb-inl #view>.wrap>.sthero,html.hb-inl #view>.wrap>.whatson{max-height:150px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
+html.hb-inl #view>.wrap>.hfoot{display:none}
+html.hb-inl .hb-minus{width:44px;height:44px}html.hb-inl .hb-minus::before{left:12px;right:12px}`;
 function hbPhoneInit(w, d) {
   const st = d.createElement('style'); st.textContent = HBP_CSS; d.head.appendChild(st);
   const mine = e => hbPhoneLive() && HBP.d === d && e.target && e.target.closest;
   // A click on Home opens nothing while arranging: it chooses a tile, or lets go of it. The guide's own header stays.
   d.addEventListener('click', e => {
     if (!mine(e)) return;
-    if (e.target.closest('.hb-minus')) { e.preventDefault(); e.stopPropagation(); const b = document.querySelector('.hb-side [data-hbdel]'); if (b) { b.click(); if (b.isConnected) b.focus({ preventScroll: true }); } return; }
+    if (e.target.closest('.hb-minus')) { e.preventDefault(); e.stopPropagation(); const b = hbDelBtn(); if (b) { b.click(); if (b.isConnected) b.focus({ preventScroll: true }); } return; }
     if (!e.target.closest('#view')) return;
     e.preventDefault(); e.stopPropagation();
     if (HBP.noClick) { HBP.noClick = false; return; }
@@ -485,6 +552,9 @@ function hbPhoneInit(w, d) {
     const key = hbpKey(hbpTile(e.target)); if (!key) return;
     const touch = e.pointerType !== 'mouse';
     HBP.st = { key, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, touch, on: false, moved: false, timer: touch ? setTimeout(hbpLift, 300) : 0 };
+    // Under a finger the touch belongs to the tile first touched, and the guide draws its tiles again while one is in
+    // hand: that tile, out of the page, must still refuse the scroll, or the browser takes the gesture back.
+    if (touch) { const el = e.target, no = ev => { if (HBP.st && HBP.st.on) ev.preventDefault(); }; el.addEventListener('touchmove', no, { passive: false }); HBP.st.untouch = () => el.removeEventListener('touchmove', no); }
   }, true);
   d.addEventListener('pointermove', e => {
     const s = HBP.st; if (!s || e.pointerId !== s.id) return;
@@ -512,7 +582,7 @@ function hbpLift() {
   gh.className = 'wrap hb-ghost'; gh.setAttribute('aria-hidden', 'true'); gh.style.width = r.width + 'px';
   c.classList.remove('hb-sel', 'hb-ph'); c.removeAttribute('href'); c.style.cssText += `;width:${r.width}px;height:${r.height}px;margin:0;box-sizing:border-box`;
   par.appendChild(c); gh.appendChild(par); d.getElementById('view').appendChild(gh); s.ghost = gh;
-  d.documentElement.classList.add('hb-drag');
+  d.documentElement.classList.add('hb-drag'); document.body.classList.toggle('hb-inl-drag', HBP.inl);
   try { d.documentElement.setPointerCapture(s.id); } catch (e) { /* the pointer is gone */ }
   hbpMark(); hbpGhostAt(); s.raf = HBP.w.requestAnimationFrame(hbpEdge);
 }
@@ -535,13 +605,21 @@ function hbpMove() {
 // Near the top or the bottom of the phone's screen, the guide scrolls.
 function hbpEdge() {
   const s = HBP.st, w = HBP.w; if (!s || !s.on) return;
-  const edge = 70, v = s.out ? 0 : s.y < edge ? -Math.ceil((edge - s.y) / 3) : s.y > w.innerHeight - edge ? Math.ceil((s.y - w.innerHeight + edge) / 3) : 0;
+  const edge = 70;
+  if (HBP.inl) {
+    // Inside the step the frame never scrolls: the maker's page does, and the tile in hand stays under the pointer.
+    const k = HBP.k || 1, y = HBP.f.getBoundingClientRect().top + s.y * k, [top, bot] = hbInlRoom();
+    const v = s.out ? 0 : y < top + edge ? -Math.ceil((top + edge - y) / 3) : y > bot - edge ? Math.ceil((y - bot + edge) / 3) : 0;
+    if (v) { const y0 = scrollY; scrollBy(0, v); if (scrollY !== y0) { s.y += (scrollY - y0) / k; hbpMove(); } }
+    s.raf = w.requestAnimationFrame(hbpEdge); return;
+  }
+  const v = s.out ? 0 : s.y < edge ? -Math.ceil((edge - s.y) / 3) : s.y > w.innerHeight - edge ? Math.ceil((s.y - w.innerHeight + edge) / 3) : 0;
   if (v) { const y = w.scrollY; w.scrollBy(0, v); if (w.scrollY !== y) hbpMove(); }
   s.raf = w.requestAnimationFrame(hbpEdge);
 }
 function hbpEnd() {
   const s = HBP.st; HBP.st = null; if (!s) return;
-  clearTimeout(s.timer);
+  clearTimeout(s.timer); document.body.classList.remove('hb-inl-drag'); if (s.untouch) s.untouch();
   try { HBP.w.cancelAnimationFrame(s.raf); if (s.ghost) s.ghost.remove(); HBP.d.documentElement.classList.remove('hb-drag'); HBP.d.documentElement.releasePointerCapture(s.id); } catch (e) { /* the page is gone, or the pointer */ }
 }
 function hbpDrop() {
@@ -554,13 +632,12 @@ function hbpDrop() {
 // The step drawn again around the phone, which stays as it is: a new frame would load the guide again and the tile just
 // moved would jump. Without the phone as board, the page is simply drawn again.
 function hbStepAgain() {
-  const main = document.getElementById('main'), os = main && main.querySelector(':scope > .split.has-phone'), keep = os && os.querySelector(':scope > .side-phone');
-  if (!hbPhoneMode() || !HBP.on || !keep || !keep.querySelector('iframe')) return render();
-  const tmp = document.createElement('template'); tmp.innerHTML = cmPageHTML(route());
-  const ns = tmp.content.children.length === 1 && tmp.content.firstElementChild; if (!ns || !ns.matches('.split.has-phone')) return render();
+  const main = document.getElementById('main'), os = main && main.querySelector(':scope > .split.has-phone'), bd = hbBoard(), q = bd === 'side' ? ':scope > .side-phone' : '#hbInl', keep = os && bd && os.querySelector(q);
+  if (!HBP.on || !keep || !keep.querySelector('iframe')) return render();
   const ae = document.activeElement, fid = ae && ae.id;
-  for (const c of [...os.children]) if (c !== keep) c.remove();
-  for (const c of [...ns.children]) if (!c.matches('.side-phone')) os.insertBefore(c, keep);
+  const tmp = document.createElement('template'); tmp.innerHTML = cmPageHTML(route());
+  const ns = tmp.content.children.length === 1 && tmp.content.firstElementChild, kn = ns && ns.matches('.split.has-phone') && ns.querySelector(q);
+  if (!kn || !hbSwapAround(os, ns, keep, kn)) return render();
   refreshNav(); fixRail();
   if (fid) { const el = document.getElementById(fid); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
 }
@@ -570,6 +647,11 @@ function hbStepAgain() {
   st.textContent = `.hb{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:26px;align-items:start}
 .hb-hint{margin:0 0 12px}
 .hb.on-phone{grid-template-columns:minmax(0,1fr)}
+.hb-inl{position:relative;overflow:hidden;border-radius:22px;border:2px solid var(--line);background:var(--sunk);width:100%;max-width:394px;justify-self:center}
+.hb-inl iframe{display:block;border:0;width:390px;max-width:none;transform-origin:0 0;pointer-events:none;opacity:0}
+.hb-inl iframe.on{pointer-events:auto;opacity:1}
+.hb-toadd{display:none;margin:-8px 0 8px}
+body.hb-inl-drag .hb-dock{visibility:hidden}
 .hb-plan{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:22px;background:var(--hp);border:2px solid var(--line);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .hb-g{font-size:12px;font-weight:700;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;color:var(--hm);margin:8px 2px 0}
 .hb-fix{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-radius:12px;border:2px dashed color-mix(in srgb,var(--hm) 40%,transparent);color:var(--hm);font-size:13.5px;font-weight:600;line-height:1.2}
@@ -608,7 +690,7 @@ body.hb-dragging,body.hb-dragging *{cursor:grabbing!important;user-select:none!i
 .hb-mini .mt::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:var(--s);right:-4px;top:-4px}
 .hb-mini .mt svg{position:absolute;left:3px;top:3px;width:9px;height:9px}
 .hb-mini.wide .mt{grid-column:span 2}.hb-mini.tall .mt{grid-row:span 2}
-.hb-mini .mt.card{box-shadow:inset 0 0 0 1.5px var(--i)}.hb-mini .mt.card::after{width:7px;height:7px;border-radius:2px;background:var(--q);left:3px;top:3px;right:auto}
+.hb-mini .mt.crd{box-shadow:inset 0 0 0 1.5px var(--i)}.hb-mini .mt.crd::after{width:7px;height:7px;border-radius:2px;background:var(--q);left:3px;top:3px;right:auto}
 .hb-size button[aria-pressed="true"] .mt{box-shadow:0 0 0 1.5px rgba(255,255,255,.75)}
 .hb-offl{margin-top:-2px}
 .hb-one,.hb-why{margin:0;font-size:14px;line-height:1.35;color:var(--muted)}
@@ -619,8 +701,10 @@ body.hb-dragging,body.hb-dragging *{cursor:grabbing!important;user-select:none!i
 .hb-opts{display:flex;flex-direction:column}
 .hb-opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:11px 2px;font:inherit;color:var(--ink);cursor:pointer;min-height:52px}
 .hb-opts>.hb-opt:first-child{border-top:0}
-.hb-opt>span:not(.hb-ic){flex:1;display:flex;flex-direction:column;line-height:1.25;min-width:0;gap:2px}.hb-opt b{font-size:15px}.hb-opt small{color:var(--muted);font-size:13.5px}.hb-opt em{font-style:normal;color:var(--muted);font-size:20px;flex:none}
-.hb-ic{flex:none;width:30px;height:30px;border-radius:8px;background:var(--c)}
+.hb-opt>span:not(.hb-mini){flex:1;display:flex;flex-direction:column;line-height:1.25;min-width:0;gap:2px}.hb-opt b{font-size:15px}.hb-opt small{color:var(--muted);font-size:13.5px}.hb-opt em{font-style:normal;color:var(--muted);font-size:20px;flex:none}
+.hb-mini.one{flex:none;grid-template-columns:40px;grid-auto-rows:28px}.hb-mini.one .mt{border-radius:7px}
+.hb-mini.one .mt::after{width:17px;height:17px;right:-6px;top:-6px}.hb-mini.one .mt svg{left:5px;top:5px;width:12px;height:12px}
+.hb-mini.one .mt.crd::after{width:11px;height:11px;border-radius:3px;left:6px;top:50%;margin-top:-5.5px;right:auto}
 .hb-pick{display:flex;flex-direction:column;gap:8px;padding:2px 0 12px}
 .hb-pick.hb-row{flex-direction:row;flex-wrap:wrap}
 .hb-pl{display:flex;flex-direction:column;max-height:260px;overflow-y:auto;border:1.5px solid var(--line);border-radius:12px;background:var(--surface)}
@@ -630,7 +714,7 @@ body.hb-dragging,body.hb-dragging *{cursor:grabbing!important;user-select:none!i
 .hb-off{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}
 .hb-foot{margin:0}.hb-link{border:0;background:none;padding:6px 0;font:inherit;font-size:14.5px;color:var(--ink);text-decoration:underline;cursor:pointer;text-align:left;min-height:44px}
 .hb-dock{display:none}
-@media ${HB_PHONE}{.hb{grid-template-columns:minmax(0,1fr);gap:16px}.hb-side .hb-pan.sel{display:none}
+@media ${HB_PHONE}{.hb{grid-template-columns:minmax(0,1fr);gap:16px}.hb-side .hb-pan.sel{display:none}.hb-toadd{display:block}
  .hb-dock{display:flex;position:fixed;left:10px;right:10px;bottom:84px;z-index:60;background:var(--surface);border:2px solid var(--night);border-radius:18px;padding:10px 12px;flex-direction:column;gap:8px;box-shadow:0 10px 26px rgba(0,0,0,.22);max-width:520px;margin:0 auto}
  .hb-dr{display:flex;align-items:center;gap:8px}.hb-dr b{font-size:16px;flex:1;min-width:0;overflow-wrap:break-word}
  .hb-dock .hb-size button{padding:8px 2px 7px}

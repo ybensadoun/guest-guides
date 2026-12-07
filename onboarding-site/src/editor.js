@@ -2862,7 +2862,10 @@ function cmPhoneOn() {
   }
   phoneWatch(f);
 }
-function cmPhoneRefresh() { const f = document.getElementById('cmPhoneFrame'); if (!f) return; if (typeof hbPhoneKeeps === 'function' && hbPhoneKeeps()) return;   /* the arranger's phone already shows this change (board.js) */ try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; } }
+function cmPhoneRefresh() {
+  const kept = typeof hbPhoneKeeps === 'function' && hbPhoneKeeps() ? HBP.f : null;   // the arranger's guide already shows this change (board.js)
+  for (const id of ['cmPhoneFrame', 'hbInlFrame']) { const f = document.getElementById(id); if (!f || f === kept) continue; try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; } }
+}
 addEventListener('resize', () => { if (CM.on) cmPhoneOn(); });
 function cmPageHTML(r) { const m = cmSteps().find(x => x.id === r); return m ? cmStepHTML(m) : CM.fd ? cmFinishHTML() : cmPublishHTML(); }
 // No overview page: the editor opens on the step the host was on last time in this guide (remembered on this device), else the first.

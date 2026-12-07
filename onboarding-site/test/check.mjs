@@ -6113,8 +6113,10 @@ async function gHomePhone() {
   const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), base = JSON.parse(JSON.stringify(E)); base.draft = null;
   const order = (c, g) => (((c.files || {}).home || {})[g] || []).map(x => (x.kind === 'map' ? 'map' : `${x.kind}:${x.id}`));
   const T_HINT = { en: 'Your home page is in the phone on the right. Drag a tile there to move it, click one to choose how it looks.', fr: 'Votre page d’accueil est dans le téléphone à droite. Faites-y glisser une vignette pour la déplacer, cliquez sur une vignette pour choisir son apparence.' };
-  for (const lang of ['en', 'fr']) {
-    const { ctx, p, errors } = await open(browser, base, 1280, 900, { 'porta-lang-v1': lang }), tag = `home-phone, 1280 px, ${lang}`;
+  // From 1240 px the editor's phone beside the step is the board; narrower, and on a phone, the guide's Home is inside the step.
+  for (const [W, H, lang, touch] of [[1280, 900, 'en', 0], [1280, 900, 'fr', 0], [800, 900, 'en', 0], [360, 740, 'fr', 1]]) {
+    const inl = W < 1240, small = W <= 700;
+    const { ctx, p, errors } = await open(browser, base, W, H, { 'porta-lang-v1': lang }, null, touch ? { hasTouch: true, isMobile: true } : {}), tag = `home-phone, ${W} px, ${lang}`;
     await ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
     const saved = []; let last = null, loads = 0;
     await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
@@ -6125,7 +6127,7 @@ async function gHomePhone() {
       if (atGuide(u.pathname)) { loads++; return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') }); }
       const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
     const now = () => (last || { content: base.content }).content;
-    const wired = () => p.waitForFunction(() => { const f = document.getElementById('cmPhoneFrame'); try { return !!f && f.contentDocument.documentElement.classList.contains('hb-arr') && !!f.contentDocument.querySelector('#view .gt'); } catch (e) { return false; } }, null, { timeout: 20000 }).then(() => true, () => false);
+    const wired = () => p.waitForFunction(id => { const f = document.getElementById(id); try { return !!f && f.contentDocument.documentElement.classList.contains('hb-arr') && !!f.contentDocument.querySelector('#view .gt'); } catch (e) { return false; } }, inl ? 'hbInlFrame' : 'cmPhoneFrame', { timeout: 20000 }).then(() => true, () => false);
     const fr = () => p.frame({ url: /editor\.test\/[^?#]+\?preview/ });
     const sel = k => (k === 'map' ? '#view > .wrap:not(.hb-ghost) .gt[data-k="map"]' : k.startsWith('highlight:') ? `#view > .wrap:not(.hb-ghost) .qcall[data-q="${k.slice(10)}"]` : `#view > .wrap:not(.hb-ghost) .gt[data-k="${k.slice(8)}"]`);
     // Home in the phone, as drawn: each group's things, in order ("key:size"), the groups in the order drawn.
@@ -6135,6 +6137,88 @@ async function gHomePhone() {
     const keys = L => L.map(x => x.replace(/:(half|wide|tall)$/, ''));
     const mid = async k => { const b = await fr().locator(sel(k)).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
     await p.goto('http://editor.test/#tiles'); await ready(p); const on = await wired(); await settle(p, 500); await p.evaluate(() => document.fonts.ready);
+    if (inl) {
+      // ---- The guide's Home inside the step (below 1240 px): whole, never scrolling by itself.
+      const st0 = await p.evaluate(() => { const h = document.getElementById('hbInl'), f = document.getElementById('hbInlFrame'); if (!h || !f) return { none: true }; const d = f.contentDocument, w = f.contentWindow, hb = h.getBoundingClientRect(), fb = f.getBoundingClientRect(), cut = q => { const e = d.querySelector(q); return e ? Math.round(e.getBoundingClientRect().height) : -1; };
+        return { plan: !!document.querySelector('.hb-plan'), side: !!document.getElementById('cmPhoneFrame'), cls: d.documentElement.className, scrolls: d.documentElement.scrollHeight > w.innerHeight + 1, fits: Math.abs(fb.height - hb.height) < 8 && fb.width <= hb.width + 1, hero: cut('#view > .wrap > .sthero'), wo: cut('#view > .wrap > .whatson'), foot: cut('#view > .wrap > .hfoot'), w: Math.round(hb.width), h: Math.round(hb.height) }; });
+      ok(`${tag}: the guide's own Home is inside the step, whole (it never scrolls by itself), with the welcome card and What's on cut short; no plan of boxes, no side phone`, on && !st0.none && !st0.plan && !st0.side && /\bhb-inl\b/.test(st0.cls) && !st0.scrolls && st0.fits && st0.hero > 0 && st0.hero <= 150 && st0.wo <= 150 && st0.foot <= 0, JSON.stringify(st0));
+      if (!on) { ok(`${tag}: no page errors`, !errors.length, errors.join(' | ')); await ctx.close(); continue; }
+      let a = await shown();
+      ok(`${tag}: Home's two groups with their tiles, nothing saved`, a.length === 2 && a.every(g => g.length > 0) && !saved.length, JSON.stringify(a));
+      await p.screenshot({ path: join(SH, `inline-open-${W}-${lang}.png`), fullPage: true });
+      const pics = await p.$$eval('.hb-addp .hb-opt', els => els.map(e => { const m = e.querySelector('.hb-mini.one .mt'); return !!m && getComputedStyle(m).backgroundColor !== 'rgba(0, 0, 0, 0)' && m.getBoundingClientRect().width > 20; }));
+      ok(`${tag}: each choice under "Add to your home page" is a small picture of what it adds`, pics.length > 0 && pics.every(Boolean), JSON.stringify(pics));
+      const cdp = await ctx.newCDPSession(p), T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x: Math.round(x), y: Math.round(y) }] });
+      const center = async k => { await fr().evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center' }), sel(k)); await settle(p, 250, { net: false }); };
+      const tap = async k => { await center(k); const m = await mid(k); if (touch) { await T('touchStart', m.x, m.y); await p.waitForTimeout(40); await T('touchEnd'); } else await p.mouse.click(m.x, m.y); await settle(p, 500); };
+      const pan = small ? '.hb-dock' : '.hb-side .hb-pan.sel', pre = small ? 'hbd' : 'hbs';
+      const same = () => p.evaluate(() => { const f = document.getElementById('hbInlFrame'); if (!f) return false; if (f.__mark) return true; f.__mark = 1; return 'marked'; });
+      await same();
+      const vis = keys(a[1]), secs = vis.filter(k => k.startsWith('section:')), k1 = secs[0], k2 = secs[1], l0 = loads;
+      // A tap chooses a tile: ringed in the guide, its panel beside it (its bar above the step bar on a phone), nothing opens.
+      await tap(k1);
+      const st1 = await p.evaluate(([q, pn]) => { const f = document.getElementById('hbInlFrame'), d = f.contentDocument, t = d.querySelector(q), k = f.getBoundingClientRect().width / f.offsetWidth, fb = f.getBoundingClientRect(), r = t.getBoundingClientRect(), b = document.querySelector(pn), br = b && b.getClientRects().length ? b.getBoundingClientRect() : null;
+        return { hash: f.contentWindow.location.hash, ring: t.classList.contains('hb-sel'), panel: !!br, top: Math.round(fb.top + r.top * k), bottom: Math.round(fb.top + r.bottom * k), bar: br ? Math.round(br.top) : -1, vh: innerHeight }; }, [sel(k1), pan]);
+      ok(`${tag}: a tap on a tile chooses it (ring, its ${small ? 'bar above the step bar, the tile in view above it' : 'panel beside the guide'}) and opens nothing`, st1.ring && /^#?(home)?$/.test(st1.hash) && st1.panel && st1.top >= 0 && (small ? st1.bottom <= st1.bar : st1.bottom <= st1.vh) && !saved.length && loads === l0, JSON.stringify(st1));
+      await p.screenshot({ path: join(SH, `inline-selected-${W}-${lang}.png`) });
+      // A drag (a long press first under a finger): the tile follows, the others make room; dropped, the order is saved and
+      // the guide is neither loaded again nor made again.
+      await center(k1); const A = await mid(k1), Z = await mid(k2);
+      if (touch) { await T('touchStart', A.x, A.y); await p.waitForTimeout(420); for (let i = 1; i <= 10; i++) { await T('touchMove', A.x + (Z.x - A.x) * i / 10, A.y + (Z.y - A.y) * i / 10); await p.waitForTimeout(30); } }
+      else { await p.mouse.move(A.x, A.y); await p.mouse.down(); await p.mouse.move(A.x + 12, A.y + 8, { steps: 3 }); await p.mouse.move(Z.x, Z.y, { steps: 12 }); }
+      await settle(p, 250, { net: false });
+      const midway = await fr().evaluate(q => ({ ghost: !!document.querySelector('#view > .hb-ghost'), slot: !!document.querySelector(q + '.hb-ph'), n: document.querySelectorAll('#view > .wrap:not(.hb-ghost) .gt, #view > .wrap:not(.hb-ghost) .qcall').length }), sel(k1));
+      await p.screenshot({ path: join(SH, `inline-drag-${W}-${lang}.png`) });
+      if (touch) await T('touchEnd'); else await p.mouse.up(); await settle(p, 1500);
+      const o1 = order(now(), 'area'), exp = vis.filter(k => k !== k1); exp.splice(vis.indexOf(k2), 0, k1); a = await shown();
+      ok(`${tag}: ${touch ? 'a long press lifts a tile and the finger' : 'a drag'} puts it in the place of another: a copy follows, a dashed slot marks its place, nothing is lost on the way`, midway.ghost && midway.slot && midway.n === a.flat().length, JSON.stringify(midway));
+      ok(`${tag}: dropped, the order is saved in files.home and the guide shows it, neither loaded nor made again`, cmpSame(o1.filter(k => exp.includes(k)), exp) && cmpSame(keys(a[1]), exp) && loads === l0 && (await same()) === true && !(await fr().$('#view > .hb-ghost')), `${o1.join(' ')} / ${exp.join(' ')}; loads ${l0} -> ${loads}`);
+      await p.screenshot({ path: join(SH, `inline-dropped-${W}-${lang}.png`) });
+      if (touch) {
+        // A quick swipe over the guide scrolls the maker's page and moves nothing; a tile held near the step bar makes the page scroll.
+        await center(k2); const U = await mid(k2), n1 = saved.length, y2 = await p.evaluate(() => scrollY), low = await p.evaluate(() => { const nb = document.getElementById('navbar'), r = nb && !nb.hidden ? nb.getBoundingClientRect() : null; return (r && r.height ? r.top : innerHeight) - 20; });
+        await T('touchStart', U.x, U.y); await p.waitForTimeout(420); for (let i = 1; i <= 6; i++) { await T('touchMove', U.x, U.y + (low - U.y) * i / 6); await p.waitForTimeout(30); } await p.waitForTimeout(700);
+        const y3 = await p.evaluate(() => scrollY); await T('touchCancel'); await settle(p, 900);
+        ok(`${tag}: a tile held near the step bar makes the page scroll; let go by the phone itself (a call, a gesture), nothing is saved`, y3 > y2 + 30 && saved.length === n1 && cmpSame(await shown(), a) && !(await fr().$('#view > .hb-ghost')), `scroll ${y2} -> ${y3}; saved ${n1} -> ${saved.length}`);
+        // (the swipe last: its fling goes on for a moment, and a touch during a fling is the browser's)
+        await center(k2); const S = await mid(k2), y0 = await p.evaluate(() => scrollY);
+        await T('touchStart', S.x, S.y + 100); for (let i = 1; i <= 8; i++) { await T('touchMove', S.x, S.y + 100 - i * 30); await p.waitForTimeout(16); } await T('touchEnd'); await settle(p, 600);
+        const y1 = await p.evaluate(() => scrollY);
+        ok(`${tag}: a quick swipe over the guide scrolls the page and moves nothing`, y1 > y0 + 40 && saved.length === n1 && !(await fr().$('#view > .hb-ghost')), `scroll ${y0} -> ${y1}`);
+      } else {
+        const n0 = saved.length; await center(k1); const B = await mid(k2), Y = await mid(k1);
+        await p.mouse.move(B.x, B.y); await p.mouse.down(); await p.mouse.move(B.x + 10, B.y + 10, { steps: 3 }); await p.mouse.move(Y.x, Y.y, { steps: 8 }); await p.keyboard.press('Escape'); await p.mouse.up(); await settle(p, 1300);
+        ok(`${tag}: Escape while dragging puts the tile back, nothing saved`, saved.length === n0 && cmpSame(await shown(), a), `${n0} -> ${saved.length}`);
+      }
+      // Another look, from the panel or the bar.
+      await tap(k2);
+      const looks = await p.$$eval(`${pan} [data-hbsize]`, els => els.map(e => [e.dataset.hbsize, e.getAttribute('aria-pressed')])), other = (looks.find(x => x[1] !== 'true') || [])[0];
+      if (other) { await p.click(`#${pre}_${other}`); await settle(p, 1500); a = await shown();
+        ok(`${tag}: another look chosen is drawn in the guide at once, saved, the guide neither loaded nor made again`, a[1].some(x => x === `${k2}:${other}` || x.startsWith(k2 + ':')) && ((((now().files || {}).home || {}).area || []).find(x => `section:${x.id}` === k2) || {}).size === other && loads === l0 && (await same()) === true, `${a[1].join(' ')}; wanted ${other}; loads ${loads}`); }
+      await p.screenshot({ path: join(SH, `inline-look-${W}-${lang}.png`) });
+      // A section's tile taken off (the minus on the tile, or Remove in the phone's bar); it waits under Add and comes back.
+      const off = keys((await shown())[0]).slice(-1)[0], offId = off.slice(8);
+      await tap(off);
+      const line = await p.$eval(`${pan} .hb-offl`, e => e.textContent.trim()).catch(() => ''), badge = !!(await fr().$('.hb-minus'));
+      await p.screenshot({ path: join(SH, `inline-minus-${W}-${lang}.png`) });
+      const l1 = loads; if (small) await p.click('.hb-dock [data-hbdel]'); else await fr().locator('.hb-minus').click(); await settle(p, 3000); await wired(); await settle(p, 400);
+      ok(`${tag}: a section's tile is taken off (${small ? 'Remove in its bar' : 'the minus on the tile'}): one line says guests lose the section, it is switched off in the saved draft and the guide shows Home without it`, !!line && badge && ((now().site || {}).modules || {})[offId] === false && !keys((await shown()).flat()).includes(off) && loads > l1, JSON.stringify({ off, line, badge, mod: ((now().site || {}).modules || {})[offId], loads: [l1, loads] }));
+      if (small) { const tb = await p.$('.hb-toadd button'); await p.evaluate(() => scrollTo(0, 0)); if (tb) await tb.click(); await settle(p, 900);
+        const at = await p.evaluate(() => { const e = document.querySelector('.hb-addp'); return e ? Math.round(e.getBoundingClientRect().top) : -1; });
+        ok(`${tag}: on a phone, "Add to your home page" under the hint goes to what can be added, below the guide`, !!tb && at >= 0 && at < H - 120, `top ${at}`); }
+      const back = await p.$(`[data-hbadd="on:${offId}"]`);
+      await p.screenshot({ path: join(SH, `inline-off-${W}-${lang}.png`), fullPage: true });
+      if (back) { await p.click(`[data-hbadd="on:${offId}"]`); await settle(p, 3000); await wired(); await settle(p, 400); }
+      ok(`${tag}: the section taken off waits under "Add to your home page"; one tap brings it back, chosen`, !!back && ((now().site || {}).modules || {})[offId] === true && keys((await shown()).flat()).includes(off) && !!(await p.$(pan)), JSON.stringify({ back: !!back, mod: ((now().site || {}).modules || {})[offId] }));
+      const clear = await p.evaluate(() => { const out = [], hit = (x, y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1;
+        for (const box of document.querySelectorAll('.hb-side .hb-pan, .hb-dock')) { const els = [...box.querySelectorAll('h3, p, button, a, .hb-l, .hb-mini.one')].filter(e => e.getClientRects().length), rs = els.map(e => e.getBoundingClientRect());
+          els.forEach((e, i) => els.slice(i + 1).forEach((f, j) => { if (!e.contains(f) && !f.contains(e) && hit(rs[i], rs[i + 1 + j])) out.push(`${e.textContent.trim().slice(0, 20)} / ${f.textContent.trim().slice(0, 20)}`); })); }
+        const h = document.getElementById('hbInl'), sd = document.querySelector('.hb-side'); if (h && sd && hit(h.getBoundingClientRect(), sd.getBoundingClientRect())) out.push('the guide over its panels');
+        if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the screen'); return out; });
+      ok(`${tag}: around the guide nothing overlaps and the page is not wider than the screen`, !clear.length, clear.join('; '));
+      ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+      await ctx.close(); continue;
+    }
     ok(`${tag}: the guide itself is in the phone, ready to be arranged, and the plan of boxes is not drawn`, on && !(await p.$('.hb-plan')) && !!(await p.$('.hb.on-phone')), await p.evaluate(() => { const f = document.getElementById('cmPhoneFrame'); let x = {}; try { const w = f.contentWindow, d = w.document; x = { href: w.location.href, rs: d.readyState, arr: w.__arranges, fn: typeof w.__homeArrange, wrap: !!d.querySelector('#view > .wrap'), home: d.body.classList.contains('is-home'), cls: d.documentElement.className, txt: d.body.innerText.slice(0, 80) }; } catch (e) { x = { err: String(e) }; } return JSON.stringify({ w: innerWidth, f: !!f, plan: !!document.querySelector('.hb-plan'), ...x }); }).catch(e => String(e)));
     if (!on) { ok(`${tag}: no page errors`, !errors.length, errors.join(' | ')); await ctx.close(); continue; }
     ok(`${tag}: the hint says where the home page is`, (await p.$eval('.hb-hint', e => e.textContent.trim()).catch(() => '')) === T_HINT[lang]);
@@ -6238,7 +6322,7 @@ async function gHomePage() {
       for (const w of split(n)) out.push(`word split: ${w} (${nm(t)})`);
     });
     for (const box of [...document.querySelectorAll('.hb-side .hb-pan, .hb-dock, .hb-side > p')].filter(shown)) {
-      const b = box.getBoundingClientRect(), els = [...box.querySelectorAll('h3, p, button, a, b, small, input, .hb-l, .hb-ic')].filter(shown), rs = els.map(e => e.getBoundingClientRect());
+      const b = box.getBoundingClientRect(), els = [...box.querySelectorAll('h3, p, button, a, b, small, input, .hb-l, .hb-mini.one')].filter(shown), rs = els.map(e => e.getBoundingClientRect());
       els.forEach((e, i) => { if (rs[i].left < b.left - 0.5 || rs[i].right > b.right + 0.5) out.push('out of its panel: ' + nm(e));
         if (e.matches('button, a, b, h3') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push('wider than its box: ' + nm(e));
         for (const w of split(e)) if (!e.querySelector('button, a, b, small, span:not(.sh)')) out.push(`word split: ${w} (${nm(e)})`); });
