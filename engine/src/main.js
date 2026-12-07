@@ -9,10 +9,10 @@ import '@site/theme.css';
 
 import { t, setLang, lang } from './i18n.js';
 import { langMenu } from './langmenu.js';
-import { CATS } from './content.js';
+import { CATS, setHomeArrangement } from './content.js';
 import { st, toggleIn, DEFAULT_CATS } from './state.js';
 import { theme, applyTheme, cycleTheme, DARK_ENABLED } from './theme.js';
-import { renderHome } from './views/home.js';
+import { renderHome, redrawGroups } from './views/home.js';
 import { MODULES } from './modules/index.js';
 import { renderSection } from './views/section.js';
 import { renderMore } from './views/home.js';
@@ -153,6 +153,10 @@ function render() {
   syncTitle();
   pageBar();
 }
+// The maker's arranger (onboarding-site/src/board.js, modules/README.md "The arranger"): in the editor's phone, a frame of
+// a page of this same site, Home's two groups are drawn again in an arrangement being tried (null: the default). Returns
+// whether Home was drawn. Nothing is saved or sent from here.
+if (window.parent !== window) window.__homeArrange = home => { setHomeArrangement(home); return st.view === 'home' && redrawGroups(V); };
 
 document.addEventListener('click', e => {
   // Home's shortcut that opens one row of the House guide (Check-out; Wi-Fi opens its own sheet, modules/house).

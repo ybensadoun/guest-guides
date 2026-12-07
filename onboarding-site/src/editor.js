@@ -2853,6 +2853,7 @@ function cmPhoneOn() {
     f = document.createElement('iframe'); f.id = 'cmPhoneFrame'; f.title = 'Your guide, as guests will see it';
     f.addEventListener('load', () => {
       say(navigator.onLine ? '' : 'No connection: your guide shows here again once you are online.');
+      if (typeof hbPhoneSeen === 'function') hbPhoneSeen(f);   // the arranger moves the real tiles in this phone (board.js)
       try { const w = f.contentWindow, y = CM.phoneY || 0; if (w.location.hash !== '#' + f.dataset.shown) w.location.replace(f.src.split('#')[0] + '#' + f.dataset.shown);   // the screen asked while it was loading (gLiveSync)
         w.addEventListener('scroll', () => { CM.phoneY = w.scrollY; }, { passive: true }); if (y) setTimeout(() => w.scrollTo(0, y), 600); } catch (e) { /* another origin: no scroll memory */ }
     });
@@ -2861,7 +2862,7 @@ function cmPhoneOn() {
   }
   phoneWatch(f);
 }
-function cmPhoneRefresh() { const f = document.getElementById('cmPhoneFrame'); if (!f) return; try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; } }
+function cmPhoneRefresh() { const f = document.getElementById('cmPhoneFrame'); if (!f) return; if (typeof hbPhoneKeeps === 'function' && hbPhoneKeeps()) return;   /* the arranger's phone already shows this change (board.js) */ try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; } }
 addEventListener('resize', () => { if (CM.on) cmPhoneOn(); });
 function cmPageHTML(r) { const m = cmSteps().find(x => x.id === r); return m ? cmStepHTML(m) : CM.fd ? cmFinishHTML() : cmPublishHTML(); }
 // No overview page: the editor opens on the step the host was on last time in this guide (remembered on this device), else the first.

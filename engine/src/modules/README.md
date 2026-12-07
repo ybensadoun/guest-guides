@@ -95,7 +95,8 @@ offers and imports no module.
 ## The arranger (maker)
 
 The maker's step Home page (step id `tiles`, route `#tiles`; it was "Home tiles"): a board, a plan of the guide's Home whose
-tiles a host drags to move, taps to resize, and adds to (`onboarding-site/src/board.js`). Yohann chose it on 15 Nov 2026
+tiles a host drags to move, taps to choose their form, and adds to (`onboarding-site/src/board.js`); since 7 Dec 2026 the
+guide in the phone beside the step is the board where there is one ("The phone is the board", below). Yohann chose it on 15 Nov 2026
 ("The board") over the list of rows agreed on 14 Nov, on drawings made on the real maker pages; built 15 and 16 Nov 2026.
 The rules below are that design's: Claude's, shown to Yohann in the drawings and in words, his own words where quoted.
 
@@ -105,7 +106,7 @@ The rules below are that design's: Claude's, shown to Yohann in the drawings and
 | 2 | The guide as the frame sees it is made from the draft the editor holds, as `content.js` and `views/home.js` `frameGuide` make it: a module switched off disappears (markets with none found too), Getting around with a `tile` is a card, a card closed for the season and opening in more than 30 days is left out (`season.js` `hiddenOn`, pasted, as `highlights/plan.js` `shownOn`). | The design, 15 Nov 2026 |
 | 3 | Two groups, "At the house" and "Around the house", between two locked ends drawn as rows: the welcome card, always first; What's on, always last. A tile moves within its own group only. Cards and tiles may be interleaved, as the frame allows. | The design, 15 Nov 2026 |
 | 4 | A tile is drawn in the guide's own colour for its section (`ui.js` `SECTION_LOOK` and `app.css`'s corner shapes, pasted, in the guide's colour world) and named as hosts know it in the maker (Guide sections' names: Eat and drink, Attractions, Local markets, House guide...); a card by its own name in the language being edited. Half is one column, wide both, tall one column and two rows. | The design, 15 Nov 2026 |
-| 5 | A tap (or Enter) selects a tile and shows its panel: its name, one line on what it shows guests, the sizes it offers (`thing(...).sizes`; one size only: one line instead, "Always wide: it shows tonight's bins."), Earlier and Later within its group, a link to its section's step, and for a card "Edit its words" and "Remove from the home page" (Local events: "Remove" too). On a phone the panel is a bar above the step bar, and the page scrolls so that the tile stays above it; a tap outside the board and the bar lets go. | The design, 15 Nov 2026 |
+| 5 | A tap (or Enter) selects a tile and shows its panel: its name, one line on what it shows guests, the sizes it offers (`thing(...).sizes`; one size only: one line instead, "Always wide: it shows tonight's bins."), Earlier and Later within its group, a link to its section's step, and for a card "Edit its words" and "Remove from the home page" (Local events: "Remove" too; since 7 Dec 2026 every tile, rule 19). On a phone the panel is a bar above the step bar, and the page scrolls so that the tile stays above it; a tap outside the board and the bar lets go. | The design, 15 Nov 2026 |
 | 6 | No holes is the frame's rule, not the host's problem: when the frame shows a tile in another size than the host picked (rule 5 of the frame), the board shows what guests see, the switch keeps the host's pick, and one quiet line says why ("Shown wide for now: it is alone in its row."). The same for a card with a word too long for half the width (the frame's rule 14, the cards' own rule pasted as `HLFIT`, on the card's words in the language being edited): "Shown wide: one of its words is too long for half the width." | The design, 15 Nov 2026; the long word, 21 Nov 2026 |
 | 7 | Drag: with a mouse after about 6 px of movement; on a touch screen after a press of about 300 ms, so that the page still scrolls under a finger. While dragging the other tiles make room (the order tried goes through `resolve`); the tile goes to the order whose slot is under the pointer, the order drawn winning a tie, so tiles never swap back and forth. Dropping commits; Escape, or dropping outside its group, cancels; near the top or bottom edge the page scrolls. A press without movement is a tap. After a move a polite live region says it ("Markets is now before Eat and drink."). | The design, 15 Nov 2026; the slot under the pointer: Claude, 15 Nov 2026, from the first drawings (swapping by the tile under the pointer went back and forth when sizes differ) |
 | 8 | The first change writes the whole arrangement into the file (`{ _doc, house, area }`), with the host's sizes (`placements`: the default arrangement's own sizes for what was never touched, not the sizes after the no holes rule), then the change. It always passes `check()`: a placement of something the guide no longer has (a card removed, a section switched off) leaves the file before each save. A change is a draft until "Publish changes". | The design, 15 Nov 2026 |
@@ -113,6 +114,36 @@ The rules below are that design's: Claude's, shown to Yohann in the drawings and
 | 10 | "Back to the arrangement we suggest", shown only when the guide has its own arrangement, removes the file after one confirmation ("Sure? Tap again"); the cards stay. | The design, 15 Nov 2026 |
 | 11 | Size is set on the board only. A card has no "wide" field of its own in the maker (it had none before either); a guide with no file keeps the card's own `wide` as its default size. | The design, 15 Nov 2026 |
 | 12 | The cards are not a section to switch. Until 21 Nov 2026 Guide sections had a switch "Places on the home page" (the cards' module, `quick`), whose line still spoke of taxis and stations and which hid every card at once; it is gone: a card is added and removed on the board, where it is seen. A guide that had it off keeps its cards hidden (`modules.quick` false, as the generator also writes for a guide built with no card): the step says "The places below are hidden from your home page." with "Show them again", and adding a card switches them on as before. | Yohann, 21 Nov 2026 (the order of fixes, `02.2`: Claude's recommendation) |
+
+### The phone is the board (7 Dec 2026)
+
+Yohann, 7 Dec 2026: "how we are able to, through the website, move modules around, like as if they were widgets on the
+page. And I think we should spend a lot of time on this." He chose, on four drawings made on his real Home, that the host
+arranges the real tiles in the phone, and agreed with the choices in them (a tile stays in its group for now; the welcome
+card and What's on stay locked; taking a section's tile off Home switches the section off for guests). One correction, his
+words: "I don't think they should be able to rearrange the size of the tiles as much as possible, right? Like, we need to
+have predefined tiles for every module, and some modules might have various sizes. For instance, the market one has a
+tile or a widget [...] which actually shows the things that we have. But another one could just be a link into the market
+tab, in the same way that we have with restaurants. And then some restaurants can have a widget which is just the widget
+of that restaurant. So yeah, it's not about resizing entirely."
+
+| # | Rule | Decided |
+|---|---|---|
+| 13 | No free resizing. A module offers a fixed set of widgets, each in the fixed forms it says (`offers.js`: half, wide, tall); the host chooses among them ("How it looks") and never pulls a tile to a size. The drawings' corner handle is not built. A second widget for a module (markets as a plain link beside its tile with today's count, a list's tile beside the card of one of its places) is that module's own decision, written in its `offers.js`; the frame draws a module's first widget only until one asks for more ("Not built yet"). | Yohann, 7 Dec 2026 |
+| 14 | From 1240 px, where the editor has the guide itself in a phone beside the step, that phone is the board: the host drags the real tiles, with what guests see on them, and the plan of coloured boxes (rules 1 to 7) is not drawn. Below 1240 px the plan stays until the phone width is built. | Yohann, 7 Dec 2026 (the drawings); built 7 Dec 2026, step 1 of 3 |
+| 15 | The order tried is drawn by the guide itself, never by the maker: the guide in the phone, a frame of the same site, says at once that it can (`engine/src/viewer.js` `__arranges`) and draws Home's two groups again in the arrangement it is given (`engine/src/main.js` `__homeArrange`, `views/home.js` `redrawGroups`, between two marks in Home, the welcome card and What's on untouched, the page staying where it was scrolled). Nothing is saved from the guide's side. A guide that cannot (an older copy kept by the browser, no connection, 15 s without Home) leaves the plan, for that guide in that visit. | Claude, 7 Dec 2026 (one renderer: `CLAUDE.md`, "never a second copy") |
+| 16 | While arranging, a click in the phone's Home opens nothing: it chooses a tile (a ring, its panel in the step) or lets go of it; the welcome card, What's on and the credits link are dimmed and take no click; the guide's own header (the language) still works; the preview's label is hidden. The phone opens on the first group, and scrolls just enough to show a tile chosen or changed from the step. | Claude, 7 Dec 2026 |
+| 17 | Drag in the phone: with a mouse after 6 px, with a finger after 300 ms. A copy of the tile follows the pointer, drawn inside the guide's page so it keeps its look; its place is a dashed slot. The tile takes the place of the tile the pointer comes onto, in its own group, and then stays until the pointer comes onto another tile, so two tiles never swap back and forth. Near the top or bottom of the phone's screen the guide scrolls. Dropping saves; Escape, or dropping outside the phone, puts everything back. | Claude, 7 Dec 2026 |
+| 18 | A change that only moved Home does not load the phone again (the phone already shows it); any other change loads it as everywhere in the editor. The step is drawn again around the phone, which stays. | Claude, 7 Dec 2026 |
+
+| 19 | Every tile can be taken off Home, from its panel ("Remove from the home page") or by the minus at the corner of the tile chosen in the phone (the same button). A card leaves as before (rule 9's reverse: a pinned place stays in its list, a card of the host's own words asks once more); Local events leave the arrangement and stay in What's on; any other section's tile, and the map's bar, switch that section off for guests, as its switch in Guide sections does (Home is the only way in), and one line under the button says so before the tap. | Yohann, 7 Dec 2026 ("I agree with your decisions"); built 7 Dec 2026 |
+| 20 | What was switched off waits under "Add to your home page" by its name in Guide sections, and comes back with one tap, chosen; Local events switched off come back with their tile placed. | Claude, 7 Dec 2026 |
+| 21 | "How it looks": each form a tile is offered in is a small picture of the tile itself (its colour, icon and corner shape, or the white card) in Home's two columns, on the plan and beside the phone alike. | Claude, 7 Dec 2026, on rule 13 |
+
+Still to build: "Add to your home page" as small pictures of the widgets, the switch "Real size / Whole page", then the
+phone width (the real Home in the step, a bar for the tile chosen, a sheet to add).
+Code: `onboarding-site/src/board.js` ("The phone is the board"); checked by the group `home-phone` of
+`onboarding-site/test/check.mjs` (the guide as built, `g-app`, in the phone; pictures in `test/shots/home-phone/`).
 
 ## What the frame check proves
 
@@ -184,6 +215,9 @@ Code: `onboarding-site/src/editor.js` (`olHTML`, `olEdit`); checked by the group
 - Every part of the guide is a module since 14 Nov 2026 (proposal 22, step 2). What each module has not moved yet (its
   styles, its words, the generator's part, the maker's steps) is listed in its own README, under "Where its code is".
 - Moving a tile from one group to the other ("At the house" to "Around the house"): not in the arranger's first version.
+- A second widget for a module (Yohann, 7 Dec 2026, the arranger's rule 13): markets as a plain link, a list of places as
+  the card of one place chosen from the tile's own panel, and so on. `frame.js` `offerOf` reads a module's first widget
+  only, and a placement's `widget` must be that one: to be widened when the first module asks for a second.
 - Where a module is available (Yohann, 16 Nov 2026, "a note for later": "For each module that we're building, we should
   also say in which country it's available"): each module's README is to say the countries it works in, with the reason
   (Getting around's stations and lines come from Spain's open timetable files, so that part is Spain only). Nothing in

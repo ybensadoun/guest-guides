@@ -88,4 +88,7 @@ export const QUICK = TR_CARD ? [...QUICK_ALL, TR_CARD] : QUICK_ALL;
 
 // The guide's own arrangement of Home (content/home.json, optional; modules/frame.js and modules/README.md). Without it,
 // Home is drawn as it always was.
-export const HOME_ARRANGEMENT = get('home') || null;
+export let HOME_ARRANGEMENT = get('home') || null;
+// An arrangement being tried, shown in the guide's own Home: the maker's arranger moves the real tiles in the phone beside
+// the editor (modules/README.md, "The arranger (maker)", 7 Dec 2026). Nothing is saved here; null is the default again.
+export const setHomeArrangement = h => { HOME_ARRANGEMENT = h && typeof h === 'object' ? h : null; };

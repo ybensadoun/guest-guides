@@ -8885,10 +8885,30 @@
 "es": "Cómo moverse siempre tiene su propia página. Como tarjeta también está en la página de inicio, a un toque: muévela en Página de inicio.",
 "fr": "Se déplacer a toujours sa propre page. En fiche, il est aussi sur votre page d’accueil, à portée de doigt : déplacez-le dans Page d’accueil."
 },
-"Drag a tile to move it, tap it to change its size.": {
-"ca": "Arrossega un botó per moure’l, toca’l per canviar-ne la mida.",
-"es": "Arrastra un botón para moverlo, tócalo para cambiar su tamaño.",
-"fr": "Faites glisser une vignette pour la déplacer, touchez-la pour changer sa taille."
+"Drag a tile to move it, tap it to choose how it looks.": {
+"ca": "Arrossega un botó per moure’l, toca’l per triar com es veu.",
+"es": "Arrastra un botón para moverlo, tócalo para elegir cómo se ve.",
+"fr": "Faites glisser une vignette pour la déplacer, touchez-la pour choisir son apparence."
+},
+"Your home page is in the phone on the right. Drag a tile there to move it, click one to choose how it looks.": {
+"ca": "La teva pàgina d’inici és al telèfon de la dreta. Arrossega-hi un botó per moure’l, fes clic en un per triar com es veu.",
+"es": "Tu página de inicio está en el teléfono de la derecha. Arrastra allí un botón para moverlo, haz clic en uno para elegir cómo se ve.",
+"fr": "Votre page d’accueil est dans le téléphone à droite. Faites-y glisser une vignette pour la déplacer, cliquez sur une vignette pour choisir son apparence."
+},
+"Guests will no longer see this section. You can add it back below.": {
+"ca": "Els teus hostes ja no veuran aquesta secció. La pots tornar a afegir a sota.",
+"es": "Tus huéspedes ya no verán esta sección. Puedes volver a añadirla abajo.",
+"fr": "Vos voyageurs ne verront plus cette section. Vous pouvez la remettre ci-dessous."
+},
+"Guests will no longer see the map. You can add it back below.": {
+"ca": "Els teus hostes ja no veuran el mapa. El pots tornar a afegir a sota.",
+"es": "Tus huéspedes ya no verán el mapa. Puedes volver a añadirlo abajo.",
+"fr": "Vos voyageurs ne verront plus la carte. Vous pouvez la remettre ci-dessous."
+},
+"How it looks": {
+"ca": "Com es veu",
+"es": "Cómo se ve",
+"fr": "Son apparence"
 },
 "Your home page": {
 "ca": "La teva pàgina d’inici",

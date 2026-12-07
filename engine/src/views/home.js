@@ -13,11 +13,24 @@ export function renderHome(V) {
   // The house itself on top: the welcome card, the frame's fixed top (modules/house).
   V.innerHTML = `<div class="wrap" style="gap:14px">
    ${welcome()}
-   ${sectionGrid(now)}
+   <!--groups-->${sectionGrid(now)}<!--/groups-->
    ${whatsOn(now)}
    <p class="hfoot"><a href="#credits">${esc(t('credits'))}</a></p>
   </div>`;
   wireWelcome(V);
+}
+// Home's two groups drawn again in place, between their two marks, the welcome card and What's on left as they are: for
+// the maker's arranger, which shows an arrangement being tried in the guide itself (content.js setHomeArrangement).
+export function redrawGroups(V) {
+  const wrap = V.querySelector('.wrap'), marks = wrap ? [...wrap.childNodes].filter(n => n.nodeType === 8 && /^\/?groups$/.test(n.data)) : [];
+  if (marks.length !== 2) return false;
+  // The new groups first, then the old ones out: the page is never shorter on the way, so it stays where it was scrolled.
+  const y = scrollY, old = []; for (let n = marks[0].nextSibling; n && n !== marks[1]; n = n.nextSibling) old.push(n);
+  const tmp = document.createElement('template'); tmp.innerHTML = sectionGrid(new Date());
+  wrap.insertBefore(tmp.content, marks[1]);
+  for (const n of old) n.remove();
+  if (scrollY !== y) scrollTo(0, y);
+  return true;
 }
 
 // Tiles grouped as "At the house" and "Around the house" (Home and the "More" page), drawn from placements by the module

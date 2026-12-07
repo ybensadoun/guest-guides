@@ -18,6 +18,9 @@ const V = () => document.getElementById('view');
 // its screens without adding to the page's history (its own back arrow goes back inside it; the browser's back button stays
 // the page's). It tells the page holding it whether the guide is shown ({ guideEmbed: 'shown' | 'none' }).
 const EMBED = new URLSearchParams(location.search).has('embed') && window.parent !== window;
+// In a frame of a page of this same site this guide can show an arrangement of Home being tried (main.js __homeArrange):
+// said here at once, before the guide is read, so that the maker's arranger knows what to wait for (board.js).
+if (window.parent !== window) window.__arranges = 1;
 // /sample?embed: the sample guide of the maker's first page (Yohann, 2 Dec 2026: "Make it super generic"), a made-up house
 // with no place in it, read from a file shipped with this viewer (sample/guide.json, made by engine/scripts/sample-guide.mjs),
 // never from the database. Its Wi-Fi is made up, so its sheet works. "sample" is a reserved name (onboarding-site/guide-path.js):
@@ -195,6 +198,7 @@ function goOffline(site, files, base, slug, paper, icons = {}) {
     // phone it stays a plain label.
     const finish = !row.preview && window.parent === window && !FIXED;
     const b = document.createElement(finish ? 'a' : 'div');
+    b.className = 'pv-label';   // the maker's arranger hides it while tiles are moved in the phone (board.js)
     if (finish) { b.href = '/'; b.style.textDecoration = 'none'; }
     b.textContent = row.preview === 'draft' ? 'Preview: your changes, not live yet' : row.preview === 'live' ? 'Preview: no changes waiting' : finish ? 'Almost there · Finish your guide' : 'Draft: only you can see this';
     b.style.cssText = `position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;max-width:calc(100% - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 13px/1 system-ui,sans-serif;padding:9px 14px;border-radius:999px;background:#F2B33D;color:#1b1407;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none`;
