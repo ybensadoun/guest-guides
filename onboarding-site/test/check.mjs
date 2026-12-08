@@ -259,7 +259,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'place-why': gPlaceWhy, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'placed-card': gPlacedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5890,18 +5890,20 @@ async function gHomeCards() {
   const base = JSON.parse(JSON.stringify(E)); base.draft = null;
   const Q0 = base.content.files.quick.items, iShop = Q0.findIndex(q => q.id === 'shop'), iPizza = Q0.findIndex(q => q.id === 'pizza');
   const eat0 = base.content.files.sections.sections.find(s => s.id === 'restaurants');
-  const C = i => `details.cmi[data-open="files/quick/items/${i}"]`;
+  // A card's fields are in its tile's panel (Yohann, 8 Dec 2026, points 19 and 20; until then in a list of cards below the
+  // board): C(i) is the panel's fields of card i, shown once its tile is chosen (pick).
+  const C = i => `.hb-side .hb-pan.sel [data-qcard="files/quick/items/${i}"]`, PAN = '.hb-side .hb-pan.sel';
+  const pick = async (p, i, items) => { await p.$eval(`.hb-plan [data-hbk="highlight:${items[i].id}"]`, e => e.scrollIntoView({ block: 'center' })); await p.click(`.hb-plan [data-hbk="highlight:${items[i].id}"]`); await settle(p, 400); };
   const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
     if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
     const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
   const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
-  const openCard = async (p, sel) => { await p.$eval(`${sel} > summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 300); };
   const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [];
-    for (const box of document.querySelectorAll('.edz details.cmi[open] .cmb, .edz details.cmi[open] .cmb .grid, .edz details.cmi > summary, .edz .cm-swrow, .edz .cm-icons, .edz .qf-more, .edz .hb-pick, .edz .hb-opts, .edz .chips, .edz .cm-times')) {
+    for (const box of document.querySelectorAll('.edz .hb-pan.sel, .edz .hb-pan.sel .hb-ctl, .edz .hb-card > .grid, .edz .cm-swrow, .edz .cm-icons, .edz .qf-more, .edz .hb-pick, .edz .hb-opts, .edz .chips, .edz .cm-times')) {
       const kids = [...box.children].filter(e => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map(e => [e, e.getBoundingClientRect()]);
       for (const [i, [e, r]] of kids.entries()) for (const [f, q] of kids.slice(i + 1)) if (hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`);
       for (const [e, r] of kids) if (r.right > box.getBoundingClientRect().right + 1) bad.push('out: ' + (e.className || e.tagName)); }
-    for (const e of document.querySelectorAll('.edz label, .edz .lab, .edz .cm-sw-label, .edz .cmi > summary b, .edz .qf-more .btn, .edz .hb-pick .btn, .edz .hb-opt b')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+    for (const e of document.querySelectorAll('.edz label, .edz .lab, .edz .cm-sw-label, .edz .hb-pan h3, .edz .qf-more .btn, .edz .hb-pick .btn, .edz .hb-opt b')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
     return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
   const sw = (p, i) => p.$$eval(`${C(i)} [data-qfirst]`, els => els.map(e => [e.dataset.sec, e.getAttribute('aria-checked'), (e.closest('.cm-swrow').querySelector('.hint') || {}).textContent || '']));
   for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'ca']]) {
@@ -5914,29 +5916,30 @@ async function gHomeCards() {
     const F = () => (last || { content: base.content }).content.files, eatNow = () => F().sections.sections.find(s => s.id === 'restaurants');
     // Ca La Kimberly's cards: a field for each of their fields (the position as Find it and the pin; hours as rows), the icon
     // drawn in the row; the bar is shown first in Eat and drink (its row says so, its switch is on).
-    await openCard(p, C(iShop)); await openCard(p, C(iPizza));
     const fieldsOf = i => p.$$eval(`${C(i)} [data-p], ${C(i)} [data-gsp], ${C(i)} [data-gm]`, els => [...new Set(els.map(e => e.dataset.gsp || e.dataset.gm ? 'lat' : e.dataset.p.split('/').slice(4).join('/').replace(/\/\d+(\/|$)/g, '/n$1')))]);
     const want = q => Object.keys(q).filter(k => !['id', 'lng', 'wide', 'verify', 'icon', 'from'].includes(k)).map(k => k === 'schedule' ? 'schedule/n/open' : k === 'alt' ? 'alt/n/phone' : k);
-    for (const i of [iShop, iPizza]) { const f = await fieldsOf(i), miss = want(Q0[i]).filter(k => !f.includes(k));
-      ok(`${tag}: ${Q0[i].id}'s card has a field for every one of its fields (${want(Q0[i]).join(', ')})`, !miss.length, 'missing: ' + miss.join() + ' / ' + f.join()); }
-    const rowIcon = await p.$eval(`${C(iPizza)} > summary .hg-dot`, new Function('return ' + D)()).catch(() => '');
-    ok(`${tag}: a card's row shows its icon as the guide draws it (the pizzeria's pizza)`, !!pizzaPath && rowIcon === pizzaPath, rowIcon.slice(0, 60));
-    const s0 = await sw(p, iShop), s1 = await sw(p, iPizza), meta0 = await p.$eval(`${C(iShop)} > summary small`, e => e.textContent).catch(() => '');
-    ok(`${tag}: the bar is shown first in Eat and drink: its switch on, its row says so`, cmpSame(s0.map(x => x.slice(0, 2)), [['restaurants', 'true']]) && /Eat and drink|Manger et boire|Menjar i beure/.test(meta0), JSON.stringify(s0) + ' ' + meta0);
+    for (const i of [iShop, iPizza]) { await pick(p, i, Q0); const f = await fieldsOf(i), miss = want(Q0[i]).filter(k => !f.includes(k));
+      ok(`${tag}: ${Q0[i].id}'s card (its tile's panel) has a field for every one of its fields (${want(Q0[i]).join(', ')})`, !miss.length, 'missing: ' + miss.join() + ' / ' + f.join()); }
+    // (the pizzeria's panel is open) Its icon, pressed in the panel, is drawn as the guide draws it (until 8 Dec 2026: in its row).
+    const rowIcon = await p.$eval(`${C(iPizza)} [data-icopick][aria-pressed="true"]`, new Function('return ' + D)()).catch(() => '');
+    ok(`${tag}: a card's panel shows its icon as the guide draws it (the pizzeria's pizza)`, !!pizzaPath && rowIcon === pizzaPath, rowIcon.slice(0, 60));
+    const s1 = await sw(p, iPizza); await pick(p, iShop, Q0); const s0 = await sw(p, iShop), meta0 = await p.$eval(`${PAN} .hb-meta`, e => e.textContent).catch(() => '');
+    ok(`${tag}: the bar is shown first in Eat and drink: its switch on, its panel says so under its name`, cmpSame(s0.map(x => x.slice(0, 2)), [['restaurants', 'true']]) && /Eat and drink|Manger et boire|Menjar i beure/.test(meta0), JSON.stringify(s0) + ' ' + meta0);
     ok(`${tag}: the pizzeria (a position, the pizza icon) has the switch, off, and says another card is shown first there now`, cmpSame(s1.map(x => x.slice(0, 2)), [['restaurants', 'false']]) && /Another card|Une autre fiche|una altra targeta/.test(s1[0][2]), JSON.stringify(s1));
     const shopFields = await p.$$eval(`${C(iShop)} [data-qfadd]`, els => els.map(e => e.dataset.k));
     ok(`${tag}: a field the card does not have is a "+" button (the bar: website, other numbers)`, cmpSame(shopFields, ['web', 'alt']), shopFields.join());
-    await (await p.$(`${C(iPizza)} [data-qfirst]`)).scrollIntoViewIfNeeded();
-    if (w === 1280 || lang === 'fr' || lang === 'ca') await (await p.$(C(iPizza))).screenshot({ path: join(SH, `editor-card-${w}-${lang}.png`) });
-    const c0 = await clear(p); ok(`${tag}: the two cards open: nothing overlaps, no word cut, nothing wider than the screen`, !c0.bad.length && !c0.wide, c0.bad.join(' | '));
+    const c00 = await clear(p);
+    await pick(p, iPizza, Q0); await (await p.$(`${C(iPizza)} [data-qfirst]`)).scrollIntoViewIfNeeded();
+    if (w === 1280 || lang === 'fr' || lang === 'ca') await (await p.$(PAN)).screenshot({ path: join(SH, `editor-card-${w}-${lang}.png`) });
+    const c0 = await clear(p), c0b = [...c00.bad, ...c0.bad]; ok(`${tag}: the two cards' panels: nothing overlaps, no word cut, nothing wider than the screen`, !c0b.length && !c00.wide && !c0.wide, c0b.join(' | '));
     // The pizzeria shown first: Eat and drink names it, the bar's switch goes off; off again: none; the bar back.
     await p.click(`${C(iPizza)} [data-qfirst="files/quick/items/${iPizza}"]`); await settle(p, 2500);
-    const a = eatNow().highlight, sa = await sw(p, iShop);
-    await p.click(`${C(iPizza)} [data-qfirst="files/quick/items/${iPizza}"]`); await settle(p, 2500);
-    const b = eatNow(); await p.click(`${C(iShop)} [data-qfirst="files/quick/items/${iShop}"]`); await settle(p, 2500);
+    const a = eatNow().highlight; await pick(p, iShop, Q0); const sa = await sw(p, iShop);
+    await pick(p, iPizza, Q0); await p.click(`${C(iPizza)} [data-qfirst="files/quick/items/${iPizza}"]`); await settle(p, 2500);
+    const b = eatNow(); await pick(p, iShop, Q0); await p.click(`${C(iShop)} [data-qfirst="files/quick/items/${iShop}"]`); await settle(p, 2500);
     ok(`${tag}: switched on for the pizzeria, Eat and drink shows it first and the bar's switch is off; off, none; on for the bar, back as it was`, a === 'pizza' && sa[0][1] === 'false' && !('highlight' in b) && eatNow().highlight === 'shop' && cmpSame({ ...eatNow() }, { ...eat0 }), JSON.stringify({ a, b, now: eatNow() }));
     // The icon picker: the cards' own icons, the pizzeria's pressed; another picked is written on the card, then back.
-    const ic = await p.$$eval(`${C(iPizza)} [data-icopick]`, els => els.map(e => [e.dataset.v, e.getAttribute('aria-pressed')]));
+    await pick(p, iPizza, Q0); const ic = await p.$$eval(`${C(iPizza)} [data-icopick]`, els => els.map(e => [e.dataset.v, e.getAttribute('aria-pressed')]));
     ok(`${tag}: the icon picker offers the cards' own icons, the pizzeria's pressed`, cmpSame(ic.map(x => x[0]), ['food', 'shop', 'pizza', 'todo', 'nightlife']) && cmpSame(ic.filter(x => x[1] === 'true').map(x => x[0]), ['pizza']), JSON.stringify(ic));
     await p.click(`${C(iPizza)} [data-icopick][data-v="food"]`); await settle(p, 2500); const ia = F().quick.items[iPizza].icon;
     await p.click(`${C(iPizza)} [data-icopick][data-v="pizza"]`); await settle(p, 2500);
@@ -5950,8 +5953,7 @@ async function gHomeCards() {
     const c1 = await clear(p); ok(`${tag}: the add list: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
     await p.click('[data-hbown="pizza"]'); await settle(p, 2500);
     const items = F().quick.items, ni = items.length - 1, nq = items[ni];
-    await openCard(p, C(ni));
-    const nsw = await sw(p, ni), nmore = await p.$$eval(`${C(ni)} [data-qfadd]`, els => els.map(e => e.dataset.k)), nIcon = await p.$eval(`${C(ni)} > summary .hg-dot`, new Function('return ' + D)()).catch(() => '');
+    const nsw = await sw(p, ni), nmore = await p.$$eval(`${C(ni)} [data-qfadd]`, els => els.map(e => e.dataset.k)), nIcon = await p.$eval(`${C(ni)} [data-icopick][aria-pressed="true"]`, new Function('return ' + D)()).catch(() => '');
     ok(`${tag}: a pizza or delivery card is added with the pizza icon, open, no switch until it has a position, its optional fields as "+" buttons`,
       items.length === Q0.length + 1 && nq.icon === 'pizza' && /^pizza-/.test(nq.id) && nIcon === pizzaPath && !nsw.length && cmpSame(nmore, ['web', 'hours', 'price', 'priceNote', 'alt']), JSON.stringify({ nq: { id: nq.id, icon: nq.icon }, nsw, nmore }));
     await p.click(`${C(ni)} [data-qfadd][data-k="alt"]`); await settle(p, 2500);
@@ -5960,8 +5962,8 @@ async function gHomeCards() {
     const c2 = await clear(p); ok(`${tag}: a new card open: nothing overlaps, no word cut, nothing wider than the screen`, !c2.bad.length && !c2.wide, c2.bad.join(' | '));
     if (w === 1280) {
       // A card shown first, then deleted: its list shows none first (editor.js qfTidy), the other lists untouched.
-      await p.click(`${C(iPizza)} [data-qfirst="files/quick/items/${iPizza}"]`); await settle(p, 2500); const was = eatNow().highlight;
-      const del = `${C(iPizza)} [data-cdel="files/quick/items/${iPizza}"]`; await p.click(del); await settle(p, 300); await p.click(del); await settle(p, 2500);
+      await pick(p, iPizza, Q0); await p.click(`${C(iPizza)} [data-qfirst="files/quick/items/${iPizza}"]`); await settle(p, 2500); const was = eatNow().highlight;
+      const del = `${PAN} [data-hbdel="highlight:pizza"]`; await p.click(del); await settle(p, 300); await p.click(del); await settle(p, 2500);
       ok(`${tag}: the card shown first deleted: Eat and drink shows none first, the bar stays`, was === 'pizza' && !('highlight' in eatNow()) && F().quick.items.some(q => q.id === 'shop') && !F().quick.items.some(q => q.id === 'pizza'), JSON.stringify(eatNow()));
     }
     ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
@@ -7163,8 +7165,10 @@ async function gHomePage() {
     if (lang === 'en') await p.screenshot({ path: join(SHOTS, `home-page-${w}-added.png`) });
     await p.click('[data-hbadd="own"]'); await settle(p, 300); await p.click('[data-hbown="shop"]'); await settle(p, 1300); d = now();
     const own = (((d.files || {}).quick || {}).items || []).find(q => /^shop-/.test(q.id) && !q.from);
-    const ownOpen = own ? await p.$(`details.cmi[open][data-open="files/quick/items/${d.files.quick.items.indexOf(own)}"]`) : null;
-    ok(`${tag}: Add, a shop not in the lists: a card of your own words comes on the board, selected, its card open to fill in below`, !!own && !!ownOpen && await p.$eval(`.hb-plan [data-hbk="highlight:${own.id}"]`, e => e.getAttribute('aria-pressed') === 'true').catch(() => false) && JSON.stringify(await board(p)) === JSON.stringify(want(d)));
+    // Its one card is its tile's panel, with its fields (Yohann, 8 Dec 2026, points 19 and 20; until then its fields were in a
+    // second card in a list below the step).
+    const ownOpen = own ? await p.$eval(`.hb-side .hb-pan.sel [data-qcard="files/quick/items/${d.files.quick.items.indexOf(own)}"]`, e => e.getClientRects().length > 0 && !!e.querySelector('[data-p$="/name"]')).catch(() => false) : false;
+    ok(`${tag}: Add, a shop not in the lists: a card of your own words comes on the board, selected, its fields in its tile's panel, no list of cards below`, !!own && ownOpen && !(await p.$('.edz details.cmi[data-open^="files/quick/items/"]')) && await p.$eval(`.hb-plan [data-hbk="highlight:${own.id}"]`, e => e.getAttribute('aria-pressed') === 'true').catch(() => false) && JSON.stringify(await board(p)) === JSON.stringify(want(d)));
     c = await hbClear(p); ok(`${tag}, a card selected: nothing overlaps, no word split${phone ? ', the bar inside the screen' : ''}`, !c.length, c.join('; '));
     // Remove from the home page: the card of your own words after "Sure? Tap again", the pinned place at once (it stays in
     // Eat and drink), Local events out of the arrangement.
@@ -7182,7 +7186,7 @@ async function gHomePage() {
     const pz = (now().files.quick.items || []).findIndex(q => q.id === 'pizza'), pzKey = 'highlight:pizza';
     if (pz >= 0) {
       await sel(pzKey); const was = await p.$eval(`.hb-plan [data-hbk="${pzKey}"]`, e => (e.className.match(/\bs-(half|wide)\b/) || [])[1]);
-      await p.click(phone ? '.hb-dock [data-hbwords]' : '.hb-side .hb-pan.sel [data-hbwords]'); await settle(p, 300);
+      if (phone) { await p.click('.hb-dock [data-hbfields]'); await settle(p, 300); }   // on a phone the bar brings the panel and its fields into view
       await p.fill(`[data-p="files/quick/items/${pz}/name"]`, 'Lebensmittelgeschäft'); await p.keyboard.press('Tab'); await settle(p, 1300); d = now();
       await sel(pzKey);
       const cls = await p.$eval(`.hb-plan [data-hbk="${pzKey}"]`, e => e.className), why = await sideText('.hb-why'), pressed = await p.$eval(`${pre}_half`, e => e.getAttribute('aria-pressed')).catch(() => '');
@@ -7205,12 +7209,19 @@ async function gHomePage() {
       await q.goto('http://editor.test/#tiles'); await ready(q); await settle(q, 600); await q.evaluate(() => document.fonts.ready);
       // Getting around's card is not one of them: it stays on the board.
       const tr2 = (E2.content.files.sections.sections.find(s => s.kind === 'transport') || {}).id, mine = `.hb-plan .hb-t.card:not([data-hbk="highlight:${tr2}"])`;
-      const hid = { line: !!(await q.$('.hb-off [data-hbshow]')), cards: (await q.$$(mine)).length, list: (await q.$$('details.cmi[data-open^="files/quick/items/"]')).length };
+      const hid = { line: !!(await q.$('.hb-off [data-hbshow]')), cards: (await q.$$(mine)).length, list: (await q.$$('.hb-off .hb-asl [data-hbk^="highlight:"]')).length };
       const c2 = await hbClear(q);
       if (hid.line && lang === 'en') { await q.$eval('.hb-off', e => e.scrollIntoView({ block: 'center' })); await q.screenshot({ path: join(SHOTS, `home-page-${w}-hidden.png`) }); }
+      // A hidden card's name opens its panel, in view: its fields and Remove, no size or position (it has no tile on Home).
+      let hp = null;
+      if (hid.list) { await q.click('.hb-off .hb-asl [data-hbk]'); await settle(q, 500);
+        hp = await q.evaluate(() => { const e = document.querySelector('.hb-side .hb-pan.sel'), d = document.querySelector('.hb-dock'), vis = x => !!x && x.getClientRects().length > 0, r = e && e.getBoundingClientRect();
+          return { fields: !!(e && e.querySelector('[data-qcard] [data-p]')), shown: vis(e), top: r ? Math.round(r.top) : null, sizes: document.querySelectorAll('.hb-side .hb-pan.sel [data-hbsize], .hb-dock [data-hbsize]').length, remove: !!document.querySelector(innerWidth < 700 ? '.hb-dock [data-hbdel]' : '.hb-side .hb-pan.sel [data-hbdel]') }; });
+        await q.click('.hb-hint'); await settle(q, 300); }
+      ok(`${tag}: a hidden card's name opens its panel in view, with its fields and Remove, no size`, !!hp && hp.fields && hp.shown && hp.top >= 0 && hp.top < 100 && !hp.sizes && hp.remove, JSON.stringify(hp));
       if (hid.line) { await q.click('.hb-off [data-hbshow]'); await settle(q, 1300); }
       const back = { line: !!(await q.$('.hb-off')), cards: (await q.$$(mine)).length, on: on2 };
-      ok(`${tag}: cards switched off in an older guide: the board has none, one line says they are hidden, nothing overlaps; "Show them again" brings them back`, hid.line && hid.cards === 0 && hid.list >= 1 && !c2.length && !back.line && back.cards >= 1 && back.on === true, JSON.stringify({ hid, back, c2 }));
+      ok(`${tag}: cards switched off in an older guide: the board has none, one line says they are hidden and names them, nothing overlaps; "Show them again" brings them back`, hid.line && hid.cards === 0 && hid.list >= 1 && !c2.length && !back.line && back.cards >= 1 && back.on === true, JSON.stringify({ hid, back, c2 }));
       ok(`${tag}, cards switched off: no page errors`, !o2.errors.length, o2.errors.join(' | '));
       await o2.ctx.close();
     }
@@ -8573,11 +8584,13 @@ async function gListedCard() {
       JSON.stringify(Object.keys(q)));
     const sub = (q.sub || {}).en || '';
     ok(`${tag}: the line under the name is the host's comment, shortened: its first words, at most 60 letters, one line`, sub.startsWith('Our favourite Italian') && sub.length <= 60 && !sub.includes('\n') && sub !== place.description.en, sub);
-    // Its card below the board: the line, the icon, a link, remove; nothing the place's own card already holds.
-    const P = `files/quick/items/${i}`, C = `details.cmi[data-open="${P}"]`;
-    await p.$eval(C, e => { e.open = true; e.scrollIntoView({ block: 'start' }); }); await settle(p, 400);
+    // Its one card, its tile's panel (Yohann, 8 Dec 2026, points 19 and 20; until then a card in a list below the board): the
+    // line, the icon, a link, remove (in the panel, or the bar on a phone); nothing the place's own card already holds.
+    const P = `files/quick/items/${i}`, C = `.hb-side .hb-pan.sel [data-qcard="${P}"]`;
+    if (w < 700) await p.click('.hb-dock [data-hbfields]'); else await p.$eval(C, e => e.scrollIntoView({ block: 'start' }));
+    await settle(p, 400);
     const card = await p.$eval(C, e => ({ ps: [...e.querySelectorAll('[data-p]')].filter(x => x.getClientRects().length).map(x => x.dataset.p), link: (e.querySelector('[data-qfgo]') || {}).textContent || '', go: (e.querySelector('[data-qfgo]') || { getAttribute: () => '' }).getAttribute('href'),
-      del: !!e.querySelector('[data-cdel]'), icon: e.querySelectorAll('[data-icopick$="/icon"]').length > 3, sub: (e.querySelector(`[data-p$="/sub"]`) || {}).value }));
+      del: !!document.querySelector(innerWidth < 700 ? '.hb-dock [data-hbdel]' : '.hb-side .hb-pan.sel [data-hbdel]'), icon: e.querySelectorAll('[data-icopick$="/icon"]').length > 3, sub: (e.querySelector(`[data-p$="/sub"]`) || {}).value }));
     const extra = card.ps.filter(x => !/\/(sub|icon)$/.test(x) && !x.startsWith('sections/') && !/\/sections\//.test(x));
     ok(`${tag}: its card asks only for the line under the name and the icon, links to the place, and can be removed (no name, title, kind, words or hours to fill again)`,
       card.ps.includes(`${P}/sub`) && !extra.length && card.link.trim() === LINK[lang] && card.go === '#restaurants' && card.del && card.icon && card.sub === ((q.sub || {})[L] || ''), JSON.stringify(card));
@@ -8600,8 +8613,147 @@ async function gListedCard() {
     await p.goto('http://editor.test/#tiles'); await settle(p, 800);
     await p.click('[data-hbadd="own"]'); await settle(p, 300); await p.click('[data-hbown="food"]'); await settle(p, 1300);
     d = now(); items = d.files.quick.items; const j = items.findIndex(x => /^food-/.test(x.id) && !x.from);
-    const own = j >= 0 ? await p.$eval(`details.cmi[data-open="files/quick/items/${j}"]`, e => [...e.querySelectorAll('[data-p]')].map(x => x.dataset.p.split('/').pop())).catch(() => []) : [];
-    ok(`${tag}: "Another place" keeps the whole card (its name, its words, its pin)`, j >= 0 && own.includes('name') && own.includes('sub') && own.some(x => x === 'what' || x === 'title') && !(await p.$(`details.cmi[data-open="files/quick/items/${j}"] [data-qfgo]`)), own.join());
+    const own = j >= 0 ? await p.$eval(`.hb-side .hb-pan.sel [data-qcard="files/quick/items/${j}"]`, e => [...e.querySelectorAll('[data-p]')].map(x => x.dataset.p.split('/').pop())).catch(() => []) : [];
+    ok(`${tag}: "Another place" keeps the whole card (its name, its words, its pin)`, j >= 0 && own.includes('name') && own.includes('sub') && own.some(x => x === 'what' || x === 'title') && !(await p.$(`.hb-side .hb-pan.sel [data-qcard="files/quick/items/${j}"] [data-qfgo]`)), own.join());
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+}
+// ---- One card for a place on Home (Yohann, 8 Dec 2026, his points 19 and 20: "Once the place is added, looks like you can't
+// resize it to make it half or a full width"; "Why not just add it where it's going to be so that we don't have these jumps up
+// and down?"): in the step Home page, with the guide itself as the board (the phone beside the step at 1280 px, the guide
+// inside the step with the tile's bar at 360 px), a place added from "Add to your home page" (one of Eat and drink, then
+// "Another place") opens its tile's panel at the top of the step, which holds its size and its fields, and the page does not
+// move; no second card of it anywhere in the step; Wide then Half change the phone; the line typed is saved and shows in the
+// phone, the caret kept; Remove works; a section's tile keeps its panel as before; nothing overlaps. In English and French.
+// Saves are answered here and kept in memory: nothing reaches the database. Pictures in shots/placed-card/.
+async function gPlacedCard() {
+  const SH = join(SHOTS, 'placed-card'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app');
+  for (const [W, H, lang] of [[1280, 900, 'en'], [1280, 900, 'fr'], [360, 780, 'en'], [360, 780, 'fr']]) {
+    const small = W <= 700, tag = `placed card, ${W} px, ${lang}`, base = JSON.parse(JSON.stringify(E)); base.draft = null;
+    const { ctx, p, errors } = await open(browser, base, W, H, { 'porta-lang-v1': lang }, null, small ? { hasTouch: true, isMobile: true } : {});
+    await ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if ('draft' in j) last = j.draft; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      if (q.method() === 'GET' && /select=content%2Ctheme%2Cstatus%2Cdraft|select=content,theme,status,draft/.test(new URL(q.url()).search)) return json(route, [{ content: base.content, theme: base.theme, status: base.status, draft: last }]);   // the viewer's ?preview
+      return route.fallback(); });
+    await ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+      if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+      const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+    const now = () => (last || { content: base.content }).content;
+    const frameId = small ? 'hbInlFrame' : 'cmPhoneFrame';
+    const wired = () => p.waitForFunction(id => { const f = document.getElementById(id); try { return !!f && f.contentDocument.documentElement.classList.contains('hb-arr') && !!f.contentDocument.querySelector('#view .gt'); } catch (e) { return false; } }, frameId, { timeout: 20000 }).then(() => true, () => false);
+    // A card in the phone: its size and its words, as the guide draws it.
+    const inPhone = id => p.evaluate(([fid, id]) => { const f = document.getElementById(fid); try { const e = f.contentDocument.querySelector(`#view > .wrap:not(.hb-ghost) .qcall[data-q="${id}"]`); return e ? { size: (e.className.match(/\bs-(half|wide|tall)\b/) || [])[1] || (e.classList.contains('wide') ? 'wide' : 'half'), text: e.textContent.replace(/\s+/g, ' ').trim() } : null; } catch (e) { return null; } }, [frameId, id]);
+    const PAN = '.hb-side .hb-pan.sel';
+    // While a click is answered: the page's scroll, the panel's top on screen and the height of the guide inside the step (at
+    // 360 px it grows above the panel when the card comes in, and the page scrolls by as much: board.js hbInlFit), every frame
+    // for about 3 s.
+    const watch = () => p.evaluate(() => { const out = window.__ys = [], inl = () => { const h = document.getElementById('hbInl'); return h ? h.getBoundingClientRect().height : 0; }; out.h0 = inl(); let n = 0;
+      const f = () => { const pn = document.querySelector('.hb-side .hb-pan.sel'); out.push([scrollY, pn && pn.getClientRects().length ? Math.round(pn.getBoundingClientRect().top) : null, inl()]); if (++n < 190) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    const watched = () => p.evaluate(() => ({ ys: window.__ys || [], h0: (window.__ys || {}).h0 || 0 }));
+    // Nothing in the panel or the bar touches anything else, leaves its box or splits a word; nothing wider than the screen.
+    const clear = () => p.evaluate(() => { const out = [], shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+      const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      for (const box of [...document.querySelectorAll('.hb-side .hb-pan.sel, .hb-dock')].filter(shown)) {
+        const b = box.getBoundingClientRect(), els = [...box.querySelectorAll('h3, p, button:not(.dz-b), a, label, .lab, input, textarea, .hb-l')].filter(shown), rs = els.map(e => e.getBoundingClientRect());
+        els.forEach((e, i) => { if (rs[i].left < b.left - 0.5 || rs[i].right > b.right + 0.5) out.push('out of its box: ' + (e.textContent || e.tagName).trim().slice(0, 30));
+          if (e.matches('button, a, h3, label, .lab') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push('wider than its box: ' + e.textContent.trim().slice(0, 30)); });
+        els.forEach((e, i) => els.slice(i + 1).forEach((f, j) => { if (!e.contains(f) && !f.contains(e) && hit(rs[i], rs[i + 1 + j])) out.push(`overlap: ${(e.textContent || e.tagName).trim().slice(0, 20)} / ${(f.textContent || f.tagName).trim().slice(0, 20)}`); }));
+        const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { if (!shown(n.parentElement) || n.parentElement.closest('textarea, input')) continue; for (const m of n.data.matchAll(/[\p{L}\p{N}'’·]{3,}/gu)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if ([...r.getClientRects()].filter(x => x.width > 0).length > 1) out.push('word split: ' + m[0]); } }
+      }
+      if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the screen'); return [...new Set(out)]; });
+    // Every card of a place in the step: fields of files/quick/items outside the panel, and the old list.
+    const twice = i => p.evaluate(i => ({ out: [...document.querySelectorAll(`[data-p^="files/quick/items/${i}/"], [data-qcard="files/quick/items/${i}"]`)].filter(e => !e.closest('.hb-side .hb-pan.sel')).length,
+      list: document.querySelectorAll('.edz details.cmi[data-open^="files/quick/items/"]').length, cards: document.querySelectorAll('[data-qcard]').length }), i);
+    // Added from the list: measured from just before the click until the panel is ready and the phone has the new card.
+    const addAndWatch = async (sel, find) => {
+      const y0 = await p.evaluate(() => scrollY); await watch(); await p.click(sel);
+      await p.waitForFunction(() => !!document.querySelector('.hb-side .hb-pan.sel [data-qcard]'), null, { timeout: 8000 }).catch(() => {});
+      await settle(p, 2600); await wired(); await settle(p, 400);
+      const { ys, h0 } = await watched(), i = now().files.quick.items.findIndex(find), card = i >= 0 ? now().files.quick.items[i] : null;
+      // moved: the scroll, less what the guide above grew by (what the host sees move); drift: the panel's top on screen once there.
+      const moved = Math.max(0, ...ys.map(([y, , h]) => Math.abs(y - y0 - (h - h0)))), grew = Math.round(Math.max(0, ...ys.map(x => Math.abs(x[2] - h0)))), tops = ys.map(x => x[1]).filter(x => x != null), drift = tops.length ? Math.max(...tops) - Math.min(...tops) : -1;
+      const top = await p.evaluate(() => { const e = document.querySelector('.hb-side .hb-pan.sel'); return e ? Math.round(e.getBoundingClientRect().top) : null; });
+      return { i, id: card && card.id, moved: Math.round(moved), grew, drift, top, frames: ys.length, card };
+    };
+    await p.goto('http://editor.test/#tiles'); await ready(p); const on = await wired(); await settle(p, 500); await p.evaluate(() => document.fonts.ready);
+    ok(`${tag}: the guide itself is the board (${small ? 'inside the step' : 'in the phone beside the step'})`, on);
+    if (!on) { ok(`${tag}: no page errors`, !errors.length, errors.join(' | ')); await ctx.close(); continue; }
+    ok(`${tag}: the step has no list of cards below the board`, (await twice(0)).list === 0 && !(await p.$('.edz .cm-list')));
+    // ---- A place of Eat and drink, added
+    if (small) { await p.click('.hb-toadd button'); await settle(p, 500); }
+    const rest = base.content.files.restaurants.items, k = rest.findIndex(r => r.id === 'locanda');
+    await p.click('[data-hbadd="restaurants"]'); await settle(p, 300);
+    await p.fill('#hbQ', 'Locanda'); await settle(p, 300);
+    const A = await addAndWatch(`#hbPl [data-hbpin="files/restaurants/items/${k}"]`, q => q.from === 'locanda');
+    ok(`${tag}: a place of Eat and drink added: its card is saved, its tile's panel opens with its size and its fields`, !!A.card && await p.$eval(PAN, (e, P) => !!e.querySelector(`[data-qcard="${P}"] [data-p="${P}/sub"]`) && (innerWidth < 700 ? !!document.querySelector('.hb-dock [data-hbsize="wide"]') : !!e.querySelector('[data-hbsize="wide"]')), `files/quick/items/${A.i}`).catch(() => false), JSON.stringify(A));
+    ok(`${tag}: adding it, the page does not move (at most 3 px over ${A.frames} frames, the guide above growing by ${A.grew} px), the panel does not jump (at most 3 px) and its top is on screen`, A.moved <= 3 && A.drift >= 0 && A.drift <= 3 && A.top != null && A.top >= 0 && A.top < H - 200, JSON.stringify({ ...A, card: undefined }));
+    const t1 = await twice(A.i);
+    ok(`${tag}: no second card of it anywhere in the step`, t1.out === 0 && t1.list === 0 && t1.cards === 1, JSON.stringify(t1));
+    let c = await clear(); ok(`${tag}: the panel of a listed place${small ? ' and its bar' : ''}: nothing overlaps, no word split, nothing wider than the screen`, !c.length, c.join('; '));
+    await p.$eval(PAN, e => e.scrollIntoView({ block: 'start' })); await settle(p, 300);
+    await p.screenshot({ path: join(SH, `listed-${W}-${lang}.png`) });
+    // Wide, then Half: the phone follows, the file says so.
+    const pre = small ? '#hbd' : '#hbs', id = A.card.id, sz = () => ((((now().files || {}).home || {}).area || []).concat((((now().files || {}).home || {}).house || [])).find(x => x.kind === 'highlight' && x.id === id) || {}).size;
+    await p.click(`${pre}_wide`); await settle(p, 1800); const w1 = await inPhone(id), s1 = sz();
+    await p.click(`${pre}_half`); await settle(p, 1800); const w2 = await inPhone(id), s2 = sz(), why = await p.$eval(`${small ? '.hb-dock' : PAN} .hb-why`, e => e.textContent).catch(() => '');
+    ok(`${tag}: Wide then Half: saved each time, the phone shows it wide, then half (or wide with the line that says why)`, s1 === 'wide' && w1 && w1.size === 'wide' && s2 === 'half' && w2 && (w2.size === 'half' || !!why), JSON.stringify({ s1, w1, s2, w2, why }));
+    // The line under the name, typed: the caret stays, the field does not move, the line is saved and shows in the phone.
+    const L = (now().site.languages || ['en'])[0];   // typed in the language the phone shows, the guide's first
+    if (await p.$('[data-cmlang]')) { await p.selectOption('[data-cmlang]', L); await settle(p, 600); }
+    if (small) { await p.click('.hb-dock [data-hbfields]'); await settle(p, 400); }
+    const SUB = `${PAN} [data-p="files/quick/items/${A.i}/sub"]`, LINE = 'Best pasta in town';
+    await p.$eval(SUB, e => { e.scrollIntoView({ block: 'center' }); e.focus(); e.select(); }); await p.keyboard.type(LINE, { delay: 15 });
+    const f0 = await p.evaluate(s => Math.round(document.querySelector(s).getBoundingClientRect().top), SUB);
+    await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
+    await settle(p, 2600); await wired(); await settle(p, 600);
+    const st = await p.evaluate(s => { const e = document.querySelector(s), a = document.activeElement; return { same: a === e, at: e.selectionStart, len: e.value.length, top: Math.round(e.getBoundingClientRect().top) }; }, SUB);
+    const sub = (now().files.quick.items[A.i].sub || {}), ph = await inPhone(id);
+    ok(`${tag}: the line typed in the panel is saved (${L}) and shows in the phone`, sub[L] === LINE && !!ph && ph.text.includes(LINE), JSON.stringify({ sub: sub[L], ph, L }));
+    ok(`${tag}: while it saves and the phone loads again, the field keeps the focus and the caret (2 before the end) and does not move (at most 3 px)`, st.same && st.at === st.len - 2 && Math.abs(st.top - f0) <= 3, JSON.stringify({ ...st, f0 }));
+    await p.$eval(SUB, e => e.blur());
+    // Remove (a place of a list: at once, it stays in Eat and drink).
+    await p.click(small ? '.hb-dock [data-hbdel]' : `${PAN} [data-hbdel]`); await settle(p, 2600); await wired(); await settle(p, 400);
+    ok(`${tag}: Remove takes it off Home and out of the cards, the place stays in Eat and drink, the panel closes`, !now().files.quick.items.some(q => q.id === id) && now().files.restaurants.items.some(r => r.id === 'locanda') && !(await inPhone(id)) && !(await p.$(PAN)));
+    // ---- "Another place", added
+    if (small) { await p.click('.hb-toadd button'); await settle(p, 500); }
+    await p.click('[data-hbadd="own"]'); await settle(p, 300);
+    const n0 = now().files.quick.items.length, B = await addAndWatch('[data-hbown="food"]', q => /^food-/.test(q.id) && !q.from);
+    const ownF = await p.$eval(`${PAN} [data-qcard="files/quick/items/${B.i}"]`, e => [...e.querySelectorAll('[data-p]')].map(x => x.dataset.p.split('/').slice(4).join('/'))).catch(() => []);
+    ok(`${tag}: "Another place" added: its tile's panel opens with its size and every field of the card (name, line, words, phone)`, !!B.card && now().files.quick.items.length === n0 + 1 && ['name', 'sub', 'what', 'phone'].every(x => ownF.includes(x)) && !!(await p.$(`${small ? '.hb-dock' : PAN} [data-hbsize="wide"]`)), JSON.stringify({ B: { ...B, card: undefined }, ownF }));
+    ok(`${tag}: adding it, the page does not move (at most 3 px, the guide above growing by ${B.grew} px), the panel does not jump (at most 3 px) and its top is on screen`, B.moved <= 3 && B.drift >= 0 && B.drift <= 3 && B.top != null && B.top >= 0 && B.top < H - 200, JSON.stringify({ ...B, card: undefined }));
+    const t2 = await twice(B.i); ok(`${tag}: no second card of "Another place" anywhere in the step`, t2.out === 0 && t2.list === 0 && t2.cards === 1, JSON.stringify(t2));
+    // Its name typed: the panel's title follows at once, the name is saved and shows in the phone.
+    const NAME = `[data-p="files/quick/items/${B.i}/name"]`;
+    await p.$eval(`${PAN} ${NAME}`, e => { e.scrollIntoView({ block: 'center' }); e.focus(); e.select(); }); await p.keyboard.type('Bar Nou', { delay: 15 });
+    const title = await p.$eval('#hbPanName', e => e.textContent.trim()).catch(() => '');
+    await settle(p, 2600); await wired(); await settle(p, 600);
+    const nm = now().files.quick.items[B.i].name || {}, ph2 = await inPhone(B.card.id), foc = await p.evaluate(s => document.activeElement === document.querySelector(s), `${PAN} ${NAME}`);
+    ok(`${tag}: its name typed: the panel's title follows, it is saved and shows in the phone, the field keeps the focus`, title === 'Bar Nou' && Object.values(nm).includes('Bar Nou') && !!ph2 && ph2.text.includes('Bar Nou') && foc, JSON.stringify({ title, nm, ph2, foc }));
+    await p.$eval(`${PAN} ${NAME}`, e => e.blur()); await settle(p, 200);
+    c = await clear(); ok(`${tag}: the panel of "Another place"${small ? ' and its bar' : ''}: nothing overlaps, no word split, nothing wider than the screen`, !c.length, c.join('; '));
+    await p.$eval(PAN, e => e.scrollIntoView({ block: 'start' })); await settle(p, 300);
+    await p.screenshot({ path: join(SH, `own-${W}-${lang}.png`) });
+    if (small) {
+      // The bar's "Edit its words" brings the panel into view, its top under the top of the screen, the fields above the bar.
+      await p.evaluate(() => scrollTo(0, 0)); await settle(p, 200); await p.click('.hb-dock [data-hbfields]'); await settle(p, 400);
+      const v = await p.evaluate(() => { const e = document.querySelector('.hb-side .hb-pan.sel'), d = document.querySelector('.hb-dock'), f = e && e.querySelector('[data-qcard] [data-p]'); return { top: e ? Math.round(e.getBoundingClientRect().top) : null, field: f ? Math.round(f.getBoundingClientRect().bottom) : null, bar: d ? Math.round(d.getBoundingClientRect().top) : null }; });
+      ok(`${tag}: in its bar, "Edit its words" brings the panel into view with its first field above the bar`, v.top != null && v.top >= 0 && v.top <= 20 && v.field != null && v.field < v.bar, JSON.stringify(v));
+      await p.screenshot({ path: join(SH, `own-bar-${W}-${lang}.png`) });
+    }
+    // Remove: a card of the host's own words, after "Sure? Tap again".
+    const del = small ? '.hb-dock [data-hbdel]' : `${PAN} [data-hbdel]`;
+    await p.click(del); await settle(p, 200); const asked = now().files.quick.items.some(q => q.id === B.card.id); await p.click(del); await settle(p, 2600); await wired(); await settle(p, 400);
+    ok(`${tag}: Remove, "Another place": asks once more, then it leaves Home and the guide`, asked && !now().files.quick.items.some(q => q.id === B.card.id) && !(await inPhone(B.card.id)));
+    // A section's tile: its panel as before (its sizes, Position, no fields), on a phone its bar only.
+    const sec = await p.evaluate(fid => { try { const e = document.getElementById(fid).contentDocument.querySelector('#view > .wrap:not(.hb-ghost) .gt[data-k="markets"]') || document.getElementById(fid).contentDocument.querySelector('#view > .wrap:not(.hb-ghost) .gt[data-k]:not([data-k="map"]):not([data-k="garbage"])'); return e && e.dataset.k; } catch (e) { return null; } }, frameId);
+    await p.evaluate(([fid, k]) => { const d = document.getElementById(fid).contentDocument, e = d.querySelector(`#view > .wrap:not(.hb-ghost) .gt[data-k="${k}"]`); e.scrollIntoView({ block: 'center' }); e.click(); }, [frameId, sec]); await settle(p, 500);
+    const sp = await p.evaluate(() => { const e = document.querySelector('.hb-side .hb-pan.sel'), d = document.querySelector('.hb-dock'), vis = x => !!x && x.getClientRects().length > 0;
+      return { panel: vis(e), sizes: e ? e.querySelectorAll('[data-hbsize]').length : 0, fields: e ? e.querySelectorAll('[data-qcard], [data-p]').length : -1, earlier: !!(e && e.querySelector('#hbEarlier')), bar: vis(d) }; });
+    ok(`${tag}: a section's tile (${sec}) keeps its ${small ? 'bar, and no side panel' : 'panel: sizes, Position, no fields, no bar'}`, !!sec && sp.fields === 0 && (small ? sp.bar && !sp.panel : sp.panel && sp.sizes > 0 && sp.earlier && !sp.bar), JSON.stringify(sp));
     ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }

@@ -113,12 +113,20 @@ function hbPlan(R, C) {
 
 /* --- The selected tile: its panel (desktop) and its bar (phone) --- */
 function hbSel(R) {
-  const all = hbItems(R), x = all.find(y => FR.keyOf(y) === HB.sel); if (!x) return null;
+  const all = hbItems(R), x = all.find(y => FR.keyOf(y) === HB.sel); if (!x) return hbSelHidden();
   const vis = hbVis(R, x.g), i = vis.indexOf(HB.sel), th = FR.thing(x, hbGuide());
   const pick = (hbPicks()[x.g].find(y => FR.keyOf(y) === HB.sel) || x).size;
   const step = x.kind === 'section' && cmSteps().find(m => m.sec === x.id);
   const long = x.kind === 'highlight' && (hbGuide().highlights.find(q => q.id === x.id) || {}).long;
   return { x, i, n: vis.length, sizes: th ? th.sizes : [x.size], pick, why: hbWhy(pick, x.size, long), name: hbName(x), card: x.kind === 'highlight' ? hbCard(x.id) : null, step, events: hbKind(x) === 'events' };
+}
+// A card of the host's that Home does not show now (closed for the season and opening in more than 30 days, or the cards
+// hidden in an older guide, hbStepHTML): chosen from its name under the step, its panel holds its fields and Remove, no size
+// or position (it has no tile to size or move).
+function hbSelHidden() {
+  const m = /^highlight:(.+)$/.exec(HB.sel || ''); if (!m) return null;
+  const c = hbCard(m[1]); if (!c.q) return null;
+  return { x: { kind: 'highlight', id: m[1], size: 'half' }, hidden: true, i: 0, n: 0, sizes: [], pick: 'half', why: '', name: c.name, card: c, step: null, events: false };
 }
 // The forms a tile is offered in (the arranger's rule 13: fixed forms, never a free size), each as a small picture of the
 // tile itself in the guide's colours, in the two columns of Home.
@@ -130,22 +138,42 @@ function hbMini(x, C) {
 const hbSizes = (s, pre, C = hbTok()) => s.sizes.length > 1
   ? `<div class="hb-size" role="group" aria-label="Size" style="--n:${s.sizes.length}">${HB_SIZES.filter(([k]) => s.sizes.includes(k)).map(([k, n]) => `<button type="button" id="${pre}_${k}" data-hbsize="${k}" aria-pressed="${s.pick === k}"><span class="hb-mini ${k}" aria-hidden="true">${hbMini(s.x, C)}<b></b><b></b>${k === 'half' ? '<b></b>' : ''}</span>${n}</button>`).join('')}</div>`
   : `<p class="hb-one">${esc(HB_ONE[hbKind(s.x)] || 'Always wide: a bar across the page.')}</p>`;
-const hbWordsBtn = s => s.card.tr ? `<a class="btn small" href="#transport">Edit its words</a>` : `<button class="btn small" type="button" data-hbwords="${esc(s.x.id)}">Edit its words</button>`;
+// Getting around's card: its words are Getting around's, edited in that step.
+const hbWordsBtn = () => `<a class="btn small" href="#transport">Edit its words</a>`;
+// A place on Home (a card of the host's, not Getting around's) has one card, this panel, where the host already is (Yohann,
+// 8 Dec 2026, his points 19 and 20: "Once the place is added, looks like you can't resize it to make it half or a full
+// width"; "Why not just add it where it's going to be so that we don't have these jumps up and down?"): its name, How it
+// looks, its own fields (editor.js qfFields: for a place of the host's lists its line and icon and a link to the place, for
+// "Another place" every field), Position, Remove. On a phone the size, the arrows and Remove are in its bar (hbDock) and the
+// panel holds the fields (.hb-ctl hidden there).
+const hbOwnCard = s => !!(s.card && s.card.q);
 function hbPanel(s) {
-  const acts = [s.step ? `<a class="btn small" href="#${s.step.id}">Edit this section</a>` : '', s.card ? hbWordsBtn(s) : '',
+  const own = hbOwnCard(s), meta = own ? qfMeta(s.card.q) : '';
+  const acts = [s.step ? `<a class="btn small" href="#${s.step.id}">Edit this section</a>` : '', s.card && !own ? hbWordsBtn(s) : '',
     `<button class="btn small" type="button" data-hbdel="${esc(FR.keyOf(s.x))}">Remove from the home page</button>`].filter(Boolean).join('');
-  return `<div class="hb-pan sel" role="region" aria-labelledby="hbPanName"><h3 id="hbPanName"${s.card ? ' translate="no"' : ''}>${esc(s.name)}</h3><p>${esc(hbSays(s.x))}</p>
-    <span class="hb-l">How it looks</span>${hbSizes(s, 'hbs')}${s.why ? `<p class="hb-why">${esc(s.why)}</p>` : ''}
-    <span class="hb-l">Position</span><div class="hb-mv"><button type="button" id="hbEarlier" data-hbmove="-1" aria-label="Move earlier"${s.i ? '' : ' disabled'}>↑ Earlier</button><button type="button" id="hbLater" data-hbmove="1" aria-label="Move later"${s.i < s.n - 1 ? '' : ' disabled'}>↓ Later</button></div>
-    ${acts ? `<div class="hb-acts">${acts}</div>` : ''}${hbOffLine(s)}</div>`;
+  const size = s.hidden ? '' : `<div class="hb-ctl"><span class="hb-l">How it looks</span>${hbSizes(s, 'hbs')}${s.why ? `<p class="hb-why">${esc(s.why)}</p>` : ''}</div>`;
+  const pos = s.hidden ? '' : `<div class="hb-ctl"><span class="hb-l">Position</span><div class="hb-mv"><button type="button" id="hbEarlier" data-hbmove="-1" aria-label="Move earlier"${s.i ? '' : ' disabled'}>↑ Earlier</button><button type="button" id="hbLater" data-hbmove="1" aria-label="Move later"${s.i < s.n - 1 ? '' : ' disabled'}>↓ Later</button></div></div>`;
+  return `<div class="hb-pan sel${own ? ' hb-pcard' : ''}" role="region" aria-labelledby="hbPanName"><h3 id="hbPanName" tabindex="-1"${s.card ? ' translate="no"' : ''}>${esc(s.name)}</h3><p>${esc(s.hidden ? 'Not on your home page now.' : hbSays(s.x))}</p>${meta ? `<p class="hb-meta">${esc(meta)}</p>` : ''}
+    ${size}${own ? qfFields(s.card.i) : ''}${pos}
+    ${acts ? `<div class="hb-acts hb-ctl">${acts}</div>` : ''}${hbOffLine(s)}</div>`;
 }
 // Home is the only way into a section: taking its tile off switches the section off for guests (Yohann agreed, 7 Dec
 // 2026), and one line says so before the tap. Local events keep their place in What's on, a card its place in its list.
 const hbOffLine = s => s.card || s.events ? '' : `<p class="hb-one hb-offl">${s.x.kind === 'map' ? 'Guests will no longer see the map. You can add it back below.' : 'Guests will no longer see this section. You can add it back below.'}</p>`;
+// A card's "Edit its words" brings its panel, with the fields, into view above the bar (hbFields); Getting around's card
+// keeps its link to the step Getting around.
 function hbDock(s) {
-  const acts = [s.card ? hbWordsBtn(s) : '', `<button class="btn small" type="button" data-hbdel="${esc(FR.keyOf(s.x))}">Remove</button>`, !s.card && s.step ? `<a class="btn small" href="#${s.step.id}">Edit this section</a>` : ''].filter(Boolean).join('');
-  return `<div class="hb-dock" role="region" aria-labelledby="hbDockName"><div class="hb-dr"><b id="hbDockName"${s.card ? ' translate="no"' : ''}>${esc(s.name)}</b><button class="ar" type="button" id="hbdEarlier" data-hbmove="-1" aria-label="Move earlier"${s.i ? '' : ' disabled'}>↑</button><button class="ar" type="button" id="hbdLater" data-hbmove="1" aria-label="Move later"${s.i < s.n - 1 ? '' : ' disabled'}>↓</button></div>
-    ${hbSizes(s, 'hbd')}${s.why ? `<p class="hb-why">${esc(s.why)}</p>` : ''}${acts ? `<div class="hb-acts">${acts}</div>` : ''}${hbOffLine(s)}</div>`;
+  const own = hbOwnCard(s), words = !s.card ? '' : own ? `<button class="btn small" type="button" data-hbfields>Edit its words</button>` : hbWordsBtn(s);
+  const acts = [words, `<button class="btn small" type="button" data-hbdel="${esc(FR.keyOf(s.x))}">Remove</button>`, !s.card && s.step ? `<a class="btn small" href="#${s.step.id}">Edit this section</a>` : ''].filter(Boolean).join('');
+  const arrows = s.hidden ? '' : `<button class="ar" type="button" id="hbdEarlier" data-hbmove="-1" aria-label="Move earlier"${s.i ? '' : ' disabled'}>↑</button><button class="ar" type="button" id="hbdLater" data-hbmove="1" aria-label="Move later"${s.i < s.n - 1 ? '' : ' disabled'}>↓</button>`;
+  return `<div class="hb-dock" role="region" aria-labelledby="hbDockName"><div class="hb-dr"><b id="hbDockName"${s.card ? ' translate="no"' : ''}>${esc(s.name)}</b>${arrows}</div>
+    ${s.hidden ? `<p class="hb-one">${esc('Not on your home page now.')}</p>` : hbSizes(s, 'hbd')}${s.why ? `<p class="hb-why">${esc(s.why)}</p>` : ''}${acts ? `<div class="hb-acts">${acts}</div>` : ''}${hbOffLine(s)}</div>`;
+}
+// The panel brought into view from the bar, its top under the top of the screen: the fields are above the bar.
+function hbFields() {
+  const pan = document.querySelector('.hb-side .hb-pan.sel'); if (!pan) return;
+  scrollTo(scrollX, Math.max(0, pan.getBoundingClientRect().top + scrollY - 12));
+  const h = document.getElementById('hbPanName'); if (h) h.focus({ preventScroll: true });
 }
 
 /* --- Add to your home page: only what the guide really has and Home does not show yet --- */
@@ -197,22 +225,43 @@ function hbBox() {
 }
 function hbStepHTML() {
   const items = ((edF().quick || {}).items) || [], off = items.length && ((edC().site || {}).modules || {}).quick === false;
+  hbFromOpen(items);
   setTimeout(hbAfter, 0);
-  // The cards were once a section a host could switch off in Guide sections (until 21 Nov 2026): a guide that has them off
-  // keeps them hidden, and says so here, with the way back.
+  // A place on Home is edited in its tile's panel only (hbPanel; until 8 Dec 2026 a list "Places on your home page" under the
+  // step held a second card of each). The cards Home does not show now are named here, each opening its panel: the cards
+  // switched off in an older guide (the cards were once a section a host could switch off in Guide sections, until 21 Nov
+  // 2026: such a guide keeps them hidden, and says so here, with the way back), and the cards closed for the season.
+  const now = new Date(), asleep = off ? [] : items.filter(q => hiddenOn(q, PL_SK, now));
+  const names = L => `<span class="hb-asl">${L.map(q => `<button type="button" class="hb-link" data-hbk="highlight:${esc(q.id)}" translate="no">${esc(cName(q))}</button>`).join('')}</span>`;
   return `<div id="hbBox">${hbBox()}</div>
-    ${off ? `<p class="hint hb-off"><span>The places below are hidden from your home page.</span> <button type="button" class="hb-link" data-hbshow>Show them again</button></p>` : ''}
-    ${items.length ? `<h3 class="cm-h">Places on your home page</h3><div class="cm-list">${items.map((it, i) => cItem('files/quick/items', it, i, 'tile')).join('')}</div>` : ''}
+    ${off ? `<p class="hint hb-off"><span>The places below are hidden from your home page.</span> <button type="button" class="hb-link" data-hbshow>Show them again</button>${names(items)}</p>` : ''}
+    ${asleep.length ? `<p class="hint hb-off"><span>Closed for the season: back on your home page 30 days before they open.</span>${names(asleep)}</p>` : ''}
     <p class="hint">Taxis, train stations and bus stops go in <a href="#transport">Getting around</a>, which can have its own tile here.</p><div id="hbPad" aria-hidden="true"></div>`;
+}
+// A card asked for by its path (one just made, editor.js edAddTile, or opened from elsewhere, CM.open): its tile chosen, its
+// panel open. Coming to the step while a card still waits for its name ("Needs you"): that card's panel.
+function hbFromOpen(items) {
+  for (const k of [...CM.open]) { const m = /^files\/quick\/items\/(\d+)$/.exec(k); if (!m) continue; CM.open.delete(k); const q = items[+m[1]]; if (q) { HB.sel = 'highlight:' + q.id; HB.add = null; } }
+  if (!HB.sel && lastRoute !== 'tiles') { const h = edF().house || {}, q = items.find(x => cmNoName(x) && !cmUntouched(x, h)); if (q) HB.sel = 'highlight:' + q.id; }
+}
+// What drawing the step again gives back: the field being typed in (by its id) with its caret and its own scroll, and the
+// page where it was, so that nothing moves under the host's eyes or cursor.
+function hbKeep() {
+  const ae = document.activeElement, id = ae && ae !== document.body && ae.id, y = scrollY; let a = null, b = null, st = 0;
+  try { a = ae.selectionStart; b = ae.selectionEnd; st = ae.scrollTop; } catch (e) { /* not a text field */ }
+  return () => {
+    if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); try { if (a != null) el.setSelectionRange(a, b); el.scrollTop = st; } catch (e) { /* not a text field */ } } }
+    if (Math.abs(scrollY - y) > 0.5) scrollTo(scrollX, y);
+  };
 }
 // The board and its panels drawn again in place (a selection, a search), the rest of the page as it is.
 function hbRedraw() {
   const b = document.getElementById('hbBox'); if (!b) return;
-  const fid = document.activeElement && document.activeElement.id;
+  const back = hbKeep();
   const tmp = document.createElement('div'); tmp.innerHTML = hbBox();
   const keep = HBP.drawn === 'inline' && b.querySelector('#hbInl'), kn = keep && keep.querySelector('iframe') && tmp.querySelector('#hbInl');
   if (!kn || !hbSwapAround(b, tmp, keep, kn)) b.replaceChildren(...tmp.childNodes);
-  if (fid) { const el = document.getElementById(fid); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
+  back();
   hbAfter();
 }
 // A part of the page drawn again around one node that stays where it is (the guide's frame: taken out of the page and put
@@ -285,8 +334,13 @@ function hbRemove(btn) {
   } else hbWrite(P => { for (const g of FR.GROUPS) P[g] = P[g].filter(y => FR.keyOf(y) !== key); });
   HB.sel = null; hbDone();
 }
-function hbAddDone(key) { HB.add = null; HB.q = ''; HB.sel = key; HB.scroll = true; hbDone(); }
+// Something added: chosen, its panel opens at the top of the step where the host is, and the page does not move (Yohann, 8
+// Dec 2026, his point 20: "Why not just add it where it's going to be so that we don't have these jumps up and down?").
+// Only the phone beside the step scrolls itself to the new tile.
+function hbAddDone(key) { HB.add = null; HB.q = ''; HB.sel = key; HB.scroll = hbBoard() === 'side'; hbDone(); }
 document.addEventListener('input', e => {
+  // A card's name typed in its panel: the panel's title and its bar follow at once.
+  if (CM.on && /^files\/quick\/items\/\d+\/name$/.test((e.target.dataset || {}).p || '') && e.target.closest('.hb-pan.sel')) { const v = e.target.value.trim(); if (v) for (const id of ['hbPanName', 'hbDockName']) { const h = document.getElementById(id); if (h) h.textContent = v; } }
   if (!CM.on || e.target.id !== 'hbQ') return;
   HB.q = e.target.value; const o = hbOffers(hbView()).find(x => x.k === HB.add), l = document.getElementById('hbPl'); if (o && l) l.innerHTML = hbPickList(o);
 });
@@ -294,14 +348,14 @@ document.addEventListener('click', e => {
   if (!CM.on || route() !== 'tiles') return;
   if (HBD.noClick && e.target.closest && e.target.closest('.hb-plan')) { HBD.noClick = false; e.preventDefault(); e.stopPropagation(); return; }
   if (e.target.closest && e.target.closest('[data-hbtoadd]')) { const a = document.querySelector('.hb-addp'); if (HB.sel) { HB.sel = null; hbRedraw(); } if (a) scrollTo(0, Math.max(0, a.getBoundingClientRect().top + scrollY - 12)); return; }
-  const t = e.target.closest && e.target.closest('[data-hbk],[data-hbsize],[data-hbmove],[data-hbadd],[data-hbpin],[data-hbown],[data-hbdel],[data-hbwords],[data-hbreset],[data-hbshow]');
+  const t = e.target.closest && e.target.closest('[data-hbk],[data-hbsize],[data-hbmove],[data-hbadd],[data-hbpin],[data-hbown],[data-hbdel],[data-hbfields],[data-hbreset],[data-hbshow]');
   if (!t) { if (HB.sel && !(e.target.closest && e.target.closest('.hb-plan, .hb-dock, .hb-side'))) { HB.sel = null; hbRedraw(); } return; }
   const d = t.dataset;
-  if (d.hbk) return hbSelect(d.hbk);
+  if (d.hbk) { hbSelect(d.hbk); if (t.closest('.hb-asl')) hbFields(); return; }   // a card Home does not show now, named under the step: its panel in view
   if (d.hbsize) return hbSize(d.hbsize);
   if (d.hbmove) return hbMove(+d.hbmove);
   if (d.hbdel) return hbRemove(t);
-  if (d.hbwords) { const c = hbCard(d.hbwords); if (!c.q) return; const p = 'files/quick/items/' + c.i; CM.open.add(p); HB.sel = null; render();   /* the tile let go: on a phone its bar would cover the card */ const el = document.querySelector(`details.cmi[data-open="${CSS.escape(p)}"]`); if (el) el.scrollIntoView({ block: 'start' }); return; }
+  if (d.hbfields !== undefined) return hbFields();
   if (d.hbadd) {
     const o = hbOffers(hbView()).find(x => x.k === d.hbadd); if (!o) return;
     if (o.sec) {
@@ -445,13 +499,19 @@ function hbInlOn() {
   }
   hbInlFit();
 }
+// The guide grows or shrinks (a card added, a longer line) while the host works below it, in a card's panel: what is below
+// stays where it is on screen and the page scrolls by the difference (the browser's own scroll anchoring is off in this step,
+// html:has(#hbInl), so that it is done once and always the same way). Above a third of the screen the host is looking at the guide:
+// nothing is corrected.
 function hbInlFit() {
   const h = document.getElementById('hbInl'), f = h && h.querySelector('iframe'); if (!f || !h.clientWidth) return;
   const k = h.clientWidth / PHONE_W; let H = HBP.inlH || Math.round(620 / k);
   if (HBP.on && HBP.f === f) try {
     const b = HBP.d.body.getBoundingClientRect().height; if (b > 100) H = Math.ceil(b);
   } catch (e) { /* the page is gone */ }
+  const side = h.getBoundingClientRect().bottom < innerHeight / 3 && document.querySelector('.hb-side'), a0 = side ? side.getBoundingClientRect().top : 0;
   HBP.k = k; HBP.inlH = H; f.style.height = H + 'px'; f.style.transform = `scale(${k})`; h.style.height = Math.ceil(H * k) + 'px';
+  if (side) { const d = side.getBoundingClientRect().top - a0; if (Math.abs(d) > 0.5) scrollBy(0, d); }
 }
 // What of the screen is free for the guide inside the step: under the top, above the step bar.
 const hbInlRoom = () => { const nb = document.getElementById('navbar'), r = nb && !nb.hidden ? nb.getBoundingClientRect() : null; return [0, r && r.height && r.top > innerHeight / 2 ? r.top : innerHeight]; };
@@ -633,19 +693,19 @@ function hbpDrop() {
 // moved would jump. Without the phone as board, the page is simply drawn again.
 function hbStepAgain() {
   const main = document.getElementById('main'), os = main && main.querySelector(':scope > .split.has-phone'), bd = hbBoard(), q = bd === 'side' ? ':scope > .side-phone' : '#hbInl', keep = os && bd && os.querySelector(q);
-  if (!HBP.on || !keep || !keep.querySelector('iframe')) return render();
-  const ae = document.activeElement, fid = ae && ae.id;
+  const back = hbKeep();
+  if (!HBP.on || !keep || !keep.querySelector('iframe')) { render(); return back(); }
   const tmp = document.createElement('template'); tmp.innerHTML = cmPageHTML(route());
   const ns = tmp.content.children.length === 1 && tmp.content.firstElementChild, kn = ns && ns.matches('.split.has-phone') && ns.querySelector(q);
-  if (!kn || !hbSwapAround(os, ns, keep, kn)) return render();
-  refreshNav(); fixRail();
-  if (fid) { const el = document.getElementById(fid); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
+  if (!kn || !hbSwapAround(os, ns, keep, kn)) { render(); return back(); }
+  refreshNav(); fixRail(); back();
 }
 
 (function () {
   const st = document.createElement('style');
   st.textContent = `.hb{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:26px;align-items:start}
 .hb-hint{margin:0 0 12px}
+html:has(#hbInl){overflow-anchor:none}
 .hb.on-phone{grid-template-columns:minmax(0,1fr)}
 .hb-inl{position:relative;overflow:hidden;border-radius:22px;border:2px solid var(--line);background:var(--sunk);width:100%;max-width:394px;justify-self:center}
 .hb-inl iframe{display:block;border:0;width:390px;max-width:none;transform-origin:0 0;pointer-events:none;opacity:0}
@@ -677,7 +737,12 @@ body.hb-inl-drag .hb-dock{visibility:hidden}
 body.hb-dragging,body.hb-dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .hb-side{display:flex;flex-direction:column;gap:16px;min-width:0}
 .hb-pan{border:2px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--surface);display:flex;flex-direction:column;gap:10px;min-width:0}
-.hb-pan h3{margin:0;font-size:20px;line-height:1.2;overflow-wrap:break-word}.hb-pan>p{margin:0;font-size:14.5px;line-height:1.35;color:var(--muted)}
+.hb-pan h3{margin:0;font-size:20px;line-height:1.2;overflow-wrap:break-word}.hb-pan h3:focus{outline:0}
+.hb-ctl{display:flex;flex-direction:column;gap:10px;min-width:0}
+.hb-card{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0 18px;margin:2px 0;min-width:0}
+.hb-card .qf-go{margin:0}
+.hb-pan>p.hb-meta{margin-top:-6px;font-size:13.5px}
+.hb-asl{flex-basis:100%;display:flex;flex-wrap:wrap;column-gap:16px}.hb-pan>p{margin:0;font-size:14.5px;line-height:1.35;color:var(--muted)}
 .hb-l{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:2px}
 .hb-size{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
 .hb-size button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;min-height:44px;border:2px solid var(--line);border-radius:12px;background:var(--surface);font-family:inherit;font-weight:600;font-size:13.5px;line-height:1.1;color:var(--ink);cursor:pointer;min-width:0}
@@ -715,6 +780,8 @@ body.hb-dragging,body.hb-dragging *{cursor:grabbing!important;user-select:none!i
 .hb-foot{margin:0}.hb-link{border:0;background:none;padding:6px 0;font:inherit;font-size:14.5px;color:var(--ink);text-decoration:underline;cursor:pointer;text-align:left;min-height:44px}
 .hb-dock{display:none}
 @media ${HB_PHONE}{.hb{grid-template-columns:minmax(0,1fr);gap:16px}.hb-side .hb-pan.sel{display:none}.hb-toadd{display:block}
+ .hb-side .hb-pan.sel.hb-pcard{display:flex;padding:14px 12px}.hb-pcard .hb-ctl{display:none}.hb-pcard .hb-card{border-bottom:0;padding-bottom:4px}
+ body:has(.hb-pcard .hb-card :focus) .hb-dock{visibility:hidden}
  .hb-dock{display:flex;position:fixed;left:10px;right:10px;bottom:84px;z-index:60;background:var(--surface);border:2px solid var(--night);border-radius:18px;padding:10px 12px;flex-direction:column;gap:8px;box-shadow:0 10px 26px rgba(0,0,0,.22);max-width:520px;margin:0 auto}
  .hb-dr{display:flex;align-items:center;gap:8px}.hb-dr b{font-size:16px;flex:1;min-width:0;overflow-wrap:break-word}
  .hb-dock .hb-size button{padding:8px 2px 7px}

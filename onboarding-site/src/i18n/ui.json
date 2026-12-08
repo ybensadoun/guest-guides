@@ -10151,7 +10151,7 @@
 "Another card is shown first there now. Switching this on puts this one in its place.": {
 "ca": "Ara s’hi mostra primer una altra targeta. Si ho actives, aquesta en pren el lloc.",
 "es": "Ahora se muestra primero otra tarjeta. Si lo activas, esta ocupa su lugar.",
-"fr": "Une autre fiche y est en tête pour l’instant. Si vous activez ceci, celle-ci prend sa place."
+"fr": "Une autre fiche y est en tête pour l’instant. Si vous activez ceci, cette fiche prend sa place."
 },
 "shown first in {x}": {
 "ca": "primer a {x}",
@@ -10702,5 +10702,15 @@
 "ca": "Mou els botons, posa primer un lloc preferit.",
 "es": "Mueve los botones, pon primero un sitio favorito.",
 "fr": "Déplacez les vignettes, mettez un lieu favori en premier."
+},
+"Not on your home page now.": {
+"ca": "Ara no és a la teva pàgina d’inici.",
+"es": "Ahora no está en tu página de inicio.",
+"fr": "Elle n’est pas sur votre page d’accueil pour l’instant."
+},
+"Closed for the season: back on your home page 30 days before they open.": {
+"ca": "Tancats per temporada: tornen a la teva pàgina d’inici 30 dies abans d’obrir.",
+"es": "Cerrados por temporada: vuelven a tu página de inicio 30 días antes de abrir.",
+"fr": "Fermés pour la saison : de retour sur votre page d’accueil 30 jours avant leur ouverture."
 }
 }

@@ -154,7 +154,6 @@ const cLabel = k => C_LBL[k] || k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, 
 const cName = it => edShown(it.name) || edShown(it.title) || edShown(it.where) || (it.id && !String(it.id).startsWith('custom-') ? it.id : 'New');
 function cItem(base, it, i, what) {
   if (PL_SEC[base]) return cPlace(base, it, i);
-  if (base === QF) return cTile(base, it, i);   // a card of the home page
   if (what === 'contact') return cContact(base, it, i);
   if (base === MK_PATH) return cMarket(base, it, i);
   const p = `${base}/${i}`, ord = k => { const n = C_ORDER.indexOf(k); return n < 0 ? 99 : n; };
@@ -1848,17 +1847,27 @@ function qfTidy() {
   const ids = new Set(((((edC().files || {}).quick || {}).items) || []).map(q => q.id));
   for (const r of ((((edC().files || {}).sections || {}).sections) || [])) if (r && r.highlight && !ids.has(r.highlight)) delete r.highlight;
 }
-function cTile(base, it, i) {
-  const src = qfSource(it); if (src) return cTileListed(base, it, i, src);
-  const p = `${base}/${i}`, str = x => (x == null || typeof x === 'object' ? '' : String(x)), has = k => k in it, lab = cmId(p + '/iconlab');
+// A card of Home's fields, drawn in its tile's panel in the step Home page (board.js hbPanel): the one card of a place on Home
+// (Yohann, 8 Dec 2026, his points 19 and 20: "Once the place is added, looks like you can't resize it to make it half or a
+// full width"; "Why not just add it where it's going to be so that we don't have these jumps up and down?"). Its size, its
+// position and Remove are the panel's own; until then a second card of the same place stood in a list under the step.
+// i: the card's place in files/quick/items. A place of the host's lists gets only what is Home's own (qfListedFields).
+// Under the panel's title, as the card's row in a list said it: how far it is, the lists that show it first.
+const qfMeta = it => [cKm(it), ...(((edF().sections || {}).sections) || []).filter(r => r.highlight === it.id && QF_FIRST[r.id]).map(r => `shown first in ${(ED_SEC[r.id] || [])[0] || (CSTEPS.find(m => m.sec === r.id) || {}).title || r.id}`)].filter(Boolean).join(' · ');
+function qfFields(i) {
+  const it = ((((edC().files || {}).quick || {}).items) || [])[i]; if (!it) return '';
+  const src = qfSource(it), p = `${QF}/${i}`;
+  return `<div class="hb-card" data-qcard="${esc(p)}">${src ? qfListedFields(p, it, src) : qfOwnFields(p, it)}</div>`;
+}
+// "Another place", a card of the host's own words: every field (highlights rule 15).
+function qfOwnFields(p, it) {
+  const str = x => (x == null || typeof x === 'object' ? '' : String(x)), has = k => k in it, lab = cmId(p + '/iconlab');
   const { find, pin } = cWhere(p, it), key = ENG_QI.key(it), icons = Object.fromEntries(QF_ICONS.map(k => [k, ENG_QI.svg(k)]));
   const where = 'lat' in it ? find + pin : '';
-  const firstOn = (((edF().sections || {}).sections) || []).filter(r => r.highlight === it.id && QF_FIRST[r.id]).map(r => (ED_SEC[r.id] || [])[0] || (CSTEPS.find(m => m.sec === r.id) || {}).title || r.id);
-  const meta = [cKm(it), ...firstOn.map(n => `shown first in ${n}`)].filter(Boolean).join(' · ');
   const alt = has('alt') ? `<div class="f full"><span class="lab">Other numbers</span>${(it.alt || []).map((a, j) => `<div class="cm-dayrow"><div class="grid" style="flex:1">${cf('Name', `${p}/alt/${j}/name`, a.name, { i18n: true, half: true })}${cf('Phone', `${p}/alt/${j}/phone`, a.phone || '', { type: 'tel', half: true })}</div><button class="cm-x" type="button" data-cdel="${p}/alt/${j}" data-now="1" aria-label="Remove this number">×</button></div>`).join('')}
       <button class="btn small cm-add" type="button" data-addalt="${p}/alt">+ Add another number</button></div>` : '';
   const more = QF_MORE.filter(([k]) => !has(k));
-  return cCard(p, cName(it), meta, `<div class="grid">
+  return `<div class="grid">
     ${cf('Name', `${p}/name`, it.name, { i18n: true, attrs: ' data-i18nfill' })}
     ${cf('Line under the name', `${p}/sub`, it.sub, { i18n: true, long: true, rows: 2, hint: 'On the card. A new line starts where you press Enter.' })}
     <div class="f full"><span class="lab" id="${lab}">Icon</span>${cIconPick(p + '/icon', icons, key, qfCol(it), QF_ICON_NAME, lab)}</div>
@@ -1873,29 +1882,25 @@ function cTile(base, it, i) {
     ${cSchedule(`${p}/schedule`, Array.isArray(it.schedule) ? it.schedule : [])}
     ${has('price') ? cf('Price (€)', `${p}/price`, str(it.price), { half: true, ph: '5-10' }) : ''}${has('priceNote') ? cf('About the price', `${p}/priceNote`, it.priceNote, { i18n: true, long: true, rows: 2 }) : ''}
     ${alt}
-    ${more.length ? `<div class="f full"><span class="lab">Add</span><div class="qf-more">${more.map(([k, n]) => `<button class="btn small" type="button" data-qfadd="${p}" data-k="${k}"><span aria-hidden="true">+ </span>${esc(n)}</button>`).join('')}</div></div>` : ''}</div>
-    <div><button class="btn small danger" type="button" data-cdel="${p}">Delete this tile</button></div>`, null, qfDot(it));
+    ${more.length ? `<div class="f full"><span class="lab">Add</span><div class="qf-more">${more.map(([k, n]) => `<button class="btn small" type="button" data-qfadd="${p}" data-k="${k}"><span aria-hidden="true">+ </span>${esc(n)}</button>`).join('')}</div></div>` : ''}</div>`;
 }
 // A card for a place already in one of the host's lists (Yohann, 8 Dec 2026, his point 17: "There is way too much
 // information here. I mean, I'm just selecting a place that I had already selected where the hours and everything should
 // already be done. And I'm just selecting a text that I'm going to put on the home screen."): only what is Home's own, the
-// line under the name (and the icon, which the card on Home shows), with the place's name as the card's title and one
+// line under the name (and the icon, which the card on Home shows), with the place's name as the panel's title and one
 // quiet link to the place's own card in its list. Its hours, kind, words and position are the place's, edited there and
 // copied to the card at the next save (qfSync): the card keeps the shape it always had (engine/src/modules/highlights).
-// "Show it first in ..." is a list's choice: shown only while it is on, to switch it off. "Another place" (in no list)
-// keeps the full card (cTile).
-function cTileListed(base, it, i, src) {
-  const p = `${base}/${i}`, lab = cmId(p + '/iconlab'), key = ENG_QI.key(it), icons = Object.fromEntries(QF_ICONS.map(k => [k, ENG_QI.svg(k)]));
+// "Show it first in ..." is a list's choice: shown only while it is on, to switch it off.
+function qfListedFields(p, it, src) {
+  const lab = cmId(p + '/iconlab'), key = ENG_QI.key(it), icons = Object.fromEntries(QF_ICONS.map(k => [k, ENG_QI.svg(k)]));
   const firstOn = (((edF().sections || {}).sections) || []).filter(r => r.highlight === it.id && QF_FIRST[r.id]);
-  const meta = [cKm(it), ...firstOn.map(r => `shown first in ${(ED_SEC[r.id] || [])[0] || r.id}`)].filter(Boolean).join(' · ');
   const [step, go] = QF_STEP[src.base] || QF_STEP['files/restaurants/items'];
   const first = firstOn.map(r => `<div class="full">${cSwitch(`data-qfirst="${p}" data-sec="${r.id}"`, QF_FIRST[r.id], true, 'Guests see it on top of that page and as a green pin on its maps.')}</div>`).join('');
-  return cCard(p, cName(it), meta, `<div class="grid">
+  return `<div class="grid">
     ${cf('Line under the name', `${p}/sub`, it.sub, { i18n: true, long: true, rows: 2, hint: 'On the card on your home page. A new line starts where you press Enter.' })}
     <div class="f full"><span class="lab" id="${lab}">Icon</span>${cIconPick(p + '/icon', icons, key, qfCol(it), QF_ICON_NAME, lab)}</div>
     ${first}
-    <p class="full qf-go"><a class="hb-link" href="#${step}" data-qfgo="${src.base}/${src.i}">${esc(go)}</a></p></div>
-    <div><button class="btn small danger" type="button" data-cdel="${p}">Remove from the home page</button></div>`, null, qfDot(it));
+    <p class="full qf-go"><a class="hb-link" href="#${step}" data-qfgo="${src.base}/${src.i}">${esc(go)}</a></p></div>`;
 }
 // The link to the place's own card: its step opens with the card open and in view.
 document.addEventListener('click', e => {
@@ -3773,7 +3778,9 @@ document.addEventListener('click', e => {
   if (!CM.on) return;
   const t = e.target.closest && e.target.closest('button,a[data-cpreview]'); if (!t) return;
   const d = t.dataset, arr = p => { let a = edGet(edC(), edPath(p)); if (!Array.isArray(a)) { edSet(edC(), edPath(p), []); a = edGet(edC(), edPath(p)); } return a; };
-  const done = () => { cmQueue(); render(); };
+  // In Home page a card's fields sit in its tile's panel beside the guide being arranged: the step is drawn again around it
+  // (board.js hbStepAgain), the guide not loaded again and the page not moved.
+  const done = () => { cmQueue(); if (route() === 'tiles' && typeof hbStepAgain === 'function') hbStepAgain(); else render(); };
   if (d.cpreview !== undefined) return cmPreview(e, t);
   if (d.logodel !== undefined) return edLogoRemove();
   if (d.share) { shPick(d.share); return done(); }   // the picture a shared link shows (shHTML)
@@ -3846,14 +3853,14 @@ document.addEventListener('click', e => {
   if (d.phmove) { const p = edPath(d.phmove), i = p[p.length - 1], a = edGet(edC(), p.slice(0, -1)), j = i + Number(d.dir); if (Array.isArray(a) && j >= 0 && j < a.length) { [a[i], a[j]] = [a[j], a[i]]; done(); } return; }
   if (d.addtile) { edAddTile(d.addtile); return done(); }
   if (d.cpin) { cmPin(d.cpin); return done(); }
-  if (d.qfirst) { qfFirst(d.qfirst, d.sec); return done(); }   // a card shown first in a list (cTile)
+  if (d.qfirst) { qfFirst(d.qfirst, d.sec); return done(); }   // a card shown first in a list (qfOwnFields)
   if (d.hpadd) { CM.hpOpen = true; render(); const x = document.getElementById('l_hp'); if (x) x.focus(); return; }   // the house's point: its map (hpHTML)
   if (d.hpback) return hpBack();
   if (d.snopen) { CM.snOpen = d.snopen; render(); const x = document.getElementById('c_sn_' + d.snopen); if (x) { x.focus(); x.select(); } return; }   // a section's name for guests: its field (snHTML)
   if (d.snusual) { const id = d.snusual; snSet(snKeys(cmSecRow(edC(), id)), ''); CM.snOpen = null; render(); const b = document.querySelector(`[data-snopen="${CSS.escape(id)}"]`); if (b) b.focus(); return; }
   if (d.oladd) { CM.olOpen.add(d.oladd); render(); const x = document.getElementById('c_ol_' + d.oladd); if (x) x.focus(); return; }   // a guide's own line: its field, ready to type (olHTML)
   if (d.pladd) { CM.plOpen.add(`${d.pladd}/${d.k}`); render(); const x = document.getElementById(cmId(`${d.pladd}/${d.k}`)); if (x) x.focus(); return; }   // a place's optional field (plForm, PL_MORE)
-  if (d.qfadd) { const it = edGet(edC(), edPath(d.qfadd)), m = QF_MORE.find(x => x[0] === d.k); if (it && m && !(d.k in it)) { it[d.k] = m[2](); done(); const x = document.getElementById(cmId(d.qfadd + '/' + (d.k === 'alt' ? 'alt/0/name' : d.k))); if (x) x.focus(); } return; }   // an optional field of a card (cTile)
+  if (d.qfadd) { const it = edGet(edC(), edPath(d.qfadd)), m = QF_MORE.find(x => x[0] === d.k); if (it && m && !(d.k in it)) { it[d.k] = m[2](); done(); const x = document.getElementById(cmId(d.qfadd + '/' + (d.k === 'alt' ? 'alt/0/name' : d.k))); if (x) x.focus(); } return; }   // an optional field of a card (qfOwnFields)
   if (d.evreach !== undefined) { if ((evAuto().reach === 'city') !== (d.evreach === 'city')) cmEvAutoSet({ reach: d.evreach === 'city' ? 'city' : 'car' }); return; }
   if (d.evauto !== undefined) { const on = !evAuto().on; cmEvAutoSet({ on, skip: evAuto().skip || [], want: evAuto().want || [] }).then(() => { if (on && !evAuto().last) cmEvRun(); }); return; }
   if (d.evadd) return cmEvTopic(d.evadd);
@@ -3991,7 +3998,7 @@ function cmInit() {
 .hg-dot.hp-none,.cmi>summary .hg-dot.hp-none{background:none;border:1.5px dashed var(--line)}   /* a house page fact with no icon: its words alone */
 .cmi>summary .hg-dot+span{flex:1}
 .cm-icons{display:flex;flex-wrap:wrap;gap:8px}
-.qf-more{display:flex;flex-wrap:wrap;gap:8px}   /* a card's optional fields not there yet (cTile) */
+.qf-more{display:flex;flex-wrap:wrap;gap:8px}   /* a card's optional fields not there yet (qfOwnFields) */
 .cm-ico{width:44px;height:44px;border-radius:10px;border:0;background:var(--cc);color:var(--ci,#fff);display:grid;place-items:center;cursor:pointer;padding:0}
 .cm-ico svg{width:22px;height:22px;stroke-width:2.2}
 .cm-ico[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
