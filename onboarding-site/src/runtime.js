@@ -440,7 +440,10 @@ function readyHTML(g){
   if (RD.st === 'err') return `<h1>Your guide is ready.</h1>${held}<p class="berr" role="alert">${esc(RD.err)}</p>
     <div class="row"><button class="go-next" type="button" data-rdretry><span>Add them to my guide</span><span class="ar">${ARROW}</span></button>${RD.step ? `<a class="btn small bopen" href="#${esc(RD.step)}">Fix it in the editor</a>` : ''}</div>${quiet}`;
   const added = RD.st === 'done' && RD.added.length ? `<p>${RD.added.length === 1 ? `${esc(RD.added[0])} is in your guide now.` : `${RD.added.length} places you kept are in your guide now.`}</p>` : '';
-  return `<h1>Your guide is ready.</h1>${held}${added}<p>This is your finished guide, as your guests will see it.</p><p>${say}</p>${open}`;
+  // The second way on (Yohann's test, 8 Dec 2026: "I didn't see where we could rearrange the order of the homepage. I also didn't
+  // see how I could force a restaurant in the homepage."): the editor's step Home page, quiet under the main action.
+  const home = CM.on && typeof cmSteps === 'function' && cmSteps().some(m => m.id === 'tiles') ? `<a class="bhome" href="#tiles"><b>Arrange your home page</b><span>Move the tiles, put a favourite place first.</span></a>` : '';
+  return `<h1>Your guide is ready.</h1>${held}${added}<p>This is your finished guide, as your guests will see it.</p><p>${say}</p>${open}${home}`;
 }
 // Keep: Google asked first when its answer is not known (openGate: a permanently closed place stays on its card, with a
 // toast); nothing kept twice, nor after a Skip made while it was asked.

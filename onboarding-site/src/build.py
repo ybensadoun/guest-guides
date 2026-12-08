@@ -248,6 +248,24 @@ ENG_DATA+='const HG_PARTS = '+_jsn.dumps({'parts':[{'id':x['id'],'icon':x['icon'
 _tv={a:b for a,b in _re.findall(r'(--tone-[\w-]+):var\((--[\w-]+)\)',open(__import__('os').path.join(_ES,'styles','app.css'),encoding='utf-8').read())}
 assert '--tone-blue' in _tv,'engine/src/styles/app.css: the --tone- names not found'
 ENG_DATA+='const ENG_TONE_VAR = '+_jsn.dumps(_tv,separators=(',',':'))+';\n'
+# How the build files a house's things and the host's tips into the house guide's rooms (Yohann, 8 Dec 2026; engine/src/
+# modules/info/README.md, rule 25): the generator's own tables, read from engine/scripts/generate-site.py (KW, AM_KW, SAFE,
+# JUST_ROOM, ROOM_KEY, ALSO, ART, AND: each one plain assignment, evaluated here with nothing but the ones before it) and
+# its words (generator-words.json: everywhere, roomWords, roomQualifiers, the template "{thing} in every room"), for the
+# builder's phone (preview.js houseParts) and the room cards ("Your guide already says", start.js roomSays), through
+# hgrooms.js. Never a second copy of a word list: a table the generator renames stops this build.
+import ast as _ast
+_gsrc=open(__import__('os').path.join(_ES,'..','scripts','generate-site.py'),encoding='utf-8').read()
+_HGN=['ROOM_KEY','KW','AM_KW','SAFE','ART','AND','JUST_ROOM','ALSO']; _hgv={}
+for _n in _ast.parse(_gsrc).body:
+    if isinstance(_n,_ast.Assign) and len(_n.targets)==1 and isinstance(_n.targets[0],_ast.Name) and _n.targets[0].id in _HGN:
+        assert _n.targets[0].id not in _hgv,'engine/scripts/generate-site.py: '+_n.targets[0].id+' assigned twice'
+        _hgv[_n.targets[0].id]=eval(compile(_ast.Expression(_n.value),'generate-site.py','eval'),{'__builtins__':{}},dict(_hgv))
+for _need in _HGN: assert _need in _hgv,'engine/scripts/generate-site.py: '+_need+' not found'
+for _need in ('everywhere','roomWords','roomQualifiers'): assert _need in _gwf,'engine/scripts/generator-words.json: '+_need+' not found'
+assert '{thing} in every room' in _gwf['templates'],'engine/scripts/generator-words.json: the template {thing} in every room not found'
+ENG_DATA+='const HG_RULE = '+_jsn.dumps({**{k:(sorted(v) if isinstance(v,set) else v) for k,v in _hgv.items()},'ROOMS':[x['id'] for x in _hp['parts'] if x.get('room')],
+  'everywhere':_gwf['everywhere'],'roomWords':_gwf['roomWords'],'roomQualifiers':_gwf['roomQualifiers'],'everyRoom':_gwf['templates']['{thing} in every room']},ensure_ascii=False,separators=(',',':'))+';\n'
 # The ready-made tips of the house guide (engine/src/modules/info/tips.json): the builder's step How things work offers
 # those that fit the house, in the maker's language; the generator reads the same file. Never a second copy.
 ENG_DATA+='const INFO_TIPS = '+__import__('json').dumps(__import__('json').load(open(__import__('os').path.join(_MD,'info','tips.json'),encoding='utf-8'))['tips'],ensure_ascii=False,separators=(',',':'))+';\n'
@@ -346,7 +364,7 @@ ENG_DATA+=('const AV = (() => {\n'+_re.sub(r'(?m)^export ','',_avsrc)+'\nreturn 
   +'const AV_LIST = '+__import__('json').dumps(_avl,separators=(',',':'))+';\n'
   +'const CTRY = (() => {\n'+_re.sub(r'(?m)^export ','',_cysrc)+'\nreturn { '+', '.join(_cyn)+' };\n})();\n'
   +open(__import__('os').path.join(__import__('os').path.dirname(__file__),'launch.js'),encoding='utf-8').read()+'\n')
-views=views[:a]+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'nav.js')).read()+'\n'+ENG_ICONS+ENG_DATA+'const AMENS = '+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'..','..','engine','src','amenities.json')).read().strip()+';\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'amen.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'prefill.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'preview.js')).read()+'\n'+_re.sub(r'(?m)^export ','',open(__import__('os').path.join(__import__('os').path.dirname(__file__),'placename.js')).read())+'\n'+_re.sub(r'(?m)^export ','',open(__import__('os').path.join(__import__('os').path.dirname(__file__),'towns.js')).read())+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'start.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'account.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'editor.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'board.js')).read()+'\n'+views[b:]
+views=views[:a]+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'nav.js')).read()+'\n'+ENG_ICONS+ENG_DATA+'const AMENS = '+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'..','..','engine','src','amenities.json')).read().strip()+';\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'amen.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'prefill.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'hgrooms.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'preview.js')).read()+'\n'+_re.sub(r'(?m)^export ','',open(__import__('os').path.join(__import__('os').path.dirname(__file__),'placename.js')).read())+'\n'+_re.sub(r'(?m)^export ','',open(__import__('os').path.join(__import__('os').path.dirname(__file__),'towns.js')).read())+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'start.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'account.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'editor.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'board.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'dictate.js')).read()+'\n'+views[b:]
 views=rep(views,"function badge(k){ const q = k.startsWith('up:') ? UP[k.slice(3)] : Q[k]; if (!q || q.opt) return '<span class=\"opt\">optional</span>'; const key = k.startsWith('up:') ? 'upload:' + k.slice(3) : k;",
  "const NEEDED = new Set(MODULES.flatMap(m => m.need));\nfunction badge(k){ const key = k.startsWith('up:') ? 'upload:' + k.slice(3) : k; if (!NEEDED.has(key)) return '<span class=\"opt\">optional</span>';")
 seg1=rep(seg1,"need:['placeName','town'],fields:['listingUrl','listingText','placeName'","need:['placeName','town'],fields:['listingUrl','listingText','fillBtn','placeName'")

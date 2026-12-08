@@ -179,25 +179,21 @@ function wpsSwap(html){
 
 // The guide's sections, built from what the host chose and wrote.
 const lines = k => (v(k) || '').split('\n').map(x => x.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
-const PV_ROOM = { 'Living room': 'Living room', Kitchen: 'Kitchen', Bedroom: 'Bedrooms', Bathroom: 'Bathrooms', Pool: 'Pool', Garden: 'Outside', Terrace: 'Outside', Outside: 'Outside', View: 'Outside', Office: 'Office', Laundry: 'Laundry' };
 const PV_TIP_ROOM = { living: 'Living room', kitchen: 'Kitchen', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', pool: 'Pool', outside: 'Outside', laundry: 'Laundry', office: 'Office', other: 'Good to know' };   // a ready-made tip's room (engine/src/modules/info/tips.json) and its part here
-// The parts of the house guide, as the build makes them: in the order of the host's rooms, each kind of room one part.
-// Only a part with a line is shown, as guests will see it (engine/src/modules/info/README.md, rule 11): its photos alone
-// are the house page's.
+// The parts of the house guide, as the build makes them (hgrooms.js, the generator's own rule: Yohann, 8 Dec 2026): in the
+// order of the host's rooms, each kind of room one part, with the line under its title (its first three things), "Also in
+// ..." for the rest, then the lines: the host's tips read as the build reads them, the room's own words, the ready-made tips
+// the host ticked. Only a part with a line is shown, as guests will see it (engine/src/modules/info/README.md, rule 11; the
+// engine's partShown): its photos alone are the house page's.
 function houseParts(){
-  const out = new Map(), rooms = roomsNow(), part = c => PV_ROOM[c] || 'Good to know', at = t => out.get(t) || out.set(t, { r: t, items: [], photos: [] }).get(t);
-  rooms.forEach(r => { if (part(r.c) !== 'Good to know') at(part(r.c)); });
-  lines('howTos').filter(INFO.tipSaid).forEach(l => at(part(Object.keys(ROOMKW).find(k => ROOMKW[k].test(l)))).items.push(l));   // a line start nobody finished ("Heating:") is not shown, as in the built guide
-  rooms.forEach(r => String(r.t || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(l => at(part(r.c)).items.push(rooms.filter(x => part(x.c) === part(r.c)).length > 1 ? `${r.n}: ${l}` : l)));
-  // The ready-made tips the host ticked (start.js howTipsHTML), each in its room, after the host's own lines, in the guide's language.
-  if (typeof INFO_TIPS !== 'undefined') INFO.tipsFit(INFO_TIPS, amenNow()).filter(t => (Array.isArray(A.howTips) ? A.howTips : []).includes(t.id)).forEach(t => at(PV_TIP_ROOM[t.room] || 'Good to know').items.push(t.t[A.sourceLang || UIL] || t.t.en));
-  uploads.filter(u => u.kind === 'photo').forEach(u => at(part(u.room)).photos.push(u.url));
-  const parts = [...out.values()].filter(p => p.items.length);
-  return [...parts.filter(p => p.r !== 'Good to know'), ...parts.filter(p => p.r === 'Good to know')];
+  const rooms = roomsNow(), lang = A.sourceLang || UIL;
+  const tips = typeof INFO_TIPS !== 'undefined' ? INFO.tipsFit(INFO_TIPS, amenNow()).filter(t => (Array.isArray(A.howTips) ? A.howTips : []).includes(t.id)) : [];
+  const H = HGR.file({ rooms, howTos: v('howTos'), listing: A.listingAmenities, tips, lang });
+  const photos = uploads.filter(u => u.kind === 'photo');
+  if (!photos.length) H.items.bedrooms = [...lines('sleeping'), ...H.items.bedrooms];   // no house page: the beds as the listing states them, in the bedrooms
+  return H.order.map(k => ({ id: k, r: PV_TIP_ROOM[k] || 'Good to know', sub: H.sub[k] || '', body: H.body[k] || '', items: H.items[k] || [], photos: photos.filter(u => HGR.kindOf({ c: u.room }) === k).map(u => u.url) }))
+    .filter(p => p.body || p.items.length);
 }
-const ROOMKW = { Kitchen: /coffee|oven|hob|stove|dishwasher|fridge|kettle|microwave|kitchen|nespresso|toaster/i, 'Living room': /\btv\b|television|sofa|living|netflix|speaker|fireplace|heating/i,
-  Bedroom: /bed|sheet|linen|blanket|pillow|wardrobe/i, Bathroom: /shower|bath|towel|hot water|boiler|toilet|hairdryer/i, Pool: /pool|swim|sunbed/i,
-  Outside: /bbq|barbecue|garden|terrace|patio|hammock|outdoor|grill|shutter|awning/i, Laundry: /wash|dryer|iron|laundry|detergent/i, Office: /desk|office|printer|monitor/i };
 const houseFacts = () => [v('propertyType'), ...[['sleeps', 'guest', 'guests'], ['bedrooms', 'bedroom', 'bedrooms'], ['beds', 'bed', 'beds'], ['bathrooms', 'bathroom', 'bathrooms']].map(([k, one, many]) => v(k) && v(k) !== '0' ? `${v(k)} ${String(v(k)) === '1' ? one : many}` : '')].filter(Boolean).join(' · ');
 function guideSections(){
   const S = [], on = id => secOn(id);
@@ -349,6 +345,9 @@ function pvStyle(p){
 .pv-badges{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}.pv-badges:empty{display:none}.pv-badges i{font-style:normal;font-weight:700;font-size:12px;line-height:1;padding:3px 6px;border-radius:5px}   /* a station's lines, as on the guide's page */
 .pv-row b{display:block;font-size:18px;font-weight:600;line-height:1.25;color:var(--ink)}
 .pv-card h3+.pv-list,.pv-card h3+.pv-photos{margin-top:10px}
+.pv-rsub{margin:2px 0 0;font-size:15px;color:var(--muted);line-height:1.35}
+.pv-rbody{margin:10px 0 0;font-size:15px;line-height:1.4}
+.pv-rsub+.pv-list,.pv-rbody+.pv-list,.pv-rsub+.pv-photos{margin-top:10px}
 .mlist .pv-row{position:relative;min-height:68px;padding:14px 16px 14px 68px}
 .mlist .pv-row>.dot{position:absolute;left:16px;top:14px;width:40px;height:40px;border-radius:var(--r-m);background:var(--cc);color:var(--ci,#fff);display:grid;place-items:center}
 .mlist .pv-row>.dot .ci{width:22px;height:22px;stroke-width:2.2}
@@ -562,7 +561,7 @@ const phoneSoon = () => { if (!document.getElementById('phoneFrame')) return; cl
 document.addEventListener('input', phoneSoon); document.addEventListener('change', phoneSoon);
 function pageHTML(x){
   const research = x.research ? `<div class="pv-research"><b>In your finished guide</b>${esc(x.research)}</div>` : '';
-  const list = items => items.length ? `<div class="pv-list">${items.map(t => { if (typeof t === 'object') return rubbishRow(t); const [a, ...b] = t.split(/:\s|,\s| - /); return `<div class="pv-row"><b>${esc(a)}</b>${b.length ? esc(b.join(', ')) : ''}</div>`; }).join('')}</div>` : '';
+  const list = items => items.length ? `<div class="pv-list">${items.map(t => { if (typeof t === 'object') return rubbishRow(t); const [a, ...b] = t.split(/:\s|,\s| - /); return `<div class="pv-row" data-line="${esc(t)}"><b>${esc(a)}</b>${b.length ? esc(b.join(', ')) : ''}</div>`; }).join('')}</div>` : '';
   const e = PV_ENG[x.id], look = e && ENG_LOOK[e.id];
   const dot = look ? `<span class="dot" style="--cc:${look.color};--ci:${look.ink ? 'var(--ink)' : '#fff'}" aria-hidden="true">${look.icon}</span>` : '';
   let body = '';
@@ -577,7 +576,7 @@ function pageHTML(x){
       ${lines('sleeping').length ? `<section class="pv-card pv-hc"><h3>Where you'll sleep</h3><ul class="pv-beds">${lines('sleeping').map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : ''}
       ${offers.length ? `<section class="pv-card pv-hc"><h3>What this place offers</h3><ul class="pv-checks">${offers.slice(0, 8).map(o => `<li>${esc(o)}</li>`).join('')}</ul>${offers.length > 8 ? `<span class="pv-btn pv-wide">Show all ${offers.length} amenities</span>` : ''}</section>` : ''}`;
   }
-  else if (x.kind === 'rooms') body = x.rooms.length ? x.rooms.map(r => `<section class="pv-card"><h3>${esc(r.r)}</h3>${r.photos.length ? `<div class="pv-photos">${r.photos.map(s => `<img src="${s}" alt="" loading="lazy">`).join('')}</div>` : ''}${list(r.items)}</section>`).join('') : `<div class="pv-research"><b>Nothing here yet</b>Add how things work and photos by room in your answers.</div>`;
+  else if (x.kind === 'rooms') body = x.rooms.length ? x.rooms.map(r => `<section class="pv-card" data-pvroom="${r.id}"><h3>${esc(r.r)}</h3>${r.sub ? `<p class="pv-rsub" translate="no">${esc(r.sub)}</p>` : ''}${r.photos.length ? `<div class="pv-photos">${r.photos.map(s => `<img src="${s}" alt="" loading="lazy">`).join('')}</div>` : ''}${r.body ? `<p class="pv-rbody" translate="no">${esc(r.body)}</p>` : ''}${list(r.items)}</section>`).join('') : `<div class="pv-research"><b>Nothing here yet</b>Add how things work and photos by room in your answers.</div>`;
   else if (x.kind === 'contacts') body = `<h2 class="sh" style="margin:0">Emergencies</h2><section class="pv-card mlist pv-clist"><div class="pv-list"><div class="pv-row"><b>Emergencies</b>Police, ambulance, fire<span class="pv-call">${ENG_LOOK.emergency.icon}112</span></div></div></section>${research}`;
   // Getting around as the guide draws it (engine/src/modules/transport/page.js): under "Taxi" the taxis, then the ride apps.
   else if (x.kind === 'transport') { const apps = (Array.isArray(A.apps) ? A.apps : []).map(id => (AX_APPS.find(a => a.id === id) || {}).name).filter(Boolean);

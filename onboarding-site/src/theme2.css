@@ -218,6 +218,9 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .rm-mv{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
 .rm-mv:disabled{opacity:.35;cursor:default}
 .rm-h{margin:0;font-size:17px}
+.rm-says{margin:-2px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}   /* what the guide already says of the room (start.js roomSays) */
+.rm-says>span:first-child{font-weight:600;color:var(--ink)}
+.hr-says{margin:10px 0}
 .rm .hint{margin:0}
 .rm-ph{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .rm-add{display:grid;place-items:center;min-height:69px;padding:6px;border:1.5px dashed var(--line);border-radius:var(--r-s);background:var(--surface);font-size:14px;font-weight:700;line-height:1.2;text-align:center;cursor:pointer}

@@ -25,9 +25,9 @@
 // after its context closed) ends that group only and is reported, the others' results stay; each has a browser of its own.
 import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
-import { execSync, fork } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { execSync, fork, spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync, statSync, mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../..'), SHOTS = join(HERE, 'shots'), TIMES = join(SHOTS, 'check-times.json');
@@ -246,6 +246,10 @@ const launch = async () => {
   const nc = browser.newContext.bind(browser);
   browser.newContext = async (...x) => { const c = await nc(...x); await c.exposeBinding('__i18nReport', (_, s, where) => { if (!MISSING.has(s)) MISSING.set(s, where); });
     await c.addInitScript(IDLE);
+    // The microphone buttons (src/dictate.js) sit inside their fields on purpose: the group dictation checks them on every
+    // page against everything around them. The other groups' overlap measures see the maker as a browser without speech
+    // recognition shows it (Firefox), so a button in its own field is not counted as two things touching (8 Dec 2026).
+    if (CHILD && CHILD !== 'dictation') await c.addInitScript(FAKE_SR, 'none');
     if (env.CHECK_LANG) await c.addInitScript(l => { try { localStorage.setItem('porta-lang-v1', l); } catch (e) {} }, env.CHECK_LANG);   // CHECK_LANG=fr: the maker in French (texts the checks look for stay English, so some fail)
     return c; };
 };
@@ -255,7 +259,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'place-why': gPlaceWhy, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -1372,6 +1376,25 @@ async function gBuildReady() {
       await p.goto('http://editor.test/'); await ready(p);
       ok(`ready screen, ${w} px, nothing found: coming back opens the editor as before`, (await p.evaluate(() => location.hash)) !== '#building' && !!(await p.$('.edz')), await p.evaluate(() => location.hash));
       await ctx.close(); }
+    // A second way on, under "Open my guide" (Yohann, 8 Dec 2026, his point 12: he did not find where to arrange Home):
+    // "Arrange your home page", a quiet link with one line under it, opens the editor's step Home page.
+    for (const lang of ['en', 'fr']) {
+      const { ctx, p, errors } = await readyCtx(w, h, [], false), tag = `ready screen, ${w} px, ${lang}: Arrange your home page`;
+      await p.addInitScript(l => { try { localStorage.setItem('porta-lang-v1', l); } catch (e) { /* none */ } }, lang);
+      await p.goto('http://editor.test/#building'); await p.waitForSelector('#bstate .bhome', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+      const T = lang === 'fr' ? ['Organisez votre page d’accueil', 'Déplacez les vignettes, mettez un lieu favori en premier.'] : ['Arrange your home page', 'Move the tiles, put a favourite place first.'];
+      const g = await p.evaluate(() => { const a = document.querySelector('#bstate .bhome'), n = document.querySelector('#bstate .go-next'); if (!a || !n) return null; const r = a.getBoundingClientRect(), q = n.getBoundingClientRect();
+        const split = [...a.querySelectorAll('b, span')].some(e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) for (const m of t.data.matchAll(/\S+/g)) { const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length); if ([...g.getClientRects()].filter(x => x.width > 0).length > 1) return true; } return false; });
+        return { b: a.querySelector('b').textContent, s: a.querySelector('span').textContent, href: a.getAttribute('href'), below: r.top >= q.bottom - 0.5, inside: r.left >= 0 && r.right <= innerWidth, split, tall: r.height >= 44 }; });
+      ok(`${tag}: under "Open my guide", its line under it, inside the screen, no word split, at least 44 px high`, !!g && g.b === T[0] && g.s === T[1] && g.href === '#tiles' && g.below && g.inside && !g.split && g.tall, JSON.stringify(g));
+      const clear = [...await heroClear(p), ...await boxClear(p, '#bstate', 'h1, #bstate > p, .go-next, .bhome')];
+      ok(`${tag}: nothing touches it or the doorway, no sideways scroll, no page errors`, !clear.length && (await wide(p)) <= 0 && !errors.length, [...clear, ...errors].join(' | '));
+      await p.screenshot({ path: join(SHOTS, `ready-home-${w}-${lang}.png`), fullPage: true });
+      await p.click('#bstate .bhome'); await settle(p, 1200);
+      const at = await p.evaluate(() => ({ hash: location.hash, h1: ((document.querySelector('.mhead h1') || {}).textContent || '').trim(), board: !!document.querySelector('.hb-plan') }));
+      ok(`${tag}: a click opens the editor's step Home page, its board`, at.hash === '#tiles' && at.board && at.h1 === (lang === 'fr' ? 'Page d’accueil' : 'Home page'), JSON.stringify(at));
+      await ctx.close();
+    }
     const o = await readyCtx(w, h, FOUND, true), { ctx, p, errors } = o;
     await p.goto('http://editor.test/#building'); await p.waitForSelector('#bcards .cm-fcard', { timeout: 20000 }).catch(() => {}); await settle(p, 400);
     const card = await p.textContent('#bcards').catch(() => '');
@@ -8262,6 +8285,327 @@ async function gEatDeck() {
     await ctx.close(); }
 }
 
+// ---- Dictation on every text box (Yohann, 8 Dec 2026: "we didn't add the voice dictation for all of the text fields";
+// onboarding-site/src/dictate.js): a fake recognition, never the browser's own, put in before the page loads. __say([[words,
+// final], ...]) hands the page a result as the browser would (every result since the start, the sure ones first); __srRefuse
+// makes the next start fail as a refused microphone; __srEnd() ends it as the browser does after a silence. ----
+const FAKE_SR = mode => {
+  if (mode === 'none') { try { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; } catch (e) {} window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined; return; }
+  class FakeSR { constructor() { this.lang = ''; this.continuous = false; this.interimResults = false; window.__srMade = (window.__srMade || 0) + 1; }
+    start() { window.__srOn = this; window.__srLang = this.lang; window.__srStarts = (window.__srStarts || 0) + 1;
+      if (window.__srRefuse) setTimeout(() => { if (this.onerror) this.onerror({ error: 'not-allowed' }); if (this.onend) this.onend(); }, 10); }
+    stop() { if (window.__srOn === this) window.__srOn = null; setTimeout(() => { if (this.onend) this.onend(); }, 0); }
+    abort() { this.stop(); } }
+  window.SpeechRecognition = FakeSR; window.webkitSpeechRecognition = FakeSR;
+  window.__say = list => { const r = window.__srOn; if (!r || !r.onresult) return false; r.onresult({ resultIndex: 0, results: list.map(([t, fin]) => Object.assign([{ transcript: t, confidence: 0.9 }], { isFinal: !!fin })) }); return true; };
+  window.__srEnd = () => { const r = window.__srOn; window.__srOn = null; if (r && r.onend) r.onend(); };
+};
+// Every text box of the page that is shown, each with its button: inside the field's box at its bottom right, the typed text
+// never under it (the field's text area ends before the button), nothing else under it. A list of problems, empty when clear.
+const dzCheck = p => p.evaluate(() => {
+  const SEL = 'textarea, input[data-swc], input.tf-tip, input[data-p$="/sub"], input[data-p$="/taxiSub"], input[data-p$="/what"], input[data-p$="/description"], input[data-p$="/hours"], input[data-p$="/priceNote"], input[data-p$="/summary"]';
+  const seen = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]') && !e.disabled && !e.readOnly;
+  const out = [], fields = [...document.querySelectorAll(SEL)].filter(seen), hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+  for (const f of fields) {
+    const nm = (f.getAttribute('aria-label') || f.placeholder || f.id || f.dataset.p || f.tagName).slice(0, 40), b = f.nextElementSibling;
+    if (f.hasAttribute('data-nodict')) { if (b && b.classList.contains('dz-b')) out.push('a name with a button: ' + nm); continue; }   // a name is never dictated, even as a text box (editor.js cf)
+    if (!b || !b.classList.contains('dz-b') || b.hidden) { out.push('no button: ' + nm); continue; }
+    const r = f.getBoundingClientRect(), q = b.getBoundingClientRect(), s = getComputedStyle(f);
+    if (q.left < r.left || q.right > r.right + 0.5 || q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5) out.push(`button outside its field: ${nm}`);
+    if (r.right - q.right > 16 || r.bottom - q.bottom > (f.nodeName === 'TEXTAREA' ? 12 : r.height / 2)) out.push(`button not at the bottom right: ${nm}`);
+    const textRight = r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+    if (textRight > q.left + 0.5) out.push(`text runs under the button: ${nm} (${Math.round(textRight - q.left)} px)`);
+    if (b.getAttribute('aria-pressed') !== 'false' || !b.getAttribute('aria-label')) out.push('button state or name: ' + nm);
+    const host = b.parentElement;
+    for (const e of host.querySelectorAll('*')) { if (e === f || e === b || b.contains(e) || e.contains(b) || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden' || e.classList.contains('dz-b')) continue;
+      if (e.closest('.sr') || getComputedStyle(e).position === 'absolute' && e.matches('input[type=checkbox], input[type=radio], .sr')) continue;
+      if (hit(e.getBoundingClientRect(), q)) { out.push(`button over ${e.className || e.tagName} beside ${nm}`); break; } }
+    const cx = q.left + q.width / 2, cy = q.top + q.height / 2, d = q.width * 0.3;   // inside the round button (a hit test follows its rounded edge)
+    for (const [x, y] of [[cx, cy], [cx - d, cy - d], [cx + d, cy + d]]) {
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      const top = document.elementFromPoint(x, y); if (top && top !== b && !b.contains(top) && !top.closest('#navbar, .hb-dock, #toast, header.top, .sheet')) { out.push(`something on the button of ${nm}: ${top.className || top.tagName}`); break; } }
+  }
+  if (document.documentElement.scrollWidth > innerWidth) out.push('sideways scroll');
+  return { n: fields.length, out };
+});
+async function gDictation() {
+  const SH = join(SHOTS, 'dictation'); mkdirSync(SH, { recursive: true });
+  const dz = async (G, w, h, lang, mode = 'on') => { const r = await open(browser, G, w, h, lang === 'fr' ? { 'porta-lang-v1': 'fr' } : {}); await r.ctx.addInitScript(FAKE_SR, mode); return r; };
+  const openAll = p => p.evaluate(() => document.querySelectorAll('.edz details.cmi:not([open]), details.cmi:not([open])').forEach(d => { d.open = true; }));
+  // ---- Every page of the builder and of the editor, each card opened: every text box has its button, nothing under it ----
+  let pages = { B: [], E: [] };
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [1280, 860, 'fr'], [360, 780, 'en']]) for (const [who, G] of [['builder', B], ['editor', E]]) {
+    const { ctx, p, errors } = await dz(G, w, h, lang); await p.goto('http://editor.test/'); await ready(p); await settle(p, 400);
+    const key = who === 'builder' ? 'B' : 'E';
+    if (!pages[key].length) pages[key] = [...new Set(await p.$$eval('.rail a.si', as => as.map(x => x.getAttribute('href'))))].filter(h => h && h.startsWith('#') && h !== '#send');
+    let n = 0; const bad = [];
+    for (const hash of pages[key]) { await go(p, hash); await openAll(p); await settle(p, 300);
+      const r = await dzCheck(p); n += r.n; bad.push(...r.out.map(x => `${hash}: ${x}`));
+      if (r.n && (hash === '#photos' || hash === '#tiles' || hash === '#restaurants' || hash === '#howto' || hash === '#onlyyou' || hash === '#favourites')) { const f = await p.$('textarea'); if (f) { await f.scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: join(SH, `${who}-${hash.slice(1)}-${w}-${lang}.png`) }); } } }
+    ok(`dictation, ${who} ${w} px ${lang}: every text box on its ${pages[key].length} pages (cards opened) has the button in its bottom right corner, the text never under it, nothing else under it (${n} fields)`, n > (who === 'builder' ? 8 : 30) && !bad.length, bad.slice(0, 8).join(' | '));
+    ok(`dictation, ${who} ${w} px ${lang}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- No speech recognition in the browser: nothing at all ----
+  for (const [who, G, hash] of [['builder', B, '#photos'], ['editor', E, '#howto']]) {
+    const { ctx, p, errors } = await dz(G, 1280, 860, 'en', 'none'); await p.goto('http://editor.test/' + hash); await ready(p); await go(p, hash); await openAll(p); await settle(p, 300);
+    const r = await p.evaluate(() => ({ b: document.querySelectorAll('.dz-b').length, f: document.querySelectorAll('.dz-f, .dz-host').length, t: document.querySelectorAll('textarea').length }));
+    ok(`dictation, ${who}: a browser with no speech recognition shows no button and changes no field`, r.t > 0 && r.b === 0 && r.f === 0, JSON.stringify(r));
+    ok(`dictation, ${who}: no page errors without it`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- Dictating in the builder (a room's box), in English and French ----
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr']]) {
+    const { ctx, p, errors } = await dz(B, w, h, lang), tag = `dictation, builder ${w} ${lang}`;
+    await p.goto('http://editor.test/#photos'); await ready(p); await go(p, '#photos'); await settle(p, 400);
+    const F = '[data-rmnote="0"]', F1 = '[data-rmnote="1"]', btn = f => `${f} + .dz-b`;
+    await p.fill(F, ''); await p.fill(F1, '');
+    await p.$eval(F, e => e.scrollIntoView({ block: 'center' }));
+    await p.click(btn(F)); await settle(p, 100);
+    const st = () => p.$eval(btn(F), b => [b.getAttribute('aria-pressed'), b.getAttribute('aria-label'), document.activeElement === b.previousElementSibling]);
+    const s0 = await st(), lg = await p.evaluate(() => window.__srLang);
+    ok(`${tag}: a tap listens: the button pressed, named to stop, the focus in the field`, s0[0] === 'true' && s0[1] === (lang === 'fr' ? 'Arrêter la dictée' : 'Stop dictating') && s0[2], s0.join());
+    ok(`${tag}: in the language the host writes in, as a full tag`, lg === (lang === 'fr' ? 'fr-FR' : 'en-GB'), lg);
+    await p.evaluate(() => window.__say([['spare towels', false]])); const v1 = await p.inputValue(F);
+    await p.evaluate(() => window.__say([['spare towels are in the', false]])); const v2 = await p.inputValue(F);
+    await p.evaluate(() => window.__say([['spare towels are in the cupboard', true]])); const v3 = await p.inputValue(F);
+    await p.evaluate(() => window.__say([['spare towels are in the cupboard', true], ['by the door', false]])); const v4 = await p.inputValue(F);
+    await p.evaluate(() => window.__say([['spare towels are in the cupboard', true], ['by the door', true]])); const v5 = await p.inputValue(F);
+    ok(`${tag}: words appear live, a capital at the start of an empty field, the words not yet sure replaced as they firm up, never doubled`,
+      v1 === 'Spare towels' && v2 === 'Spare towels are in the' && v3 === 'Spare towels are in the cupboard' && v4 === 'Spare towels are in the cupboard by the door' && v5 === v4, [v1, v2, v3, v4, v5].join(' / '));
+    await settle(p, 1200);
+    const saved = (await stored(p)).rooms || [];
+    ok(`${tag}: saved like typed words (the room's text in the answers)`, (saved[0] || {}).t === v5, JSON.stringify(saved[0]));
+    const ph = await inPhone(p, d => d.body.innerText);
+    await p.keyboard.press('Escape'); await settle(p, 100);
+    ok(`${tag}: Escape stops it`, (await st())[0] === 'false' && !(await p.evaluate(() => !!window.__srOn)));
+    // At the caret, a space where needed: "Spare towels | by the door" with the caret after "towels".
+    await p.$eval(F, e => { e.focus(); e.setSelectionRange(12, 12); }); await p.click(btn(F)); await settle(p, 50);
+    await p.evaluate(() => window.__say([['blue', true]])); const v6 = await p.inputValue(F);
+    ok(`${tag}: words go in at the caret, with a space on each side where needed`, v6 === 'Spare towels blue are in the cupboard by the door', v6);
+    // Leaving the field stops it; only one field listens at a time.
+    await p.click(btn(F1)); await settle(p, 50);
+    const two = await p.evaluate(([a, b]) => [document.querySelector(a + ' + .dz-b').getAttribute('aria-pressed'), document.querySelector(b + ' + .dz-b').getAttribute('aria-pressed')], [F, F1]);
+    ok(`${tag}: one field listens at a time`, two[0] === 'false' && two[1] === 'true', two.join());
+    await p.evaluate(() => window.__say([['the cot is in the attic', true]])); 
+    ok(`${tag}: the second field gets the words, the first keeps its own`, (await p.inputValue(F1)) === 'The cot is in the attic' && (await p.inputValue(F)) === v6);
+    await p.$eval('#rmNew', e => e.focus()); await settle(p, 50);
+    ok(`${tag}: leaving the field stops it`, (await p.$eval(btn(F1), b => b.getAttribute('aria-pressed'))) === 'false' && !(await p.evaluate(() => !!window.__srOn)));
+    // The recognition ending by itself (a silence): it just stops.
+    await p.click(btn(F1)); await settle(p, 50); await p.evaluate(() => window.__srEnd()); await settle(p, 50);
+    ok(`${tag}: the recognition ending stops it, nothing said`, (await p.$eval(btn(F1), b => b.getAttribute('aria-pressed'))) === 'false' && (await p.inputValue(F1)) === 'The cot is in the attic' && !(await p.$(F1 + ' ~ .dz-no')));
+    // Keyboard: Tab from the field reaches the button, Enter starts it, the focus goes back to the field, Escape stops it.
+    await p.$eval(F, e => e.focus()); await p.keyboard.press('Tab');
+    const onB = await p.evaluate(() => document.activeElement && document.activeElement.classList.contains('dz-b'));
+    await p.keyboard.press('Enter'); await settle(p, 50);
+    const kb = await p.evaluate(() => [document.activeElement && document.activeElement.dataset.rmnote, !!window.__srOn]);
+    await p.keyboard.press('Escape'); await settle(p, 50);
+    ok(`${tag}: keyboard: Tab reaches the button, Enter starts it with the focus back in the field, Escape stops it`, onB && kb[0] === '0' && kb[1] && !(await p.evaluate(() => !!window.__srOn)), JSON.stringify([onB, kb]));
+    // Microphone refused: one quiet line under the field, no dialog; gone at the next try.
+    let dialog = false; p.on('dialog', d => { dialog = true; d.dismiss().catch(() => {}); });
+    await p.evaluate(() => { window.__srRefuse = true; }); await p.click(btn(F1)); await settle(p, 200);
+    const no = await textNow(p, `${F1} ~ .dz-no`);
+    ok(`${tag}: microphone refused: one quiet line under the field, no dialog, not listening`, no === (lang === 'fr' ? 'Autorisez le micro dans votre navigateur pour dicter.' : 'Allow the microphone in your browser to dictate.') && !dialog && (await p.$eval(btn(F1), b => b.getAttribute('aria-pressed'))) === 'false', no);
+    const nb = await dzCheck(p); ok(`${tag}: the line under the field moves nothing onto anything`, !nb.out.length, nb.out.join(' | '));
+    await p.$eval(F1, e => e.scrollIntoView({ block: 'center' })); await p.screenshot({ path: join(SH, `refused-${w}-${lang}.png`) });
+    await p.evaluate(() => { window.__srRefuse = false; }); await p.click(btn(F1)); await settle(p, 100);
+    ok(`${tag}: the line goes at the next try`, !(await p.$(`${F1} ~ .dz-no`)) && (await p.$eval(btn(F1), b => b.getAttribute('aria-pressed'))) === 'true');
+    await p.evaluate(() => window.__say([['quietly', false]])); await p.$eval(F1, e => e.scrollIntoView({ block: 'center' })); await p.screenshot({ path: join(SH, `listening-${w}-${lang}.png`) });
+    await p.keyboard.press('Escape'); await settle(p, 300);
+    ok(`${tag}: stopped with words not yet sure, they stay as heard`, (await p.inputValue(F1)) === 'The cot is in the attic quietly', await p.inputValue(F1));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- Dictating in the editor: a text of the guide in the language being edited, saved into the draft as typing is ----
+  { const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+    for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr']]) {
+      const { ctx, p, errors } = await dz(base, w, h, lang), tag = `dictation, editor ${w} ${lang}`; let last = null;
+      await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+        if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+        return route.fallback(); });
+      await p.goto('http://editor.test/#housepage'); await ready(p); await go(p, '#housepage'); await settle(p, 600);
+      const F = '[data-p="files/house-page/description"]', L0 = await p.evaluate(() => { const s = document.querySelector('#c_lang'); return s ? s.value : null; });
+      await p.$eval(F, e => { e.scrollIntoView({ block: 'center' }); e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
+      const before = await p.inputValue(F);
+      await p.click(`${F} + .dz-b`); await settle(p, 50);
+      const lg = await p.evaluate(() => window.__srLang);
+      await p.evaluate(() => window.__say([['the terrace gets the evening sun', true]])); await p.keyboard.press('Escape'); await settle(p, 1500);
+      const after = await p.inputValue(F), want = before + (/[.!?]\s*$/.test(before) ? ' The' : ' the') + ' terrace gets the evening sun';
+      const L = L0 || (base.answers || {}).sourceLang || 'en', inDraft = last && ((last.content.files['house-page'] || {}).description || {})[L];
+      ok(`${tag}: the words go into the guide's text being edited and into the draft, as typed ones do`, after === want && inDraft === after, `${after.slice(-60)} / ${String(inDraft).slice(-60)}`);
+      ok(`${tag}: the recognition hears the language being edited (${L})`, lg === ({ en: 'en-GB', es: 'es-ES', fr: 'fr-FR', ca: 'ca-ES', de: 'de-DE', nl: 'nl-NL' })[L], lg);
+      await p.screenshot({ path: join(SH, `editor-housepage-${w}-${lang}.png`) });
+      ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+      await ctx.close();
+    } }
+}
+// ---- The builder's phone reads a host's tips as the build does (Yohann, 8 Dec 2026, his point 14; onboarding-site/src/
+// hgrooms.js, the generator's rule pasted): his four lines and the three other cases of worker/test/generate-house-tips.test.mjs,
+// fed to the builder's answers and to the generator itself (engine/scripts/generate-site.py, run here as the test runs it,
+// nothing kept); the phone's House guide, room by room, must say what the built guide's does. And the room cards of Rooms
+// and photos: "Your guide already says" the room's beds and the things the build files there (his point 9). ----
+const HT_SIX = ['en', 'es', 'fr', 'ca', 'de', 'nl'];
+let htN = 0;
+function htGenerate(answers, src) {
+  const dir = mkdtempSync(join(tmpdir(), 'chk-tips-')), slug = `zz-check-housetips-${process.pid}-${++htN}`, site = resolve(ROOT, 'sites', slug);
+  try {
+    mkdirSync(join(dir, 'uploads'));
+    writeFileSync(join(dir, 'host.json'), JSON.stringify({ answers: { placeName: 'Test house', town: 'El Vendrell', languages: HT_SIX, ...answers } }));
+    const r = spawnSync('python3', ['engine/scripts/generate-site.py', dir, '--slug', slug, '--lat', '41.2186', '--lng', '1.535', '--src', src], { cwd: ROOT, encoding: 'utf8', timeout: 90000 });
+    if (r.status !== 0) throw new Error('generate-site.py: ' + (r.stderr || '').slice(-400));
+    return JSON.parse(readFileSync(join(site, 'content/message.json'), 'utf8')).blocks;
+  } finally { rmSync(site, { recursive: true, force: true }); rmSync(dir, { recursive: true, force: true }); }
+}
+const HT_LISTING = ['Heating', 'Ethernet connection', 'Sound system', 'Board games', 'Refrigerator'];
+const HT_HIS = { howTos: 'Heating: All rooms\nHot water:\nTV: Main bedroom, Living room and attic\nElectric hob: Kitchen', listingAmenities: HT_LISTING,
+  rooms: [{ n: 'Living room', c: 'Living room', t: 'Spacious and minimalistic' }, { n: 'Kitchen', c: 'Kitchen' }, { n: 'Main bedroom', c: 'Bedroom' }, { n: 'Attic', c: 'Living room', t: 'A reading corner' }] };
+const HT_CASES = [['his four lines', HT_HIS, 'en'],
+  ['a room of its own kind, real tips', { ...HT_HIS, rooms: HT_HIS.rooms.map(r => r.n === 'Attic' ? { ...r, c: 'Other' } : r), howTos: 'TV: attic, the remote is in the drawer\nTV: the remote is in the kitchen drawer\nSmoke alarm: kitchen drawer' }, 'en'],
+  ['Spanish', { listingAmenities: ['Calefacción', 'Equipo de sonido', 'Juegos de mesa', 'Conexión ethernet'], howTos: 'Calefacción: en toda la casa\nTelevisión: dormitorio principal, salón y ático\nPlaca eléctrica: la cocina',
+    rooms: [{ n: 'Salón', c: 'Living room', t: 'Amplio y luminoso' }, { n: 'Cocina', c: 'Kitchen' }, { n: 'Dormitorio principal', c: 'Bedroom' }, { n: 'Ático', c: 'Other' }] }, 'es'],
+  ['French', { listingAmenities: ['Chauffage', 'Système audio'], howTos: 'Chauffage : partout\nTélévision : chambre et salon\nLave-linge : grenier, la lessive est sur l’étagère',
+    rooms: [{ n: 'Salon', c: 'Living room' }, { n: 'Chambre', c: 'Bedroom' }, { n: 'Grenier', c: 'Other' }] }, 'fr']];
+// The builder with these answers only for the house guide: no photos (so no house page, as in the generator's test), no
+// ready-made tips, no beds, the guide written in that language.
+const htAnswers = (x, src) => { const a = { ...B.answers, ...x, sourceLang: src, _remote: [] }; for (const k of ['sleeping', 'howTips']) delete a[k]; return a; };
+const htPhone = p => inPhone(p, d => [...d.querySelectorAll('[data-pvroom]')].map(s => ({ id: s.dataset.pvroom, sub: ((s.querySelector('.pv-rsub') || {}).textContent || ''), body: ((s.querySelector('.pv-rbody') || {}).textContent || ''), items: [...s.querySelectorAll('.pv-row[data-line]')].map(r => r.dataset.line) })));
+async function gHouseTips() {
+  const SH = join(SHOTS, 'house-tips'); mkdirSync(SH, { recursive: true });
+  const PARTS = JSON.parse(readFileSync(join(ROOT, 'engine/scripts/house-guide-parts.json'), 'utf8')).parts.filter(x => x.room).map(x => x.id);
+  for (const [name, x, src] of HT_CASES) {
+    const blocks = htGenerate(x, src), L = src;
+    // What guests see of the built guide's rooms: a part with a line (engine/src/modules/info/plan.js partShown: its body or a line).
+    const want = blocks.filter(b => PARTS.includes(b.id) && ((b.body && b.body[L]) || (b.items || []).length)).map(b => ({ id: b.id, sub: (b.sub || {})[L] || '', body: (b.body || {})[L] || '', items: (b.items || []).map(i => i[L]) }));
+    const { ctx, p, errors } = await open(browser, { ...B, answers: htAnswers(x, src) }, 1280, 860, { 'porta-lang-v1': src === 'en' ? 'en' : src === 'es' ? 'es' : 'fr' });
+    await p.goto('http://editor.test/#howto'); await ready(p); await go(p, '#howto'); await settle(p, 900);
+    await p.waitForFunction(() => { const f = document.getElementById('phoneFrame'); return f && f.contentDocument && f.contentDocument.querySelector('[data-pvroom], .pv-research'); }, null, { timeout: 8000 }).catch(() => {});
+    const got = await htPhone(p);
+    ok(`house tips, ${name}: the builder's phone says room by room what the built guide says (the generator run on the same answers)`, cmpSame(got, want), `phone ${JSON.stringify(got)} | build ${JSON.stringify(want)}`);
+    if (name === 'his four lines') {
+      const lv = got.find(r => r.id === 'living') || {}, other = got.find(r => r.id === 'other') || {};
+      ok('house tips, his four lines: in the phone, the living room says TV first, then the listing\'s, "Also in" only the rest, his room\'s words, no "TV: " line, no "Hot water"',
+        lv.sub === 'TV, ethernet connection, sound system' && lv.body === 'Also in the living room: board games.' && cmpSame(lv.items, ['Spacious and minimalistic', 'Attic: A reading corner']) && !JSON.stringify(got).includes('TV: ') && !JSON.stringify(got).includes('Hot water'), JSON.stringify(lv));
+      ok('house tips, his four lines: in the phone, heating once, for the whole house, in Good to know', cmpSame(other.items, ['Heating in every room']) && got.filter(r => JSON.stringify(r).includes('eating')).length === 1, JSON.stringify(other));
+      await p.evaluate(() => { const f = document.getElementById('phoneFrame'); const s = f && f.contentDocument.querySelector('[data-pvroom="living"]'); if (s) s.scrollIntoView(); });
+      await p.screenshot({ path: join(SH, 'phone-his-four-lines-1280.png') });
+    }
+    ok(`house tips, ${name}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- Rooms and photos: what the guide already says of each room, and a box that asks only for the rest ----
+  const blocks = htGenerate(HT_HIS, 'en'), say = id => { const b = blocks.find(x => x.id === id); return b ? [b.sub ? b.sub.en : '', b.body ? b.body.en.replace(/^[^:]*:\s*/, '').replace(/\.$/, '') : ''].filter(Boolean).join(', ') : ''; };
+  const RM = { ...HT_HIS, rooms: [...HT_HIS.rooms, { n: 'Wine cellar', c: 'Other' }] }, SLEEP = 'Main bedroom: 1 double bed\nBedroom 2: 2 single beds';
+  const ASK = { en: { kitchen: 'Anything else? Where the coffee is, how the oven works…', living: 'Anything else? Where the remotes are, how the heating works…', bedrooms: 'Anything else? Spare blankets, how the shutters work…', other: 'Anything else? Which key, how the shutters work…' },
+    fr: { kitchen: 'Autre chose\u202f? Où est le café, comment marche le four…', living: 'Autre chose\u202f? Où sont les télécommandes, comment marche le chauffage…', bedrooms: 'Autre chose\u202f? Couvertures en plus, comment marchent les volets…', other: 'Autre chose\u202f? Quelle clé, comment marchent les volets…' } };
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'en'], [1280, 860, 'fr'], [360, 780, 'fr']]) {
+    const a = { ...htAnswers(RM, 'en'), sleeping: SLEEP }, { ctx, p, errors } = await open(browser, { ...B, answers: a }, w, h, { 'porta-lang-v1': lang }), tag = `rooms and photos, ${w} ${lang}`;
+    await p.goto('http://editor.test/#photos'); await ready(p); await go(p, '#photos'); await settle(p, 600);
+    const cards = await p.$$eval('.rm[data-rmi]', els => els.map(e => ({ n: (e.querySelector('[data-rmname]') || {}).value, says: (e.querySelector('.rm-says') || { textContent: '' }).textContent.replace(/[ \t\n]+/g, ' ').trim(), ph: (e.querySelector('[data-rmnote]') || {}).placeholder || '', t: (e.querySelector('[data-rmnote]') || {}).value })));
+    const by = n => cards.find(c => c.n === n) || {}, lead = lang === 'fr' ? 'Votre guide dit déjà : ' : 'Your guide already says: ';
+    if (lang === 'en') {
+      ok(`${tag}: each room says what the build files there (the generator's own house guide), its beds as the listing states them`,
+        by('Living room').says === lead + say('living') && by('Attic').says === lead + say('living') && by('Kitchen').says === lead + say('kitchen') && by('Main bedroom').says === lead + '1 double bed · ' + say('bedrooms'),
+        cards.map(c => `${c.n}: ${c.says}`).join(' | '));
+      ok(`${tag}: what the guide says is in no room's own text (said once in the guide)`, cards.every(c => !/ethernet|sound system|double bed/i.test(c.t || '')), cards.map(c => c.t).join(' | '));
+    } else ok(`${tag}: the line in French, its words as the guide names its things`, by('Living room').says.startsWith(lead) && by('Main bedroom').says.startsWith(lead + '1 double bed · '), cards.map(c => `${c.n}: ${c.says}`).join(' | '));
+    ok(`${tag}: a room the guide says nothing of has no line`, by('Wine cellar').n === 'Wine cellar' && by('Wine cellar').says === '', JSON.stringify(by('Wine cellar')));
+    ok(`${tag}: the box asks only for what the host alone knows, by kind of room`, by('Kitchen').ph === ASK[lang].kitchen && by('Living room').ph === ASK[lang].living && by('Main bedroom').ph === ASK[lang].bedrooms && by('Wine cellar').ph === ASK[lang].other, cards.map(c => c.ph).join(' | '));
+    const bad = await p.evaluate(() => { const out = [], hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      for (const card of document.querySelectorAll('.rm[data-rmi]')) { const cr = card.getBoundingClientRect(), kids = [...card.children].filter(e => e.getClientRects().length && getComputedStyle(e).position !== 'absolute');
+        kids.forEach((e, i) => { const r = e.getBoundingClientRect(); if (r.right > cr.right + 1) out.push('out: ' + e.className); kids.slice(i + 1).forEach(f => { if (hit(r, f.getBoundingClientRect())) out.push(`${e.className} / ${f.className}`); }); });
+        const s = card.querySelector('.rm-says'); if (s && s.scrollWidth > s.clientWidth + 1) out.push('cut: ' + s.textContent.slice(0, 30));
+        const ta = card.querySelector('textarea'); if (ta) { const c = document.createElement('canvas').getContext('2d'), st = getComputedStyle(ta); c.font = st.font; const room = ta.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+          const words = ta.placeholder.split(/\s+/); if (words.some(x => c.measureText(x).width > room)) out.push('a placeholder word wider than its box');
+          const k = ta.cloneNode(); k.style.width = ta.offsetWidth + 'px'; k.style.height = ta.offsetHeight + 'px'; k.value = ta.placeholder; ta.after(k); if (k.scrollHeight > k.clientHeight + 1) out.push('placeholder cut: ' + ta.placeholder.slice(0, 30)); k.remove(); } }
+      if (document.documentElement.scrollWidth > innerWidth) out.push('sideways scroll'); return out; });
+    ok(`${tag}: nothing in a room card overlaps, nothing cut, no sideways scroll`, !bad.length, bad.join(' | '));
+    await p.$eval('[data-rmnote="0"]', e => e.closest('.rm').scrollIntoView({ block: 'start' })); await settle(p, 100);
+    await p.screenshot({ path: join(SH, `rooms-${w}-${lang}.png`) });
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- The editor's house page: each room says what the guide already says of it (its part of the house guide, its beds) ----
+  { const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+    for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr']]) {
+      const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }), tag = `house page rooms, editor ${w} ${lang}`;
+      await p.goto('http://editor.test/#housepage'); await ready(p); await go(p, '#housepage'); await settle(p, 600);
+      const L = await p.evaluate(() => (document.querySelector('#c_lang') || {}).value || null) || ((base.answers || {}).sourceLang) || 'en';
+      const files = base.content.files, bl = id => (files.message.blocks || []).find(b => b.id === id), tour = files['house-page'].tour || [];
+      const k = tour.findIndex(r => /^(kitchen|cocina|cuina|cuisine)$/i.test(String((r.room || {})[L] || '').trim()));
+      if (k < 0) { ok(`${tag}: a kitchen in the house page's rooms (the check's fixture)`, false, tour.map(r => (r.room || {})[L]).join()); await ctx.close(); continue; }
+      const P = `files/house-page/tour/${k}`;
+      await p.$eval(`details.cmi[data-open="${P}"] > summary`, e => { e.scrollIntoView({ block: 'center' }); if (!e.parentElement.open) e.click(); }); await settle(p, 300);
+      const got = await textNow(p, `details.cmi[data-open="${P}"] .hr-says`), b = bl('kitchen');
+      const want = [(b.sub || {})[L], String((b.body || {})[L] || '').replace(/^[^:]*:\s*/, '').replace(/\.\s*$/, '')].filter(Boolean).join(', ');
+      ok(`${tag}: the kitchen says what its part of the house guide says (${L})`, got.replace(/\s+/g, ' ').trim().endsWith(want) && /:/.test(got), `${got} | ${want}`);
+      await p.$eval(`details.cmi[data-open="${P}"]`, e => e.scrollIntoView({ block: 'start' })); await p.screenshot({ path: join(SH, `editor-room-${w}-${lang}.png`) });
+      ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+      await ctx.close();
+    } }
+}
+// ---- A place already in one of the host's lists, put on Home (Yohann, 8 Dec 2026, his point 17: "I'm just selecting a text
+// that I'm going to put on the home screen"): its card asks only for the line under its name (the host's comment, shortened), its icon, and links to the place's
+// own card; what the host changes there follows on Home. "Another place" keeps the whole card. The saved card keeps its shape
+// (the engine's highlights read it as before). ----
+async function gListedCard() {
+  const SH = join(SHOTS, 'listed-card'); mkdirSync(SH, { recursive: true });
+  const LINK = { en: 'Edit this place in Eat and drink', fr: 'Modifier ce lieu dans Manger et boire' };
+  const FACTS = ['name', 'kind', 'title', 'what', 'phone', 'lat', 'lng', 'pos', 'gmaps', 'schedule', 'hours', 'price', 'priceNote'];
+  for (const [w, h] of [[1280, 900], [360, 780]]) for (const lang of ['en', 'fr']) {
+    const tag = `listed card, ${w} px, ${lang}`, base = JSON.parse(JSON.stringify(E)); base.draft = null;
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }, null, w < 700 ? { hasTouch: true, isMobile: true } : {});
+    const saved = [];
+    await ctx.route(u => u.origin === SB, route => { if (route.request().method() !== 'PATCH') return route.fallback(); saved.push(route.request().postData() || ''); return route.fulfill({ status: 204, body: '' }); });
+    const now = () => { for (const b of saved.slice().reverse()) { try { const j = JSON.parse(b); if ('draft' in j && j.draft) return j.draft.content; } catch (e) { /* not a save */ } } return base.content; };
+    await p.goto('http://editor.test/#tiles'); await ready(p); await settle(p, 600);
+    const L = (await p.evaluate(() => (document.querySelector("[data-cmlang]") || {}).value || null)) || [base.answers.sourceLang, "en"].find(l => l && base.content.site.languages.includes(l)), rest = base.content.files.restaurants.items, k = rest.findIndex(r => r.id === 'locanda'), place = rest[k];
+    const others0 = JSON.stringify(base.content.files.quick.items);
+    await p.click('[data-hbadd="restaurants"]'); await settle(p, 300);
+    await p.fill('#hbQ', 'Locanda'); await settle(p, 200);
+    await p.click(`#hbPl [data-hbpin="files/restaurants/items/${k}"]`); await settle(p, 1300);
+    let d = now(), items = d.files.quick.items, i = items.findIndex(q => q.from === 'locanda'), q = items[i];
+    ok(`${tag}: the place comes on Home as a card from its place (${L} edited)`, i >= 0, JSON.stringify(items.map(x => x.id)));
+    if (i < 0) { await ctx.close(); continue; }
+    // The saved card: the same shape as before (its facts copied from the place, a line under the name, its id and its place).
+    const facts = Object.fromEntries(FACTS.filter(f => f in q).map(f => [f, q[f]]));
+    ok(`${tag}: the saved card has the shape it had: id, from, the place's facts (name, words, pin, hours), a line under the name`,
+      q.id && q.from === 'locanda' && cmpSame(q.name, place.name) && cmpSame(q.title, place.name) && cmpSame(q.what, place.description) && q.lat === place.lat && q.lng === place.lng && !!q.sub && Object.keys(facts).length >= 5,
+      JSON.stringify(Object.keys(q)));
+    const sub = (q.sub || {}).en || '';
+    ok(`${tag}: the line under the name is the host's comment, shortened: its first words, at most 60 letters, one line`, sub.startsWith('Our favourite Italian') && sub.length <= 60 && !sub.includes('\n') && sub !== place.description.en, sub);
+    // Its card below the board: the line, the icon, a link, remove; nothing the place's own card already holds.
+    const P = `files/quick/items/${i}`, C = `details.cmi[data-open="${P}"]`;
+    await p.$eval(C, e => { e.open = true; e.scrollIntoView({ block: 'start' }); }); await settle(p, 400);
+    const card = await p.$eval(C, e => ({ ps: [...e.querySelectorAll('[data-p]')].filter(x => x.getClientRects().length).map(x => x.dataset.p), link: (e.querySelector('[data-qfgo]') || {}).textContent || '', go: (e.querySelector('[data-qfgo]') || { getAttribute: () => '' }).getAttribute('href'),
+      del: !!e.querySelector('[data-cdel]'), icon: e.querySelectorAll('[data-icopick$="/icon"]').length > 3, sub: (e.querySelector(`[data-p$="/sub"]`) || {}).value }));
+    const extra = card.ps.filter(x => !/\/(sub|icon)$/.test(x) && !x.startsWith('sections/') && !/\/sections\//.test(x));
+    ok(`${tag}: its card asks only for the line under the name and the icon, links to the place, and can be removed (no name, title, kind, words or hours to fill again)`,
+      card.ps.includes(`${P}/sub`) && !extra.length && card.link.trim() === LINK[lang] && card.go === '#restaurants' && card.del && card.icon && card.sub === ((q.sub || {})[L] || ''), JSON.stringify(card));
+    const bad = await boxClear(p, C, 'summary, .lab, label, textarea, input, .hint, a, button:not(.dz-b), p');   // the dictation button sits in its field (the group dictation)
+    ok(`${tag}: nothing in the card overlaps, nothing cut, no word broken, no sideways scroll`, !bad.length, bad.join(' | '));
+    await p.screenshot({ path: join(SH, `card-${w}-${lang}.png`) });
+    // The link: the place's own card, open and in view, in Eat and drink.
+    await p.click(`${C} [data-qfgo]`); await settle(p, 1000);
+    const there = await p.evaluate(sel => { const c = document.querySelector(sel); if (!c) return null; const r = c.getBoundingClientRect(); return { hash: location.hash, open: c.open, inView: r.top >= -1 && r.top < innerHeight - 40 }; }, `details.cmi[data-open="files/restaurants/items/${k}"]`);
+    ok(`${tag}: the link opens Eat and drink with the place's card open and in view`, !!there && there.hash === '#restaurants' && there.open && there.inView, JSON.stringify(there));
+    await p.screenshot({ path: join(SH, `place-${w}-${lang}.png`) });
+    // The host changes the place's comment there: the card on Home follows (its words), its line under the name stays.
+    const NEW = 'Our favourite Italian. Book on Fridays, it fills up fast.';
+    const f = `[data-p="files/restaurants/items/${k}/description"]`;
+    await p.fill(f, NEW); await p.press(f, 'Tab'); await settle(p, 1600);
+    d = now(); items = d.files.quick.items; const q2 = items.find(x => x.from === 'locanda');
+    ok(`${tag}: a change to the place's comment follows on its Home card (its words), the line under the name the host may have written stays`, !!q2 && (q2.what || {})[L] === NEW && cmpSame(q2.sub, q.sub), JSON.stringify(q2 && { what: q2.what && q2.what[L], sub: q2.sub }));
+    ok(`${tag}: the cards on Home that are no place of the lists (the shop, the pizza) are as they were`, JSON.stringify(items.filter(x => !x.from || x.from !== 'locanda').filter(x => ['shop', 'pizza'].includes(x.id))) === JSON.stringify(JSON.parse(others0).filter(x => ['shop', 'pizza'].includes(x.id))));
+    // "Another place": a card of the host's own words keeps every field.
+    await p.goto('http://editor.test/#tiles'); await settle(p, 800);
+    await p.click('[data-hbadd="own"]'); await settle(p, 300); await p.click('[data-hbown="food"]'); await settle(p, 1300);
+    d = now(); items = d.files.quick.items; const j = items.findIndex(x => /^food-/.test(x.id) && !x.from);
+    const own = j >= 0 ? await p.$eval(`details.cmi[data-open="files/quick/items/${j}"]`, e => [...e.querySelectorAll('[data-p]')].map(x => x.dataset.p.split('/').pop())).catch(() => []) : [];
+    ok(`${tag}: "Another place" keeps the whole card (its name, its words, its pin)`, j >= 0 && own.includes('name') && own.includes('sub') && own.some(x => x === 'what' || x === 'title') && !(await p.$(`details.cmi[data-open="files/quick/items/${j}"] [data-qfgo]`)), own.join());
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+}
 if (CHILD) {
   // One group, in a process of its own: its results go to the runner as they come; an error in it is a FAIL, never a silent end.
   const fn = groupList()[CHILD], t0 = Date.now();

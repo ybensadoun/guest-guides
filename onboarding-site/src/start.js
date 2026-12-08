@@ -1148,21 +1148,41 @@ const roomKind = n => (roomsNow().find(r => sameRoom(r.n, n)) || { c: catOf(n) }
 function roomChoices(){ return roomsNow().map(r => r.n); }
 function setRoom(u, val){ roomsKeep(); u.roomLabel = val; u.room = val ? roomKind(val) : ''; saveUpload(u); queueSave(); }
 const roomThumb = u => `<div class="thumb"><img src="${esc(srcOf(u))}" alt="${esc(u.name)}" loading="lazy" data-lbid="${u.id}"><button class="x" type="button" data-del="${u.id}" aria-label="Remove this photo">×</button></div>`;
-function roomCard(r, i, all){
+// What the guide already says of a room on its own (Yohann, 8 Dec 2026, on a room card's empty box: "Not sure how, but could
+// we help pre-fill a little bit here?"): its beds as the listing states them (answers.sleeping, the lines that name it) and
+// the things the build files in its kind of room (hgrooms.js, the generator's rule, so never said twice in the guide: the
+// listing's words are not put in the room's own text, answers.rooms[].t). Under the room's name, quiet; absent when
+// nothing is known. The box then asks only for what the host alone knows (ROOM_ASK, by kind of room).
+const ROOM_ASK = { kitchen: 'Anything else? Where the coffee is, how the oven works…', living: 'Anything else? Where the remotes are, how the heating works…',
+  bedrooms: 'Anything else? Spare blankets, how the shutters work…', bathrooms: 'Anything else? How the hot water works, spare towels…',
+  pool: 'Anything else? Pool hours, where the towels are…', outside: 'Anything else? How the barbecue works, the awning…',
+  laundry: 'Anything else? Where the detergent is…', office: 'Anything else? The desk, a screen, a printer…', other: 'Anything else? Which key, how the shutters work…' };
+const ROOM_SAY_MAX = 8;
+const roomBeds = r => lines('sleeping').map(l => l.match(/^([^:]+):\s*(.+)$/)).filter(m => m && (sameRoom(m[1], r.n) || HGR.bare(m[1]) === HGR.bare(r.n))).map(m => m[2]);
+function roomSays(r, H){
+  const k = HGR.kindOf(r), low = x => x.charAt(0).toLocaleLowerCase(UIL) + x.slice(1);
+  const things = ((H.things || {})[k] || []).map(x => amT(x.t)), shown = things.slice(0, ROOM_SAY_MAX).map((x, i) => i ? low(x) : x).join(', ');
+  const said = [...roomBeds(r), shown].filter(Boolean).join(' · ');
+  if (!said) return '';
+  return `<p class="rm-says"><span>Your guide already says:</span> <span translate="no">${esc(said)}</span>${things.length > ROOM_SAY_MAX ? ` <span>${esc(`and ${things.length - ROOM_SAY_MAX} more`)}</span>` : ''}</p>`;
+}
+const roomsSaid = () => HGR.file({ rooms: roomsNow(), howTos: v('howTos'), listing: A.listingAmenities, lang: UIL });
+function roomCard(r, i, all, H){
   const nm = esc(r.n), ph = photosIn(r.n), pend = [...pending.values()].filter(p => p.kind === 'photo' && sameRoom(p.into, r.n));
   return `<section class="rm" data-rmi="${i}" data-drop="photo" data-max="${UP.photo.max}" data-rmto="${nm}">
     <div class="rm-top"><input type="text" value="${nm}" data-rmname="${i}" aria-label="Name of this room">
       <button class="rm-mv" type="button" data-rmmove="${i}" data-dir="-1" aria-label="Move ${nm} up"${i ? '' : ' disabled'}>↑</button>
       <button class="rm-mv" type="button" data-rmmove="${i}" data-dir="1" aria-label="Move ${nm} down"${i < all - 1 ? '' : ' disabled'}>↓</button></div>
+    ${roomSays(r, H || roomsSaid())}
     <div class="thumbs rm-ph">${ph.map(roomThumb).join('')}${pend.map(p => `<div class="thumb pending">${p.preview ? `<img src="${p.preview}" alt="">` : ''}</div>`).join('')}
       <label class="rm-add"><input class="sr" type="file" accept="image/*" multiple data-file="photo"><span>+ Add photos</span></label></div>
-    <textarea rows="2" data-rmnote="${i}" aria-label="What guests should know in ${nm}" placeholder="What guests should know here (optional)">${esc(r.t || '')}</textarea>
+    <textarea rows="4" data-rmnote="${i}" aria-label="What guests should know in ${nm}" placeholder="${esc(ROOM_ASK[HGR.kindOf(r)] || ROOM_ASK.other)}">${esc(r.t || '')}</textarea>
     ${ph.length || pend.length ? '' : `<button class="rm-del" type="button" data-rmdel="${i}">Remove this room</button>`}
   </section>`;
 }
 function roomsInner(){
-  const list = roomsNow(), loose = uploads.filter(u => u.kind === 'photo' && noRoom(photoRoom(u)));
-  return `${list.map((r, i) => roomCard(r, i, list.length)).join('')}
+  const list = roomsNow(), loose = uploads.filter(u => u.kind === 'photo' && noRoom(photoRoom(u))), H = roomsSaid();
+  return `${list.map((r, i) => roomCard(r, i, list.length, H)).join('')}
     ${loose.length ? `<section class="rm"><h3 class="rm-h">Not in a room yet</h3><p class="hint">Tap a photo to choose its room. Guests still see it with the photos of the house.</p><div class="thumbs rm-ph">${loose.map(roomThumb).join('')}</div></section>` : ''}
     <div class="rm-new"><input type="text" id="rmNew" placeholder="Wine cellar, attic…" aria-label="Name of a new room"><button class="btn small" type="button" id="rmAdd">Add a room</button></div>`;
 }

@@ -109,7 +109,7 @@ const cmSub = m => typeof m.sub === 'function' ? m.sub(edC()) : m.sub;
 function cf(label, path, obj, o = {}) {
   const isI = edIs18(obj) || (o.i18n && (obj == null || (typeof obj === 'object' && !Array.isArray(obj)))), num = o.type === 'number';
   const val = isI ? edShown(obj || {}) : (obj == null ? '' : obj), id = cmId(path);
-  const a = `id="${id}" data-p="${esc(path)}" data-t="${isI ? 'i18n' : num ? 'num' : 'str'}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.attrs || ''}`;   // attrs: more of the field's own attributes (Rubbish: data-rubbin, data-i18nfill)
+  const a = `id="${id}" data-p="${esc(path)}" data-t="${isI ? 'i18n' : num ? 'num' : 'str'}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${/\/name$/.test(path) ? ' data-nodict' : ''}${o.attrs || ''}`;   // attrs: more of the field's own attributes (Rubbish: data-rubbin, data-i18nfill); a name is never dictated, even one long enough to be a text box (dictate.js)
   const inp = o.long ? `<textarea ${a} rows="${o.rows || 3}">${esc(val)}</textarea>` : `<input type="${o.type || 'text'}"${num ? ' step="any" inputmode="decimal"' : ''}${o.type === 'url' ? ' inputmode="url"' : ''} ${a} value="${esc(val)}">`;
   return `<div class="f${o.half ? '' : ' full'}"><label for="${id}">${esc(label)}${o.mark || ''}</label>${o.hint ? `<p class="hint">${esc(o.hint)}</p>` : ''}${inp}${o.after || ''}</div>`;   // mark, after: markup of ours beside the label and under the field (a place's line from its site, plWhy)
 }
@@ -635,11 +635,54 @@ function cmPin(p) {
   const f = edF(), q = f.quick = f.quick || { items: [] }; q.items = q.items || [];
   const i = q.items.findIndex(x => x.from === it.id);
   if (i >= 0) { q.items.splice(i, 1); return; }
-  // Only what the restaurant has, and no hours of Google's (hoursSource "google", from an older check): those may not be kept.
-  const pick = k => it[k] != null ? { [k]: cmClone(it[k]) } : {}, type = it.type && edShown(it.type) ? { sub: cmClone(it.type), kind: cmClone(it.type) } : {};
-  q.items.push({ id: pre + '-' + it.id, icon, from: it.id, name: cmClone(it.name), ...type, title: cmClone(it.name), what: cmClone(it.description || {}),
-    ...pick('phone'), ...pick('lat'), ...pick('lng'), ...pick('pos'), ...pick('gmaps'), ...(it.hoursSource === 'google' ? {} : pick('schedule')), ...pick('hours'), ...pick('price'), ...pick('priceNote') });
+  // The line under the name: the host's own comment when there is one, shortened to what fits the card (Yohann, 8 Dec
+  // 2026, his point 17: "I'm just selecting a text that I'm going to put on the home screen"), else the place's kind.
+  const sub = qfComment(it) || (it.type && edShown(it.type) ? cmClone(it.type) : null);
+  q.items.push({ id: pre + '-' + it.id, icon, from: it.id, ...qfFacts(it), ...(sub ? { sub } : {}) });
   const s = edC().site = edC().site || {}; s.modules = { ...(s.modules || {}), quick: true };
+  qfSeen(q.items[q.items.length - 1]);
+}
+// What a card of a listed place copies from the place (its name, title, kind, words, where it is, its hours and prices),
+// and no hours of Google's (hoursSource "google", from an older check): those may not be kept. Its line and icon are Home's own.
+function qfFacts(it) {
+  const pick = k => it[k] != null ? { [k]: cmClone(it[k]) } : {}, type = it.type && edShown(it.type) ? { kind: cmClone(it.type) } : {};
+  return { name: cmClone(it.name), ...type, title: cmClone(it.name), what: cmClone(it.description || {}),
+    ...pick('phone'), ...pick('lat'), ...pick('lng'), ...pick('pos'), ...pick('gmaps'), ...(it.hoursSource === 'google' ? {} : pick('schedule')), ...pick('hours'), ...pick('price'), ...pick('priceNote') };
+}
+const QF_FACT_KEYS = ['name', 'kind', 'title', 'what', 'phone', 'lat', 'lng', 'pos', 'gmaps', 'schedule', 'hours', 'price', 'priceNote'];
+// The host's comment on a place in a few words for the card: its first sentence, cut at a word under 60 letters. A line
+// found on the place's own website (plWhyOn) is not the host's: the kind is said instead.
+const QF_LINE_MAX = 60;
+const qfShort = x => { let t = String(x || '').split('\n').map(y => y.trim()).filter(Boolean)[0] || ''; const m = t.match(/^(.+?[.!?])(\s|$)/); if (m) t = m[1];
+  if (t.length > QF_LINE_MAX) { const cut = t.slice(0, QF_LINE_MAX - 1), at = cut.lastIndexOf(' '); t = (at > 20 ? cut.slice(0, at) : cut).replace(/[\s,;:.\-]+$/, '') + '…'; }
+  return t.replace(/\.$/, ''); };
+function qfComment(it) {
+  const d = it.description; if (!plHasWords(d) || plWhyOn(it)) return null;
+  return edIs18(d) ? Object.fromEntries(Object.entries(d).map(([l, x]) => [l, qfShort(x)])) : Object.fromEntries(edLangs().map(l => [l, qfShort(d)]));
+}
+// The card follows its place: what the host changes in the place's own card (in Eat and drink, Attractions, Nightlife) is
+// copied to the card on Home at the next save, the card's line and icon kept. A place nobody touched leaves its card as it is
+// (CM.qfSeen: each place as it was when this session first saw it).
+const QF_LISTS = ['files/restaurants/items', 'files/todo/items', 'files/nightlife/items'];
+const QF_STEP = { 'files/restaurants/items': ['restaurants', 'Edit this place in Eat and drink'], 'files/todo/items': ['todo', 'Edit this place in Attractions'], 'files/nightlife/items': ['nightlife', 'Edit this place in Nightlife'] };
+function qfSource(q) {
+  if (!q || !q.from) return null;
+  for (const base of QF_LISTS) { const arr = edGet(edC(), edPath(base)) || [], i = arr.findIndex(x => x && x.id === q.from); if (i >= 0 && edShown(arr[i].name)) return { base, i, it: arr[i] }; }
+  return null;
+}
+const qfKey = it => JSON.stringify(qfFacts(it));
+function qfSeen(q) { const src = qfSource(q); if (src) (CM.qfSeen = CM.qfSeen || {})[q.from] = qfKey(src.it); }
+const qfSeenAll = () => { CM.qfSeen = {}; for (const q of ((((edC().files || {}).quick || {}).items) || [])) qfSeen(q); };
+function qfSync() {
+  for (const q of ((((edC().files || {}).quick || {}).items) || [])) {
+    const src = qfSource(q); if (!src) continue;
+    const seen = CM.qfSeen = CM.qfSeen || {}, now = qfKey(src.it);
+    if (!(q.from in seen)) { seen[q.from] = now; continue; }
+    if (seen[q.from] === now) continue;
+    seen[q.from] = now;
+    for (const k of QF_FACT_KEYS) delete q[k];
+    Object.assign(q, qfFacts(src.it));
+  }
 }
 // A new entry starts blank (Yohann, 10 Nov 2026): it takes the first entry's shape (which fields, so its card asks for the
 // same things) and none of its values. No icon, quick filter (group), colour (tone), marks (tags) or width: a new attraction
@@ -1205,9 +1248,21 @@ function cmHousePage(c) {
     <div class="f full cm-amfind"><label class="lab" for="cmAmQ">Add an amenity</label><input type="search" id="cmAmQ" autocomplete="off" placeholder="Dishwasher, cot, sea view…"><p class="hint">It goes into its group, in every language of the guide.</p><div class="am-res" id="cmAmRes" aria-live="polite"></div></div>
     <h3 class="cm-h">Photos</h3>${cPhotos(P + '/photos', hp.photos)}
     <h3 class="cm-h">Photos by room</h3>${(hp.tour || []).length ? `<div class="cm-list">${hp.tour.map((r, i) => { const n = (r.photos || []).length;
-      return cCard(`${P}/tour/${i}`, edShown(r.room) || 'New room', cmCount(n, 'photo', 'photos'), `<div class="grid">${cf('Room name', `${P}/tour/${i}/room`, r.room, { i18n: true, attrs: ' data-i18nfill' })}</div>${cPhotos(`${P}/tour/${i}/photos`, r.photos)}
+      return cCard(`${P}/tour/${i}`, edShown(r.room) || 'New room', cmCount(n, 'photo', 'photos'), `<div class="grid">${cf('Room name', `${P}/tour/${i}/room`, r.room, { i18n: true, attrs: ' data-i18nfill' })}</div>${hrSays(c, hp, r)}${cPhotos(`${P}/tour/${i}/photos`, r.photos)}
         <div><button class="btn small danger" type="button" data-cdel="${P}/tour/${i}">Delete this room</button></div>`, [i, hp.tour.length], '', { t: 'Guests do not see this room yet: add a photo.', c: n ? 'hg-ok' : '' }); }).join('')}</div>` : ''}
     <button class="btn small cm-add" type="button" data-hraddopen aria-expanded="${!!CM.hrAdd}" aria-controls="hrAdd">+ Add a room</button>${CM.hrAdd ? hrAddHTML(hp.tour || []) : ''}`;
+}
+// What the guide already says of a room (Yohann, 8 Dec 2026, his point 9; the builder's roomSays in start.js): the beds the
+// house page lists for it and the things of its part in the house guide (its line under the title and "Also in ..."), in
+// the language being edited. A quiet line under the room's name, absent when the guide says nothing of it. Changed where
+// they live: the beds here, the things in House guide.
+function hrSays(c, hp, r) {
+  const nm = edShown(r.room || {}).trim(); if (!nm) return '';
+  const k = HGR.kindOf({ c: catOf(nm) }), b = ((((c.files || {}).message || {}).blocks) || []).find(x => x && x.id === k);
+  const beds = (hp.beds || []).map(x => String(edIs18(x) ? edShown(x) : x || '')).map(l => l.match(/^([^:]+):\s*(.+)$/)).filter(m => m && HGR.bare(m[1]) === HGR.bare(nm)).map(m => m[2]);
+  const things = b ? [edShown(b.sub || {}), String(edShown(b.body || {})).replace(/^[^:]*:\s*/, '').replace(/\.\s*$/, '')].map(x => String(x || '').trim()).filter(Boolean).join(', ') : '';
+  const said = [...beds, things].filter(Boolean).join(' · ');
+  return said ? `<p class="rm-says hr-says"><span>Your guide already says:</span> <span translate="no">${esc(said)}</span></p>` : '';
 }
 // The house page's facts (3 Dec 2026, the audit's gap 7): each its icon from the guide's one table (engine/src/modules/house/
 // icons.js FACT_ICON, pasted by build.py as ENG_FACT_ICON), drawn on the guide's blue as the page draws it; the icon picked
@@ -1789,10 +1844,12 @@ function qfFirst(p, id) {
 }
 // A list that names a card no longer there shows none first. Run before every save (board.js hbTidy).
 function qfTidy() {
+  qfSync();
   const ids = new Set(((((edC().files || {}).quick || {}).items) || []).map(q => q.id));
   for (const r of ((((edC().files || {}).sections || {}).sections) || [])) if (r && r.highlight && !ids.has(r.highlight)) delete r.highlight;
 }
 function cTile(base, it, i) {
+  const src = qfSource(it); if (src) return cTileListed(base, it, i, src);
   const p = `${base}/${i}`, str = x => (x == null || typeof x === 'object' ? '' : String(x)), has = k => k in it, lab = cmId(p + '/iconlab');
   const { find, pin } = cWhere(p, it), key = ENG_QI.key(it), icons = Object.fromEntries(QF_ICONS.map(k => [k, ENG_QI.svg(k)]));
   const where = 'lat' in it ? find + pin : '';
@@ -1819,6 +1876,36 @@ function cTile(base, it, i) {
     ${more.length ? `<div class="f full"><span class="lab">Add</span><div class="qf-more">${more.map(([k, n]) => `<button class="btn small" type="button" data-qfadd="${p}" data-k="${k}"><span aria-hidden="true">+ </span>${esc(n)}</button>`).join('')}</div></div>` : ''}</div>
     <div><button class="btn small danger" type="button" data-cdel="${p}">Delete this tile</button></div>`, null, qfDot(it));
 }
+// A card for a place already in one of the host's lists (Yohann, 8 Dec 2026, his point 17: "There is way too much
+// information here. I mean, I'm just selecting a place that I had already selected where the hours and everything should
+// already be done. And I'm just selecting a text that I'm going to put on the home screen."): only what is Home's own, the
+// line under the name (and the icon, which the card on Home shows), with the place's name as the card's title and one
+// quiet link to the place's own card in its list. Its hours, kind, words and position are the place's, edited there and
+// copied to the card at the next save (qfSync): the card keeps the shape it always had (engine/src/modules/highlights).
+// "Show it first in ..." is a list's choice: shown only while it is on, to switch it off. "Another place" (in no list)
+// keeps the full card (cTile).
+function cTileListed(base, it, i, src) {
+  const p = `${base}/${i}`, lab = cmId(p + '/iconlab'), key = ENG_QI.key(it), icons = Object.fromEntries(QF_ICONS.map(k => [k, ENG_QI.svg(k)]));
+  const firstOn = (((edF().sections || {}).sections) || []).filter(r => r.highlight === it.id && QF_FIRST[r.id]);
+  const meta = [cKm(it), ...firstOn.map(r => `shown first in ${(ED_SEC[r.id] || [])[0] || r.id}`)].filter(Boolean).join(' · ');
+  const [step, go] = QF_STEP[src.base] || QF_STEP['files/restaurants/items'];
+  const first = firstOn.map(r => `<div class="full">${cSwitch(`data-qfirst="${p}" data-sec="${r.id}"`, QF_FIRST[r.id], true, 'Guests see it on top of that page and as a green pin on its maps.')}</div>`).join('');
+  return cCard(p, cName(it), meta, `<div class="grid">
+    ${cf('Line under the name', `${p}/sub`, it.sub, { i18n: true, long: true, rows: 2, hint: 'On the card on your home page. A new line starts where you press Enter.' })}
+    <div class="f full"><span class="lab" id="${lab}">Icon</span>${cIconPick(p + '/icon', icons, key, qfCol(it), QF_ICON_NAME, lab)}</div>
+    ${first}
+    <p class="full qf-go"><a class="hb-link" href="#${step}" data-qfgo="${src.base}/${src.i}">${esc(go)}</a></p></div>
+    <div><button class="btn small danger" type="button" data-cdel="${p}">Remove from the home page</button></div>`, null, qfDot(it));
+}
+// The link to the place's own card: its step opens with the card open and in view.
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-qfgo]'); if (!a || !CM.on) return;
+  const path = a.dataset.qfgo; CM.open.add(path);
+  let n = 0; const look = () => { const c = document.querySelector(`details.cmi[data-open="${CSS.escape(path)}"]`);
+    if (c) { c.open = true; c.scrollIntoView({ block: 'start' }); const sm = c.querySelector('summary'); if (sm) sm.focus({ preventScroll: true }); return; }
+    if (++n < 60) requestAnimationFrame(look); };
+  requestAnimationFrame(look);
+});
 function cmPlaces(path, what) {
   const arr = edGet(edC(), edPath(path)) || [], fdl = CM.fd && CM_FD_LINE[path] ? cmFdLine(path) : '', items = arr.map((it, i) => cItem(path, it, i, what)).join('');
   if (PL_SEC[path] && CM.pfLoaded !== true) pfLoad();   // lookups of a place's facts still running, or done while away
@@ -3395,7 +3482,7 @@ async function cmUnpublish(btn) {
 async function cmDiscard(btn) {
   if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Sure? Tap again to undo everything'; return; }
   clearTimeout(CM.timer); while (CM.saving) await CM.saving;
-  CM.g.content = cmClone(CM.live.content); CM.g.theme = cmClone(CM.live.theme); CM.open.clear();
+  CM.g.content = cmClone(CM.live.content); CM.g.theme = cmClone(CM.live.theme); CM.open.clear(); qfSeenAll();
   await cmSave(); toast('Back to the guide guests see'); render();
 }
 // Preview opens the draft in the guide itself. A save still waiting goes first (the tab opens at once, so it is never blocked).
@@ -3855,6 +3942,7 @@ function cmInit() {
   CM.live = { content: g.content, theme: g.theme || {} };
   CM.g = { id: g.id, slug: g.slug, status: g.status, origin: g.origin, content: cmClone(d ? d.content : g.content), theme: cmClone(d ? d.theme || {} : g.theme || {}) };
   CM.lang = [A.sourceLang, 'en'].find(l => l && edLangs().includes(l)) || edLangs()[0];   // the language the guide was written in (answers.sourceLang), else English as before
+  qfSeenAll();   // each listed place as it is now: a card on Home follows its place once the host changes it (qfSync)
   CM.on = true;
   if (!fd && A._fd && A._house === g.id) { delete A._fd; queueSave(); }   // a first draft finished: built, a guide like any other (nothing pushed: acctPush)
   const step = new URLSearchParams(location.search).get('step') || CM_OPENED_ON;   // the page's first draw is the builder's, which may send an address it does not know elsewhere
@@ -4127,6 +4215,11 @@ function cmInit() {
 .hero p.berr{color:#FFD0C2;opacity:1}
 .hero .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .bopen{background:none;border-color:rgba(244,241,234,.55);color:#F4F1EA}
+.bhome{display:grid;gap:2px;max-width:420px;margin-top:18px;padding:12px 16px;border-radius:16px;border:1.5px solid rgba(244,241,234,.4);color:#F4F1EA;text-decoration:none;line-height:1.35}   /* the ready screen's second way on: Home page (runtime.js readyHTML) */
+.bhome b{font-size:16px;font-weight:700}
+.bhome span{font-size:14px;opacity:.78}
+.bhome:hover{border-color:rgba(244,241,234,.8)}
+.bhome:focus-visible{outline:2px solid #F4F1EA;outline-offset:2px}
 .bwait i{width:40%!important;animation:bwait 1.4s ease-in-out infinite alternate}
 @keyframes bwait{from{margin-left:0}to{margin-left:60%}}
 .bcards{gap:14px}

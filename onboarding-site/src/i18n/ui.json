@@ -10602,5 +10602,105 @@
 "ca": "Treu aquesta il·lustració",
 "es": "Quitar esta ilustración",
 "fr": "Retirer cette illustration"
+},
+"Anything else? Where the coffee is, how the oven works…": {
+"ca": "Alguna cosa més? On és el cafè, com funciona el forn…",
+"es": "¿Algo más? Dónde está el café, cómo funciona el horno…",
+"fr": "Autre chose ? Où est le café, comment marche le four…"
+},
+"Anything else? Where the remotes are, how the heating works…": {
+"ca": "Alguna cosa més? On són els comandaments, com funciona la calefacció…",
+"es": "¿Algo más? Dónde están los mandos, cómo funciona la calefacción…",
+"fr": "Autre chose ? Où sont les télécommandes, comment marche le chauffage…"
+},
+"Anything else? Spare blankets, how the shutters work…": {
+"ca": "Alguna cosa més? Mantes de més, com funcionen les persianes…",
+"es": "¿Algo más? Mantas de más, cómo funcionan las persianas…",
+"fr": "Autre chose ? Couvertures en plus, comment marchent les volets…"
+},
+"Anything else? How the hot water works, spare towels…": {
+"ca": "Alguna cosa més? Com funciona l’aigua calenta, tovalloles de més…",
+"es": "¿Algo más? Cómo funciona el agua caliente, toallas de más…",
+"fr": "Autre chose ? Comment marche l’eau chaude, serviettes en plus…"
+},
+"Anything else? Pool hours, where the towels are…": {
+"ca": "Alguna cosa més? Horari de la piscina, on són les tovalloles…",
+"es": "¿Algo más? Horario de la piscina, dónde están las toallas…",
+"fr": "Autre chose ? Horaires de la piscine, où sont les serviettes…"
+},
+"Anything else? How the barbecue works, the awning…": {
+"ca": "Alguna cosa més? Com funciona la barbacoa, el tendal…",
+"es": "¿Algo más? Cómo funciona la barbacoa, el toldo…",
+"fr": "Autre chose ? Comment marche le barbecue, le store…"
+},
+"Anything else? Where the detergent is…": {
+"ca": "Alguna cosa més? On és el detergent…",
+"es": "¿Algo más? Dónde está el detergente…",
+"fr": "Autre chose ? Où est la lessive…"
+},
+"Anything else? The desk, a screen, a printer…": {
+"ca": "Alguna cosa més? L’escriptori, una pantalla, una impressora…",
+"es": "¿Algo más? El escritorio, una pantalla, una impresora…",
+"fr": "Autre chose ? Le bureau, un écran, une imprimante…"
+},
+"Anything else? Which key, how the shutters work…": {
+"ca": "Alguna cosa més? Quina clau, com funcionen les persianes…",
+"es": "¿Algo más? Qué llave, cómo funcionan las persianas…",
+"fr": "Autre chose ? Quelle clé, comment marchent les volets…"
+},
+"Dictate": {
+"ca": "Dicta",
+"es": "Dictar",
+"fr": "Dicter"
+},
+"Stop dictating": {
+"ca": "Deixa de dictar",
+"es": "Dejar de dictar",
+"fr": "Arrêter la dictée"
+},
+"Allow the microphone in your browser to dictate.": {
+"ca": "Permet el micròfon al navegador per dictar.",
+"es": "Permite el micrófono en tu navegador para dictar.",
+"fr": "Autorisez le micro dans votre navigateur pour dicter."
+},
+"Your guide already says:": {
+"ca": "La teva guia ja diu:",
+"es": "Tu guía ya dice:",
+"fr": "Votre guide dit déjà :"
+},
+"and {n} more": {
+"ca": "i {n} més",
+"es": "y {n} más",
+"fr": "et {n} de plus"
+},
+"On the card on your home page. A new line starts where you press Enter.": {
+"ca": "A la targeta de la teva pàgina d’inici. Una línia nova comença on prems Retorn.",
+"es": "En la tarjeta de tu página de inicio. Una línea nueva empieza donde pulsas Intro.",
+"fr": "Sur la fiche de votre page d’accueil. Une nouvelle ligne commence là où vous appuyez sur Entrée."
+},
+"Edit this place in Eat and drink": {
+"ca": "Edita aquest lloc a Menjar i beure",
+"es": "Editar este sitio en Comer y beber",
+"fr": "Modifier ce lieu dans Manger et boire"
+},
+"Edit this place in Attractions": {
+"ca": "Edita aquest lloc a Què veure i fer",
+"es": "Editar este sitio en Qué ver y hacer",
+"fr": "Modifier ce lieu dans À voir et à faire"
+},
+"Edit this place in Nightlife": {
+"ca": "Edita aquest lloc a Vida nocturna",
+"es": "Editar este sitio en Vida nocturna",
+"fr": "Modifier ce lieu dans Vie nocturne"
+},
+"Arrange your home page": {
+"ca": "Organitza la teva pàgina d’inici",
+"es": "Organiza tu página de inicio",
+"fr": "Organisez votre page d’accueil"
+},
+"Move the tiles, put a favourite place first.": {
+"ca": "Mou els botons, posa primer un lloc preferit.",
+"es": "Mueve los botones, pon primero un sitio favorito.",
+"fr": "Déplacez les vignettes, mettez un lieu favori en premier."
 }
 }
