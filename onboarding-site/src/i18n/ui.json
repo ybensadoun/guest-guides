@@ -3113,10 +3113,10 @@
 "es": "Bares de noche, discotecas y música en directo que recomiendas.",
 "fr": "Bars de nuit, boîtes et musique live que vous recommandez."
 },
-"Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night, with a few words from you. We add none of our own.": {
-"ca": "Bars de nit, coctelleries, discoteques i música en directe: on envies els amics al vespre i a la nit, amb unes paraules teves. No n’afegim cap de nostre.",
-"es": "Bares de noche, coctelerías, discotecas y música en directo: adonde mandas a tus amigos por la tarde y por la noche, con unas palabras tuyas. No añadimos ninguno nuestro.",
-"fr": "Bars de nuit, bars à cocktails, boîtes et musique live : là où vous envoyez vos amis le soir et la nuit, avec quelques mots de vous. Nous n’en ajoutons aucun."
+"Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night, with a few words from you.": {
+"ca": "Bars de nit, coctelleries, discoteques i música en directe: on envies els amics al vespre i a la nit, amb unes paraules teves.",
+"es": "Bares de noche, coctelerías, discotecas y música en directo: adonde mandas a tus amigos por la tarde y por la noche, con unas palabras tuyas.",
+"fr": "Bars de nuit, bars à cocktails, boîtes et musique live : là où vous envoyez vos amis le soir et la nuit, avec quelques mots de vous."
 },
 "Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night. We add none of our own.": {
 "ca": "Bars de nit, coctelleries, discoteques i música en directe: on envies els amics al vespre i a la nit. No n’afegim cap de nostre.",
@@ -6368,20 +6368,20 @@
 "es": "Al terminar tu guía, se traduce a los idiomas que marques.",
 "fr": "Terminer votre guide le traduit dans les langues que vous cochez."
 },
-"The markets near your house are added when you finish your guide, with their days and hours.": {
-"ca": "Els mercats a prop de casa teva s’afegeixen quan acabes la guia, amb els seus dies i horaris.",
-"es": "Los mercados cerca de tu casa se añaden cuando terminas tu guía, con sus días y horarios.",
-"fr": "Les marchés près de votre maison sont ajoutés quand vous terminez votre guide, avec leurs jours et horaires."
+"Added when you finish: the markets near your house, with their days and hours.": {
+"ca": "S’afegeixen en acabar: els mercats a prop de casa teva, amb els seus dies i horaris.",
+"es": "Se añaden al terminar: los mercados cerca de tu casa, con sus días y horarios.",
+"fr": "Ajoutés quand vous terminez : les marchés près de votre maison, avec leurs jours et horaires."
 },
-"The local events during your guests’ stays are added when you finish your guide.": {
-"ca": "Les festes i esdeveniments durant les estades dels teus hostes s’afegeixen quan acabes la guia.",
-"es": "Las fiestas y eventos durante las estancias de tus huéspedes se añaden cuando terminas tu guía.",
-"fr": "Les fêtes et événements pendant les séjours de vos voyageurs sont ajoutés quand vous terminez votre guide."
+"Added when you finish: the local events during your guests’ stays.": {
+"ca": "S’afegeixen en acabar: les festes i esdeveniments durant les estades dels teus hostes.",
+"es": "Se añaden al terminar: las fiestas y eventos durante las estancias de tus huéspedes.",
+"fr": "Ajoutés quand vous terminez : les fêtes et événements pendant les séjours de vos voyageurs."
 },
-"The emergency services near your house are added when you finish your guide. 112 is in it already.": {
-"ca": "Els serveis d’emergència a prop de casa teva s’afegeixen quan acabes la guia. El 112 ja hi és.",
-"es": "Los servicios de emergencia cerca de tu casa se añaden cuando terminas tu guía. El 112 ya está.",
-"fr": "Les services d’urgence près de votre maison sont ajoutés quand vous terminez votre guide. Le 112 y est déjà."
+"Added when you finish: the emergency services near your house. 112 is in it already.": {
+"ca": "S’afegeixen en acabar: els serveis d’emergència a prop de casa teva. El 112 ja hi és.",
+"es": "Se añaden al terminar: los servicios de emergencia cerca de tu casa. El 112 ya está.",
+"fr": "Ajoutés quand vous terminez : les services d’urgence près de votre maison. Le 112 y est déjà."
 },
 "Setting up your guide…": {
 "ca": "Preparant la teva guia…",
@@ -10722,5 +10722,35 @@
 "ca": "Tancats per temporada: tornen a la teva pàgina d’inici 30 dies abans d’obrir.",
 "es": "Cerrados por temporada: vuelven a tu página de inicio 30 días antes de abrir.",
 "fr": "Fermés pour la saison : de retour sur votre page d’accueil 30 jours avant leur ouverture."
+},
+"Not sure what to add? See well-rated bars near the house and keep the ones you would send a friend to.": {
+"ca": "No saps què afegir? Mira bars ben puntuats a prop de la casa i queda’t els que recomanaries a un amic.",
+"es": "¿No sabes qué añadir? Mira bares bien valorados cerca de la casa y quédate con los que recomendarías a un amigo.",
+"fr": "Vous ne savez pas quoi ajouter ? Voyez des bars bien notés près de la maison et gardez ceux que vous conseilleriez à un ami."
+},
+"Show bars near the house": {
+"ca": "Mostra bars propers",
+"es": "Ver bares cerca de la casa",
+"fr": "Voir les bars proches"
+},
+"Bars near the house": {
+"ca": "Bars a prop de la casa",
+"es": "Bares cerca de la casa",
+"fr": "Bars près de la maison"
+},
+"We are looking for places near your house. They appear here as soon as they are found.": {
+"ca": "Estem buscant llocs a prop de casa teva. Apareixeran aquí tan bon punt els trobem.",
+"es": "Estamos buscando lugares cerca de tu casa. Aparecerán aquí en cuanto los encontremos.",
+"fr": "Nous cherchons des lieux près de votre maison. Ils apparaîtront ici dès qu’ils seront trouvés."
+},
+"Your guide opens here in about a minute. Then you make it yours, step by step.": {
+"ca": "La teva guia s’obre aquí en un minut, més o menys. Després la fas teva, pas a pas.",
+"es": "Tu guía se abre aquí en un minuto, más o menos. Luego la haces tuya, paso a paso.",
+"fr": "Votre guide s’ouvre ici dans une minute environ. Ensuite, vous le personnalisez, étape par étape."
+},
+"We’ve prefilled your guide from your listing! Save it: your guide opens in about a minute, then you make it yours, step by step.": {
+"ca": "Hem omplert la guia amb el teu anunci! Desa-la: s’obre en un minut, més o menys, i després la fas teva, pas a pas.",
+"es": "¡Hemos rellenado tu guía con tu anuncio! Guárdala: se abre en un minuto, más o menos, y luego la haces tuya, paso a paso.",
+"fr": "Nous avons prérempli votre guide à partir de votre annonce ! Enregistrez-le : il s’ouvre dans une minute environ, puis vous le personnalisez, étape par étape."
 }
 }

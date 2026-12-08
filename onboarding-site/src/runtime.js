@@ -442,7 +442,10 @@ function readyHTML(g){
   const added = RD.st === 'done' && RD.added.length ? `<p>${RD.added.length === 1 ? `${esc(RD.added[0])} is in your guide now.` : `${RD.added.length} places you kept are in your guide now.`}</p>` : '';
   // The second way on (Yohann's test, 8 Dec 2026: "I didn't see where we could rearrange the order of the homepage. I also didn't
   // see how I could force a restaurant in the homepage."): the editor's step Home page, quiet under the main action.
-  const home = CM.on && typeof cmSteps === 'function' && cmSteps().some(m => m.id === 'tiles') ? `<a class="bhome" href="#tiles"><b>Arrange your home page</b><span>Move the tiles, put a favourite place first.</span></a>` : '';
+  // Not offered when the host has just done it: a guide finished from a first draft (A._fd; Home page is its last step but one)
+  // or one that already holds its own arrangement (its content's home file).
+  const arranged = !!A._fd || !!(g && g.answers && g.answers._fd) || !!(CM.on && typeof edC === 'function' && ((edC() || {}).files || {}).home);
+  const home = CM.on && !arranged && typeof cmSteps === 'function' && cmSteps().some(m => m.id === 'tiles') ? `<a class="bhome" href="#tiles"><b>Arrange your home page</b><span>Move the tiles, put a favourite place first.</span></a>` : '';
   return `<h1>Your guide is ready.</h1>${held}${added}<p>This is your finished guide, as your guests will see it.</p><p>${say}</p>${open}${home}`;
 }
 // Keep: Google asked first when its answer is not known (openGate: a permanently closed place stays on its card, with a

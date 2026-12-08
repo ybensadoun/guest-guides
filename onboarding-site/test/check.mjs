@@ -265,7 +265,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'place-why': gPlaceWhy, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'placed-card': gPlacedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-words': gFdWords, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'night-deck': gNightDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'placed-card': gPlacedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -309,10 +309,11 @@ function groupList() {
     for (const e of root.querySelectorAll('.st-tx p, .ac-card label, .ac-card input, .ac-refs p, .ac-foot, .ac-steps button')) if (!/Onest/.test(getComputedStyle(e).fontFamily)) out.push('text not in the app font: ' + e.tagName);
     return [...new Set(out)];
   }, phone);
-  const PN_LOC = { id: 'g-loc', name: 'Restaurant La Locanda dei Sapori', where: 'Carrer de Mar, El Vendrell, Spain', km: 9 }, PN_SOC = { id: 'g-soc', name: 'Restaurant la Societat', where: 'Carrer Major, La Múnia, Spain', km: 18 };
+  const PN_LOC = { id: 'g-loc', name: 'Restaurant La Locanda dei Sapori', where: 'Carrer de Mar, El Vendrell, Spain', km: 9 }, PN_SOC = { id: 'g-soc', name: 'Restaurant la Societat', where: 'Carrer Major, La Múnia, Spain', km: 18 }, PN_MOV = { id: 'g-mov', name: 'Bar del Moll', where: 'Passeig Marítim, Cunit, Spain', km: 6 };
   const pnPlaces = route => { const q = new URL(route.request().url()).searchParams, t = q.get('suggest') || '';
-    return json(route, q.get('id') ? { ok: true, place: { id: q.get('id'), lat: q.get('id') === 'g-soc' ? 41.33 : 41.19, lng: q.get('id') === 'g-soc' ? 1.6 : 1.53, km: q.get('id') === 'g-soc' ? 18 : 9 } }
-      : t ? { ok: true, places: /locanda/i.test(t) ? [PN_LOC] : /bisbal|societat/i.test(t) ? [PN_SOC] : [PN_LOC, PN_SOC] } : { ok: true, enabled: true }); };
+    const at = { 'g-soc': [41.33, 1.6, 18], 'g-mov': [41.2, 1.63, 6] }[q.get('id')] || [41.19, 1.53, 9];
+    return json(route, q.get('id') ? { ok: true, place: { id: q.get('id'), lat: at[0], lng: at[1], km: at[2] } }
+      : t ? { ok: true, places: /locanda/i.test(t) ? [PN_LOC] : /bisbal|societat/i.test(t) ? [PN_SOC] : /moll/i.test(t) ? [PN_MOV] : [PN_LOC, PN_SOC] } : { ok: true, enabled: true }); };
   // What in a row (or a card) touches something else, sticks out of it, and a page wider than the screen.
   const rowClash = (p, sel, parts) => p.evaluate(([sel, parts]) => { const r0 = document.querySelector(sel); if (!r0) return ['no row'];
     const cr = r0.getBoundingClientRect(), els = parts.flatMap(x => [...r0.querySelectorAll(x)]).filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'none'), r = els.map(e => e.getBoundingClientRect()), bad = [];
@@ -1351,8 +1352,8 @@ async function gBuildReady() {
   // into the guide without the editor; then "Open my guide" is the main button. Nothing found: "Open my guide" at once.
   const FOUND = [{ id: 'rd-castle', name: { en: 'Ready Test Castle' }, type: { en: 'Castle' }, town: 'Testville', lat: A0.lat + 0.05, lng: A0.lng, km_from_house: 6, description: { en: 'A castle on a hill, with a short walk up and a view of the vineyards.' }, tags: ['kidsfun'], _google: 'On Google' },
     { id: 'rd-cave', name: { en: 'Ready Test Cellar' }, type: { en: 'Winery' }, town: 'Othertown', lat: A0.lat - 0.05, lng: A0.lng, km_from_house: 9, description: { en: 'A family wine cellar with visits and tastings.' } }];
-  const readyCtx = async (w, h, found, watched) => {
-    const built = { ...E, status: 'published', finished_at: now, draft: null, answers: { ...E.answers, slug: E.slug, _sentAt: now }, content: { ...E.content, files: { ...E.content.files, todo: { ...E.content.files.todo, items: (E.content.files.todo.items || []).filter(x => !String(x.id).startsWith('rd-')) } } } };
+  const readyCtx = async (w, h, found, watched, tweak = x => x) => {   // tweak: the built guide changed for one check
+    const built = tweak({ ...E, status: 'published', finished_at: now, draft: null, answers: { ...E.answers, slug: E.slug, _sentAt: now }, content: { ...E.content, files: { ...E.content.files, todo: { ...E.content.files.todo, items: (E.content.files.todo.items || []).filter(x => !String(x.id).startsWith('rd-')) } } } });
     const G = watched ? { ...built, status: 'generating', message: 'Saving the guide', content: null } : built, o = await open(browser, G, w, h); o.patches = []; let polled = false;
     await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => json(r, /kind=eq.find-todo/.test(new URL(r.request().url()).search) && found.length ? [{ id: 'job-ready', status: 'done', message: found.length + ' things to do found', created_at: now, result: { items: found } }] : []));
     await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), r => { const req = r.request(), q = new URL(req.url()).search;
@@ -1401,6 +1402,16 @@ async function gBuildReady() {
       await p.click('#bstate .bhome'); await settle(p, 1200);
       const at = await p.evaluate(() => ({ hash: location.hash, h1: ((document.querySelector('.mhead h1') || {}).textContent || '').trim(), board: !!document.querySelector('.hb-plan') }));
       ok(`${tag}: a click opens the editor's step Home page, its board`, at.hash === '#tiles' && at.board && at.h1 === (lang === 'fr' ? 'Page d’accueil' : 'Home page'), JSON.stringify(at));
+      await ctx.close();
+    }
+    // Not offered when the host has just arranged Home (8 Dec 2026): a guide finished from a first draft (its answers' mark
+    // _fd, Home page its last step but one), or a guide that holds its own arrangement (its home file).
+    for (const [why, tweak] of [['finished from a first draft', g => ({ ...g, answers: { ...g.answers, _fd: 1 } })], ['with its own home arrangement', g => ({ ...g, content: { ...g.content, files: { ...g.content.files, home: { house: [], area: [] } } } })]]) {
+      const { ctx, p, errors } = await readyCtx(w, h, [], false, tweak), tag = `ready screen, ${w} px, a guide ${why}`;
+      await p.goto('http://editor.test/#building'); await p.waitForSelector('#bstate .go-next', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+      ok(`${tag}: "Open my guide" and no "Arrange your home page"`, !!(await p.$('#bstate .go-next')) && !(await p.$('#bstate .bhome')), await textNow(p, '#bstate'));
+      ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+      if (why === 'finished from a first draft') await p.screenshot({ path: join(env.FD_WORDS_PICS || SHOTS, `ready-first-draft-${w}.png`), fullPage: true });
       await ctx.close();
     }
     const o = await readyCtx(w, h, FOUND, true), { ctx, p, errors } = o;
@@ -3247,9 +3258,17 @@ async function gEditorNames() {
     const ri = E.content.files.restaurants.items.findIndex(x => typeof x.lat === 'number' && x.name && (x.name.en || '').trim()), R = `files/restaurants/items/${ri}`, CR = `details.cmi[data-open="${R}"]`, was = E.content.files.restaurants.items[ri].name.en;
     await p.$eval(CR + ' > summary', e => e.scrollIntoView({ block: 'center' })); await p.click(CR + ' > summary'); await settle(p, 300);
     await p.click(CR + ' [data-cchg]'); await settle(p, 250);   // a place with a pin has its search in the form, behind Change
+    // 8 Dec 2026: Restaurant la Societat is in the list already (the first card above), so picking it again is refused (one place
+    // once, places README rule 38); the pin move is checked with a place not in the guide.
     await pickIn(CR, 'restaurant La Bisbal del Penedès');
+    const v3a = await p.$eval(CR + ' input[data-p$="/name"]', e => e.value).catch(() => null), dupe = await p.textContent(CR + ' .pl-dupe').catch(() => '');
+    ok(`name of a pick, editor, ${tag}: picking a place already in the list is refused, the name stays, the pin does not move`, v3a === was && /Already in your list\./.test(dupe || '') && !/Now at 41\.3300/.test(await p.textContent(CR).catch(() => '')), `${v3a} / ${was} / ${dupe}`);
+    await settle(p, 4300);   // the refusal fades
+    if (!(await p.$(CR + ' [data-gsp]'))) { await p.click(CR + ' [data-cchg]').catch(() => {}); await settle(p, 250); }
+    await p.fill(CR + ' [data-gsp]', '').catch(() => {});
+    await pickIn(CR, 'Bar del Moll');
     const v3 = await p.$eval(CR + ' input[data-p$="/name"]', e => e.value).catch(() => null);
-    ok(`name of a pick, editor, ${tag}: on a place that has a name, a pick only moves the pin`, v3 === was && /Now at 41\.3300, 1\.6000/.test(await p.textContent(CR).catch(() => '')), `${v3} / ${was}`);
+    ok(`name of a pick, editor, ${tag}: on a place that has a name, a pick only moves the pin`, v3 === was && /Now at 41\.2000, 1\.6300/.test(await p.textContent(CR).catch(() => '')), `${v3} / ${was}`);
     await go(p, '#publish'); await p.click('.card [data-cpublish]').catch(() => {}); await settle(p, 500);
     ok(`name of a pick, editor, ${tag}: Publish stops while it has no name, and says where`, /Not published: 1 entry in Eat and drink has no name\. Name it or delete it\./.test(await p.textContent('#toast').catch(() => '')), await p.textContent('#toast').catch(() => ''));
     ok(`name of a pick, editor, ${tag}: no page errors`, !errors.length, errors.join(' | '));
@@ -3723,15 +3742,15 @@ async function gPlaceFacts() {
           if (id) return json(route, o.jobs.filter(j => j.id === id));
           return json(route, q.get('kind') === 'eq.place-facts' ? o.jobs.slice().reverse() : []); });
         await o.ctx.route(u => u.pathname === '/api/places', route => { const q = new URL(route.request().url()).searchParams;
-          return json(route, q.get('id') ? { ok: true, place: { id: q.get('id'), lat: 41.2111, lng: 1.5111, km: 3 } } : q.get('suggest') ? { ok: true, places: [{ id: 'gPlaceNova01', name: 'Pizzeria La Locanda Nova', where: 'Calafell, Spain', km: 3 }] } : { ok: true, enabled: true }); });
+          return json(route, q.get('id') ? { ok: true, place: { id: q.get('id'), lat: 41.2111, lng: 1.5111, km: 3 } } : q.get('suggest') ? { ok: true, places: [o.sug || { id: 'gPlaceNova01', name: 'Pizzeria La Locanda Nova', where: 'Calafell, Spain', km: 3 }] } : { ok: true, enabled: true }); });
         // The place as last saved, by its id (each change is saved within a second).
         o.item = async (id, file = 'restaurants') => { await settle(o.p, 1300); const c = o.draft ? o.draft.content : G0.content; return (((c.files || {})[file] || {}).items || []).find(x => x.id === id) || null; };
         o.job = (i, st) => Object.assign(o.jobs[i], st);
         o.panel = sel => o.p.textContent(sel + ' .pl-found').then(t => t.replace(/\s+/g, ' ').trim()).catch(() => '');
         // A new place in Eat and drink, picked on Google from what the host types: its path.
-        o.pick = async () => { const { p } = o, n = (await p.$$('[data-open^="files/restaurants/items/"]')).length, NP = `files/restaurants/items/${n}`;
+        o.pick = async (words = 'la locanda nova') => { const { p } = o, n = (await p.$$('[data-open^="files/restaurants/items/"]')).length, NP = `files/restaurants/items/${n}`;
           await p.$eval('[data-addit="files/restaurants/items"]', e => e.scrollIntoView({ block: 'center' })); await p.click('[data-addit="files/restaurants/items"]'); await settle(p, 300);
-          await p.locator(card(NP) + ' [data-gsp]').pressSequentially('la locanda nova', { delay: 15 }); await p.waitForSelector(card(NP) + ' .pl-sug button', { timeout: 3000 }).catch(() => {});
+          await p.locator(card(NP) + ' [data-gsp]').pressSequentially(words, { delay: 15 }); await p.waitForSelector(card(NP) + ' .pl-sug button', { timeout: 3000 }).catch(() => {});
           await p.click(card(NP) + ' .pl-sug button'); await settle(p, 1600); return NP; };
         o.wait = (sel, re, ms = 9000) => o.p.waitForFunction(([s, r]) => new RegExp(r).test(((document.querySelector(s) || {}).textContent || '').replace(/\s+/g, ' ')), [sel + ' .pl-found', re.source], { timeout: ms }).catch(() => {});
         o.wide = () => o.p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -3778,7 +3797,9 @@ async function gPlaceFacts() {
           ok('place facts: a result is used once (after a reload the emptied phone stays empty), and the line no longer names the directory', !!it2 && !it2.phone && !('phone' in ((it2.filled || {}).from || {})) && t3.trim() === 'From locanda-nova.example and a web search, 10 Nov 2026.' && o.posts.length === 1, `${it2 && it2.phone} | ${t3}`);
         }
         // Nothing found: said so, with the field for its website (and nothing else to fill in).
-        const N2 = await o.pick(), i2 = o.jobs.length - 1, ID2 = o.jobs[i2].params.item;
+        // Another place (8 Dec 2026: the same place twice in a list is refused, places README rule 38).
+        o.sug = { id: 'gPlaceMar02', name: 'Bar La Mar Salada', where: 'Cunit, Spain', km: 5 };
+        const N2 = await o.pick('la mar salada'), i2 = o.jobs.length - 1, ID2 = o.jobs[i2].params.item; o.sug = null;
         o.job(i2, { status: 'done', message: 'Nothing found', result: { item: ID2, entry: null } });
         await o.wait(card(N2), /Nothing found for this place\. Guests/); await settle(p, 200);
         const t4 = await o.panel(card(N2)), c4 = await clash(p, card(N2));
@@ -7534,6 +7555,114 @@ const fdClear = (p, sel) => p.evaluate(sel => {
 // The deck's length, from its count line ("2 of 4 · 1 recommended", "All 2 seen · …", in any of the maker's languages).
 const deckLen = p => p.$eval('.fd-deck .sw-count', e => { const n = (e.textContent.split('·')[0].match(/\d+/g) || []).map(Number); return n.length ? n[n.length - 1] : -1; }).catch(() => -1);
 const cardItem = async p => { const nm = await p.$eval('.fd-deck .sw-card h3', e => e.textContent.trim()).catch(() => ''); return AREA_TODO.items.find(it => Object.values(it.name || {}).includes(nm)) || null; };
+// ---- A first draft's design list from the walk of 8 Dec 2026 (main's "State"): the rail fits at 1280 x 800, Attractions with
+// no thinking state while the research runs, the steps' and Finish's words, "This is your guide" on this path ----
+const FD_WORDS_PICS = env.FD_WORDS_PICS || join(SHOTS, 'fd-words');
+// A line of its own (the waiting line): it touches none of the step's visible blocks around it, no word wider than it, no sideways scroll.
+const lineClear = (p, sel) => p.evaluate(sel => { const e = document.querySelector(sel); if (!e) return 'not there'; const r = e.getBoundingClientRect();
+  const near = [...e.parentElement.children].filter(x => x !== e && getComputedStyle(x).display !== 'none').map(x => [x, x.getBoundingClientRect()]).filter(([, q]) => q.width > 0 && q.height > 0);
+  const hit = near.find(([, q]) => q.right > r.left + 1 && r.right > q.left + 1 && q.bottom > r.top + 1 && r.bottom > q.top + 1);
+  if (hit) return 'overlap: ' + (hit[0].className || hit[0].tagName); if (e.scrollWidth > e.clientWidth + 1) return 'cut';
+  return document.documentElement.scrollWidth > innerWidth ? 'sideways scroll' : ''; }, sel);
+async function gFdWords() {
+  mkdirSync(FD_WORDS_PICS, { recursive: true });
+  const pic = (p, n) => p.screenshot({ path: join(FD_WORDS_PICS, n) });
+  // The rail's rows and group titles as drawn: how many, and which are below what the rail shows.
+  const railLook = p => p.evaluate(() => { const r = document.querySelector('.rail'); if (!r) return null; r.scrollTop = 0; const b = r.getBoundingClientRect(), nb = document.getElementById('navbar').getBoundingClientRect();
+    const rows = [...r.querySelectorAll('a.si')], cut = rows.filter(a => { const q = a.getBoundingClientRect(); return q.bottom > Math.min(b.bottom, nb.top) + 0.5; }).map(a => a.querySelector('.st').textContent.trim());
+    const h = rows.map(a => Math.round(a.getBoundingClientRect().height)), fs = rows.map(a => parseFloat(getComputedStyle(a.querySelector('.st')).fontSize));
+    return { rows: rows.length, groups: r.querySelectorAll('.sg').length, cut, scrolls: r.scrollHeight > r.clientHeight + 1, fade: r.classList.contains('more-down'), h: Math.max(...h), fs: Math.min(...fs), last: (rows.pop() || {}).textContent }; });
+  // 1. "This is your guide" before the account, on this path: what really happens next.
+  { const { ctx, p, errors } = await fdCtx(1280, 800, 'en'); ctx.hold = 2;
+    await p.goto('http://editor.test/'); await p.waitForSelector('#acUrl', { timeout: 15000 }).catch(() => {});
+    await p.fill('#acUrl', 'https://www.airbnb.com/rooms/12345678'); await p.click('#acct .go');
+    await p.waitForSelector('#yoursTx button[data-acctnow="signup"]', { timeout: 8000 }).catch(() => {}); await settle(p, 1200);
+    const t0 = (await textNow(p, '#yoursTx')).replace(/\s+/g, ' ');
+    ok('first draft words: "This is your guide" before the account says the guide opens in about a minute and is made theirs step by step, not the old steps\' list', /Save it: your guide opens in about a minute, then you make it yours, step by step\./.test(t0) && !/choose the look|pick the things to do|You now just need to/.test(t0), t0);
+    await pic(p, 'yours-before-account-1280.png');
+    const reloaded = nextLoad(p); await p.click('#yoursTx button[data-acctnow]'); await signUp(p); await reloaded;
+    await p.waitForSelector('#yoursTx .yours-st', { timeout: 10000 }).catch(() => {}); await settle(p, 800);
+    const t1 = (await textNow(p, '#yoursTx')).replace(/\s+/g, ' ');
+    ok('first draft words: saved, the wait says the guide opens here in about a minute, then step by step', /Your guide opens here in about a minute\. Then you make it yours, step by step\./.test(t1), t1);
+    await pic(p, 'yours-after-account-1280.png');
+    ok('first draft words, "This is your guide": no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // Its look in French at 360 px.
+  { const { ctx, p, errors } = await fdCtx(360, 780, 'fr');
+    await p.goto('http://editor.test/'); await p.waitForSelector('#acUrl', { timeout: 15000 }).catch(() => {});
+    await p.fill('#acUrl', 'https://www.airbnb.com/rooms/12345678'); await p.click('#acct .go');
+    await p.waitForSelector('#yoursTx button[data-acctnow="signup"]', { timeout: 8000 }).catch(() => {}); await settle(p, 1200);
+    const t0 = (await textNow(p, '#yoursTx')).replace(/\s+/g, ' '), c = await fdClear(p, '#yoursTx');
+    ok('first draft words, fr, 360 px: "This is your guide" in French, nothing overlapping or cut', /il s’ouvre dans une minute environ/.test(t0) && !c, c || t0);
+    await p.screenshot({ path: join(FD_WORDS_PICS, 'yours-before-account-fr-360.png'), fullPage: true });
+    ok('first draft words, fr, 360 px: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // 2. The editor on a first draft at 1280 x 800: the whole list of steps fits; at 1280 x 720 it scrolls; at 360 px untouched.
+  { const { ctx, p, errors } = await fdCtx(1280, 800, 'en');
+    await fdSave(p); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    const r800 = await railLook(p);
+    ok(`first draft rail, 1280 x 800: every step and Finish my guide fit above the bar, nothing to scroll (${r800 && r800.rows} rows, ${r800 && r800.groups} group titles)`, !!r800 && r800.rows >= 15 && !r800.cut.length && !r800.scrolls && /Finish my guide/.test(r800.last), JSON.stringify(r800));
+    ok('first draft rail, 1280 x 800: the rows keep their type (14.5 px) and stay at least 28 px high', !!r800 && r800.fs >= 14.5 && r800.h >= 28, JSON.stringify(r800));
+    const cr = await fdClear(p, '.rail'); ok('first draft rail, 1280 x 800: nothing overlapping or cut in the list', !cr, cr);
+    await pic(p, 'rail-1280x800.png');
+    await p.setViewportSize({ width: 1280, height: 720 }); await settle(p, 500);
+    const r720 = await railLook(p);
+    ok(`first draft rail, 1280 x 720: what does not fit scrolls inside the list, with its fade (cut now: ${r720 ? r720.cut.join(', ') || 'nothing' : '?'})`, !!r720 && (!r720.cut.length || (r720.scrolls && r720.fade)), JSON.stringify(r720));
+    await pic(p, 'rail-1280x720.png');
+    for (const [hh, roomy] of [[1000, false], [1100, true]]) {
+      await p.setViewportSize({ width: 1280, height: hh }); await settle(p, 500);
+      const r = await railLook(p);
+      ok(`first draft rail, 1280 x ${hh}: the whole list fits, ${roomy ? 'in the roomier rhythm (rows 38 px)' : 'in the tighter rhythm'}`, !!r && !r.cut.length && !r.scrolls && (roomy ? r.h >= 38 : r.h < 38), JSON.stringify(r));
+    }
+    await p.setViewportSize({ width: 360, height: 780 }); await settle(p, 500);
+    await p.click('#openSteps'); await p.waitForSelector('.sheet .si', { timeout: 4000 }).catch(() => {}); await settle(p, 300);
+    const sh = await p.$$eval('.sheet a.si', as => Math.min(...as.map(a => Math.round(a.getBoundingClientRect().height)))).catch(() => 0);
+    ok('first draft rail, 360 px: the list of steps (its sheet) keeps its rows as before (38 px)', sh >= 38, String(sh));
+    await p.keyboard.press('Escape'); await p.click('.sheet-x').catch(() => {}); await p.setViewportSize({ width: 1280, height: 800 }); await settle(p, 400);
+    // 3. Attractions while the research runs: one quiet line, no count, no empty card, not "Needs you" for it.
+    await go(p, '#todo'); await settle(p, 600);
+    const needsTodo = () => p.evaluate(() => ({ rail: ((document.querySelector('.rail a.si[href="#todo"] .sl') || {}).textContent || '').trim(), head: !!document.querySelector('.mhead .pill.new') }));
+    const w0 = await p.evaluate(() => ({ line: ((document.querySelector('.edz .fd-wait') || {}).textContent || '').trim(), deck: !!document.querySelector('.fd-deck, #swipe'), count: !!document.querySelector('.sw-count'), card: !!document.querySelector('.sw-more, .sw-empty') })), n0 = await needsTodo();
+    ok('first draft, Attractions while the research runs: one quiet line where the deck will be, no count line, no empty waiting card', w0.line === 'We are looking for places near your house. They appear here as soon as they are found.' && !w0.deck && !w0.count && !w0.card, JSON.stringify(w0));
+    // The draft's own reason, if any (a place the monthly check asks about, editor.js lkOpen): then "Needs you" is for it, not the deck.
+    const own = ((((fdContent('en').files || {}).todo || {}).items) || []).some(it => it && it.look && Array.isArray(it.look.why) && it.look.why.length && !it.look.ok);
+    ok(`first draft, Attractions while the research runs: the deck does not make the step a job for the host now ("Needs you" only for ${own ? 'the place the monthly check asks about, which this draft holds' : 'nothing'})`, own ? n0.rail === 'Needs you' : n0.rail !== 'Needs you' && !n0.head, JSON.stringify(n0));
+    const cw = await lineClear(p, '.edz .fd-wait'); ok('first draft, Attractions while the research runs: the line touches nothing around it, nothing cut', !cw, cw);
+    await p.$eval('.fd-wait', e => e.scrollIntoView({ block: 'center' })).catch(() => {}); await pic(p, 'todo-research-running-1280.png');
+    ctx.research = { status: 'done', result: { todo: AREA_TODO }, created_at: new Date().toISOString() };
+    await p.waitForSelector('.fd-deck .sw-card', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+    const w1 = await p.evaluate(() => ({ line: !!document.querySelector('.edz .fd-wait'), card: !!document.querySelector('.fd-deck .sw-card') })), n1 = await needsTodo();
+    ok('first draft, Attractions once places arrived: the deck takes the line\'s place by itself, and the step needs the host', !w1.line && w1.card && n1.rail === 'Needs you', JSON.stringify([w1, n1]));
+    await p.$eval('.fd-deck', e => e.scrollIntoView({ block: 'start' })).catch(() => {}); await p.evaluate(() => scrollBy(0, -80)); await pic(p, 'todo-places-arrived-1280.png');
+    // 4. What finishing adds: said once on Finish; the three steps each say only what they get, in one short shape.
+    const lines = {};
+    for (const id of ['markets', 'events', 'contacts']) { await go(p, '#' + id); await settle(p, 400); lines[id] = (await p.$$eval('.edz .cm-fdl', es => es.map(e => e.textContent.trim()))).join(' | '); }
+    ok('first draft words: Local markets, Local events and Contacts each say in one short line, the same shape, only what finishing adds there', lines.markets === 'Added when you finish: the markets near your house, with their days and hours.' && lines.events === 'Added when you finish: the local events during your guests’ stays.' && lines.contacts === 'Added when you finish: the emergency services near your house. 112 is in it already.', JSON.stringify(lines));
+    await go(p, '#publish'); await settle(p, 500);
+    const fin = (await textNow(p, '.split .col')).replace(/\s+/g, ' ');
+    ok('first draft words: Finish says once what finishing adds', (fin.match(/Finishing adds the markets, the events, the emergency contacts and your guests’ languages\./g) || []).length === 1 && !/Added when you finish/.test(fin), fin.slice(0, 300));
+    const cf = await fdClear(p, '.split .col'); ok('first draft words: the Finish step at 1280 x 800, nothing overlapping or cut', !cf, cf);
+    await pic(p, 'finish-1280x800.png');
+    ok('first draft words, the editor: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // 5. The same in French and Spanish at 360 px: the waiting line and the steps' lines translated, nothing cut.
+  for (const lang of ['fr', 'es']) {
+    const { ctx, p, errors } = await fdCtx(360, 780, lang);
+    await fdSave(p); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    await go(p, '#todo'); await settle(p, 600);
+    const t = await textNow(p, '.edz .fd-wait'), c = await lineClear(p, '.edz .fd-wait');
+    ok(`first draft words, ${lang}, 360 px: Attractions' waiting line in the maker's language, nothing overlapping or cut`, (lang === 'fr' ? /Nous cherchons des lieux près de votre maison\./ : /Estamos buscando lugares cerca de tu casa\./).test(t) && !c, c || t);
+    if (lang === 'fr') await p.screenshot({ path: join(FD_WORDS_PICS, 'todo-research-running-fr-360.png') });
+    await go(p, '#markets'); await settle(p, 400);
+    const m = await textNow(p, '.edz .cm-fdl');
+    ok(`first draft words, ${lang}, 360 px: Local markets' line in the maker's language`, (lang === 'fr' ? /^Ajoutés quand vous terminez/ : /^Se añaden al terminar/).test(m.trim()), m);
+    await go(p, '#publish'); await settle(p, 400);
+    const cf = await fdClear(p, '.split .col'); ok(`first draft words, ${lang}, 360 px: the Finish step, nothing overlapping or cut`, !cf, cf);
+    if (lang === 'fr') await p.screenshot({ path: join(FD_WORDS_PICS, 'finish-fr-360.png'), fullPage: true });
+    ok(`first draft words, ${lang}, 360 px: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+}
 async function gFdPieces() {
   mkdirSync(FD_PIECES, { recursive: true });
   for (const [lang, w, h] of [['es', 1280, 860], ['es', 360, 780], ['fr', 1280, 860], ['fr', 360, 780]]) {
@@ -7547,9 +7676,10 @@ async function gFdPieces() {
     ok(`${tag}: the editor is on the first draft, with the area's research queued`, (await fdState(p)).fd && (row.answers || {})._researchJob === JOB_ID);
     // 1. the deck: waiting while the research runs, its cards once it is done
     await go(p, '#todo'); await settle(p, 600);
-    const w0 = await p.evaluate(() => ({ deck: !!document.querySelector('.fd-deck #swipe'), wait: !!document.querySelector('.fd-deck .sw-more'), cards: document.querySelectorAll('.fd-deck .sw-card').length, find: !!document.querySelector('[data-cfind], .cm-find') }));
-    ok(`${tag}: Attractions, while the research runs: the deck with the builder's waiting card, no card, no Find more`, w0.deck && w0.wait && !w0.cards && !w0.find, JSON.stringify(w0));
-    await pic('1-deck-waiting', '.fd-deck');
+    // Since 8 Dec 2026 (the walk: "All 0 seen" over an empty waiting card): before any card, no deck, one quiet line (gFdWords).
+    const w0 = await p.evaluate(() => ({ deck: !!document.querySelector('.fd-deck #swipe'), line: !!document.querySelector('.edz .fd-wait'), cards: document.querySelectorAll('.fd-deck .sw-card').length, find: !!document.querySelector('[data-cfind], .cm-find') }));
+    ok(`${tag}: Attractions, while the research runs and no card has come: one quiet line in the deck's place, no deck, no card, no Find more`, !w0.deck && w0.line && !w0.cards && !w0.find, JSON.stringify(w0));
+    await pic('1-deck-waiting', '.fd-wait');
     const before = reqs.length;
     ctx.research = { status: 'done', result: { todo: AREA_TODO }, created_at: new Date().toISOString() };
     await p.waitForSelector('.fd-deck .sw-card', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
@@ -8094,6 +8224,172 @@ async function gGuideAddress() {
 // reload finds it), the place-facts jobs. Opt-in (nothing asked before the button), a yes as "Find it on Google" for a place
 // with no name, a no kept on this device, Undo, the end, a reload; then the look in French and Spanish at 360 px and French at
 // 1280 px; then the first draft's Attractions deck, still asking Google for no list, next to it.
+// ---- Bars to swipe in the editor's Nightlife, and the same place twice refused in the editor (8 Dec 2026; places README rules
+// 35 and 38; editor.js pdDeckHTML, pdList, pdDecide, cmDupOf, cmRefuse) ----
+// Yohann, 8 Dec 2026: "In both the nightlives and the food and drinks [...] suggest me some places, and then it starts acting
+// like the [...] swiping", and "If it's the same place, it should not be allowed." A guide with Nightlife on and one bar of its
+// own; a fake Google (never a real call): /api/places?cat=night answers five bars, one the guide holds in Nightlife (by its id),
+// one held in Eat and drink (by its id), one with the name of a restaurant of the guide that has no id; ?suggest= answers a
+// restaurant of the guide and the bar of the guide. The database is played as in eat-deck (the draft as last saved, the jobs).
+// Then the look at 360 px in French and Spanish and at 1280 px in French, the pictures.
+const NIGHT_PICS = env.NIGHT_PICS || join(SHOTS, 'night-deck');
+async function gNightDeck() {
+  mkdirSync(NIGHT_PICS, { recursive: true });
+  const H = E.content.files.house, langs = E.content.site.languages || ['en'], L6 = t => Object.fromEntries(langs.map(l => [l, t]));
+  const REST = E.content.files.restaurants.items, RG = REST.find(x => x.gid) || {}, RN = REST.find(x => !x.gid) || {}, rName = x => typeof x.name === 'string' ? x.name : (x.name || {}).en || Object.values(x.name || {})[0];
+  const G = JSON.parse(JSON.stringify({ ...E, draft: null })), f = G.content.files;
+  G.content.site.modules = { ...(G.content.site.modules || {}), nightlife: true };
+  f.nightlife = { items: [{ id: 'bar-have', name: L6('Bar Have Test'), description: L6(''), gid: 'g-night-have', lat: H.lat + 0.005, lng: H.lng, km_from_house: 1, icon: 'beachbar' }] };
+  const ss = f.sections.sections, at = ss.findIndex(x => x.id === 'todo'); ss.splice(at + 1, 0, { id: 'nightlife', group: 'area', kind: 'spots', labelKey: 'nightlife', status: 'live', color: 'nightlife' });
+  const NIGHT_G = [
+    { id: 'g-night-1', name: 'Cocktail Bo Test', rating: 4.7, reviews: 210, type: 'Cocktail bar', address: 'Carrer Inventat 1', maps: 'https://maps.google.com/?cid=11', summary: 'Gin tonics on a roof terrace.', lat: H.lat + 0.01, lng: H.lng, km: 2.1, photo: '/api/photo?name=night-1', photoBy: [{ name: 'Rosa Test', uri: 'https://maps.google.com/maps/contrib/2' }] },
+    { id: 'g-night-have', name: 'Bar Have Test', rating: 4.6, reviews: 400, type: 'Bar', maps: 'https://maps.google.com/?cid=12', lat: H.lat, lng: H.lng, km: 1, photo: null, photoBy: [] },
+    { id: String(RG.gid || 'g-rest'), name: 'A Restaurant Of The Guide Test', rating: 4.8, reviews: 700, type: 'Wine bar', maps: 'https://maps.google.com/?cid=13', lat: H.lat, lng: H.lng, km: 1, photo: null, photoBy: [] },
+    { id: 'g-night-101', name: rName(RN) || '101 Restaurante', rating: 4.5, reviews: 90, type: 'Bar', maps: 'https://maps.google.com/?cid=14', lat: H.lat, lng: H.lng, km: 3, photo: null, photoBy: [] },
+    { id: 'g-night-2', name: 'Sala de Concerts del Port Vell de Prova Test', rating: 4.4, reviews: 77, type: 'Live music venue', maps: 'https://maps.google.com/?cid=15', lat: H.lat - 0.02, lng: H.lng, km: 4.4, photo: null, photoBy: [] },
+    { id: 'g-night-3', name: 'Club Test', rating: 4.3, reviews: 52, type: 'Night club', maps: 'https://maps.google.com/?cid=16', lat: H.lat, lng: H.lng - 0.02, km: 5.6, photo: '/api/photo?name=night-3', photoBy: [] }];
+  const SUG = [{ id: String(RG.gid || 'g-rest'), name: rName(RG) || 'Rest', where: 'Calafell, Spain', km: 2 }, { id: 'g-night-have', name: 'Bar Have Test', where: 'Calafell, Spain', km: 1 }, { id: 'g-new-bar', name: 'Brand New Bar Test', where: 'Calafell, Spain', km: 2 }];
+  const run = async (w, h, stored = {}) => {
+    const o = await open(browser, G, w, h, stored); o.jobs = []; o.posts = []; o.draft = null; o.ask = []; o.byId = []; o.photos = 0;
+    await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const req = route.request();
+      if (req.method() === 'PATCH') { try { const j = JSON.parse(req.postData() || '{}'); if ('draft' in j) o.draft = j.draft; } catch (e) { /* not a save */ } return route.fulfill({ status: 204, body: '' }); }
+      if (req.method() === 'GET' && !/select=id(%2C|,)slug/.test(new URL(req.url()).search)) return json(route, [{ ...G, draft: o.draft }]);
+      return route.fallback(); });
+    await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), route => { const req = route.request(), q = new URL(req.url()).searchParams;
+      if (req.method() === 'POST') { const b = JSON.parse(req.postData() || '{}'), j = { id: 'pf-' + (o.posts.length + 1), status: 'queued', message: null, result: null, params: b.params, created_at: new Date().toISOString() };
+        o.posts.push(b); if (b.kind === 'place-facts') o.jobs.push(j); return json(route, [j]); }
+      const id = (q.get('id') || '').replace(/^eq\./, '');
+      if (id) return json(route, o.jobs.filter(j => j.id === id));
+      return json(route, q.get('kind') === 'eq.place-facts' ? o.jobs.slice().reverse() : []); });
+    await o.ctx.route(u => u.pathname === '/api/places', route => { const q = new URL(route.request().url()).searchParams;
+      if (q.get('probe')) return json(route, { ok: true, enabled: true });
+      if (q.get('cat')) { o.ask.push(Object.fromEntries(q)); return json(route, q.get('cat') === 'night' ? { ok: true, lat: H.lat, lng: H.lng, places: NIGHT_G } : { ok: true, lat: H.lat, lng: H.lng, places: [] }); }
+      if (q.get('suggest')) return json(route, { ok: true, places: SUG });
+      if (q.get('id')) { o.byId.push(q.get('id')); return json(route, { ok: true, place: { id: q.get('id'), lat: H.lat + 0.01, lng: H.lng, km: 2 } }); }
+      return json(route, { ok: false }); });
+    await o.ctx.route(u => u.pathname === '/api/photo', route => { o.photos++; return route.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }); });
+    o.F = () => ((o.draft || {}).content || G.content).files || {};
+    o.night = () => (o.F().nightlife || {}).items || [];
+    o.rest = () => (o.F().restaurants || {}).items || [];
+    return o; };
+  const deckOn = p => p.waitForSelector('.night-deck .sw-card', { timeout: 8000 }).catch(() => {});
+  const pid = p => p.$eval('.night-deck .sw-card', e => e.dataset.pid).catch(() => '');
+  const countLine = p => textNow(p, '.night-deck .sw-count');
+  const decide = async (p, d) => { await p.click(`.night-deck .sw-btns [data-sw="${d}"]`); await settle(p, 600); };
+  const shot = async (p, sel, name, block = 'start') => { if (sel) { await p.$eval(sel, (e, b) => e.scrollIntoView({ block: b }), block).catch(() => {}); if (block === 'start') await p.evaluate(() => scrollBy(0, -80)); await settle(p, 150); } await p.screenshot({ path: join(NIGHT_PICS, name) }); };
+  // A new place in a list: "+ Add a place", then its name typed and the field left, or a place picked on Google.
+  const last = p => p.locator('details.cmi[open]').last();
+  const addTyped = async (p, path, name) => { await p.click(`[data-addit="${path}"]`); await settle(p, 400); const f = last(p).locator('input[data-p$="/name"]'); await f.fill(name); await f.dispatchEvent('change'); await settle(p, 300); };
+  const addPicked = async (p, path, typed, nth) => { await p.click(`[data-addit="${path}"]`); await settle(p, 400);
+    await last(p).locator('[data-gsp]').pressSequentially(typed, { delay: 15 }); await last(p).locator('.pl-sug button').first().waitFor({ timeout: 3000 }).catch(() => {}); await settle(p, 300);
+    await last(p).locator('.pl-sug button').nth(nth).click(); await settle(p, 600); };
+  const said = p => last(p).locator('.pl-dupe').textContent({ timeout: 500 }).catch(() => '');
+  const lastShot = async (p, name) => { await last(p).evaluate(e => e.scrollIntoView({ block: 'center' })).catch(() => {}); await p.screenshot({ path: join(NIGHT_PICS, name) }); };
+  const lastClear = p => p.evaluate(() => { const a = [...document.querySelectorAll('details.cmi[open]')].pop(); if (a) a.id = a.id || 'lastOpenCard'; return a ? '#' + a.id : ''; }).then(sel => sel ? fdClear(p, sel) : 'no card');
+  for (const [w, h] of [[1280, 860], [360, 780]]) {
+    const o = await run(w, h), { p, errors } = o, tag = `night deck, ${w} px`, today = new Date().toISOString().slice(0, 10);
+    await p.goto('http://editor.test/#nightlife'); await ready(p); await settle(p, 600);
+    // The offer, above the list; nothing asked before it.
+    const ask = await p.evaluate(() => { const a = document.querySelector('.night-ask'), l = document.querySelector('.edz .cm-list'); return a && { text: a.innerText, before: !!l && !!(a.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING), eat: !!document.querySelector('.eat-ask') }; });
+    ok(`${tag}: Nightlife offers bars in one quiet line with its button, above the list (no restaurants' offer there)`, !!ask && /well-rated bars near the house/.test(ask.text) && /Show bars near the house/.test(ask.text) && ask.before && !ask.eat, JSON.stringify(ask));
+    ok(`${tag}: the step no longer says "We add none of our own"`, !/We add none of our own/.test(await textNow(p, '.mhead')), await textNow(p, '.mhead'));
+    ok(`${tag}: nothing is asked of Google before the button (no list, no photo)`, !o.ask.length && !o.photos, JSON.stringify(o.ask));
+    const c0 = await fdClear(p, '.night-ask'); ok(`${tag}: the offer: nothing overlapping or cut, no sideways scroll`, !c0, c0);
+    if (w < 900) { const bh = await p.$eval('[data-eatdeck="night"]', e => e.getBoundingClientRect().height).catch(() => 0); ok(`${tag}: its button is at least 44 px tall`, bh >= 44, `${bh} px`); }
+    await shot(p, '.night-ask', `1-closed-${w}.png`, w < 900 ? 'center' : 'start');
+    await p.click('[data-eatdeck="night"]'); await deckOn(p); await settle(p, 500);
+    const q0 = o.ask[0] || {};
+    ok(`${tag}: the button asks once: cat=night, the guide's house, 8 km, the maker's language (the restaurants' request, another kind)`, o.ask.length === 1 && q0.cat === 'night' && +q0.lat === +H.lat && +q0.lng === +H.lng && q0.radius === '8000' && q0.lang === 'en' && !('town' in q0) && !('want' in q0), JSON.stringify(o.ask));
+    const first = await pid(p), line = await countLine(p);
+    ok(`${tag}: the first card first, and the places the guide holds left out: in Nightlife (its id), in Eat and drink (its id, or its name for one with no id): 1 of 3`, first === 'g-night-1' && /^1 of 3\b/.test(line.trim()), `${first} | ${line}`);
+    ok(`${tag}: the card is Google's, live: its photo, the photo's author, the rating and "Google Maps"`, await p.evaluate(() => { const c = document.querySelector('.night-deck .sw-card'); return !!c && /night-1/.test(c.querySelector('.sw-ph').style.backgroundImage) && /Rosa Test/.test(c.textContent) && /4\.7/.test(c.textContent) && /Google Maps/.test(c.textContent) && /Cocktail Bo Test/.test(c.querySelector('h3').textContent); }));
+    const cc = await cardClear(p, '.night-deck .sw-card'), cd = await fdClear(p, '.night-deck');
+    ok(`${tag}: the card, its buttons and the deck's words: nothing overlapping or cut`, !cc && !cd, cc || cd);
+    await shot(p, '.night-deck', `2-open-card-${w}.png`);
+    // A yes: a new bar, Google's id, position (dated) and distance, no name of Google's, its lookup started; nothing opened.
+    const n0 = o.night().length;
+    await decide(p, 'yes'); await until(() => o.night().length === n0 + 1 && o.posts.length === 1, 6000);
+    const it = o.night().find(x => x.gid === 'g-night-1') || {}, jp = (o.posts[0] || {}).params || {};
+    ok(`${tag}: a yes adds the bar to Nightlife with Google's id, its position dated today, its distance and a Google Maps link by the id`, it.gid === 'g-night-1' && cmpSame(it.pos, { from: 'google', at: today }) && it.km_from_house === 2 && /query_place_id=g-night-1/.test(it.gmaps || '') && !it.nomap && !o.rest().some(x => x.gid === 'g-night-1'), JSON.stringify(it).slice(0, 300));
+    ok(`${tag}: a yes keeps nothing of Google's but the id and position: no name, rating, photo, address or words of the card`, !String(Object.values(it.name || {}).join('')).trim() && !/Cocktail Bo|Carrer Inventat|Gin tonics|Rosa Test|api\/photo|maps\.google\.com\/\?cid/.test(JSON.stringify(o.draft)) && !/4\.7|210/.test(JSON.stringify(it)), JSON.stringify(it.name));
+    ok(`${tag}: a yes starts the bar's lookup at once (place-facts, by its id, no words), with no extra request to Google`, o.posts.length === 1 && o.posts[0].kind === 'place-facts' && jp.item === it.id && jp.gid === 'g-night-1' && jp.words === '' && jp.deck === true && o.ask.length === 1 && !o.byId.length, JSON.stringify(o.posts));
+    await settle(p, 300);
+    await p.evaluate(() => { const d = document.querySelector('.night-deck'); if (d) { const r = d.getBoundingClientRect(); scrollBy(0, r.bottom - innerHeight * 0.55); } });
+    await p.screenshot({ path: join(NIGHT_PICS, `3-after-yes-${w}.png`) });
+    ok(`${tag}: the kept bar is in the list below at once, the next card up`, (await pid(p)) === 'g-night-2' && !!(await p.$(`details.cmi[data-open="files/nightlife/items/${o.night().indexOf(it)}"]`)), await pid(p));
+    // A no: on this device only, apart from the restaurants'.
+    const d0 = JSON.stringify(o.draft);
+    await decide(p, 'no'); await settle(p, 900);
+    const st = await p.evaluate(() => [localStorage.getItem('porta-nightno-v1'), localStorage.getItem('porta-eatno-v1')]);
+    ok(`${tag}: a no is kept on this device in its own key (ids only, by guide), not the restaurants', and writes nothing to the guide`, cmpSame(JSON.parse(st[0] || '{}'), { [G.id]: ['g-night-2'] }) && !st[1] && JSON.stringify(o.draft) === d0, JSON.stringify(st));
+    await p.click('.night-deck [data-swlast]'); await settle(p, 500);
+    ok(`${tag}: Undo brings the bar turned down back`, (await pid(p)) === 'g-night-2', await pid(p));
+    if (w >= 900) {
+      const cn = await cardClear(p, '.night-deck .sw-card'); ok(`${tag}: a card with no photo and a long name: nothing overlapping or cut`, !cn, cn);
+      ok(`${tag}: a card with no photo takes the step's colour (ink), not the attractions' green or the restaurants' tomato`, await p.evaluate(() => { const ph = document.querySelector('.night-deck .sw-ph'); const probe = document.createElement('i'); probe.style.color = 'var(--ink)'; document.querySelector('.edz').append(probe); const c = getComputedStyle(probe).color; probe.remove(); return !!ph && getComputedStyle(ph).backgroundColor === c; }));
+    }
+    await decide(p, 'no'); await decide(p, 'no'); await settle(p, 800);
+    const end = await p.evaluate(() => ({ deck: !!document.querySelector('#swipe'), line: (document.querySelector('.night-end') || {}).textContent || '' }));
+    ok(`${tag}: seen to the end, the deck closes to one quiet line`, !end.deck && /That is all we found near the house\. Add any other place by hand below\./.test(end.line), JSON.stringify(end));
+    const ce = await fdClear(p, '.night-end'); ok(`${tag}: the end line: nothing overlapping or cut`, !ce, ce);
+    await shot(p, '.night-end', `4-end-${w}.png`, 'center');
+    // Eat and drink's deck is its own: the bars decided here are not its decisions, and its search is the restaurants'.
+    await go(p, '#restaurants'); await settle(p, 500);
+    ok(`${tag}: Eat and drink keeps its own offer, closed`, !!(await p.$('.eat-ask [data-eatdeck="eat"]')) && !(await p.$('.night-ask')), await textNow(p, '.eat-ask'));
+    // B. The same place twice, refused where the host adds it, with the builder's words.
+    if (w >= 900) {
+      await addTyped(p, 'files/restaurants/items', rName(RG));
+      const s1 = await said(p), v1 = await last(p).locator('input[data-p$="/name"]').inputValue().catch(() => '?');
+      ok(`${tag}, same place twice: a name already in Eat and drink, typed there, is refused ("Already in your list."), the field emptied`, s1 === 'Already in your list.' && v1 === '' && o.rest().filter(x => Object.values(x.name || {}).some(n => typeof n === 'string' && n.toLowerCase() === String(rName(RG)).toLowerCase())).length === 1, `${s1} | ${v1}`);
+      await lastShot(p, `5-dup-same-list-${w}.png`);
+      const cl = await lastClear(p); ok(`${tag}, same place twice: the refusal under the field: nothing overlapping or cut`, !cl, cl);
+      await addPicked(p, 'files/restaurants/items', 'bar ha', 1);
+      ok(`${tag}, same place twice: a place picked on Google that is in Nightlife is refused in Eat and drink ("Already in Nightlife."), nothing asked of Google, nothing added`, (await said(p)) === 'Already in Nightlife.' && !o.byId.length && !o.rest().some(x => x.gid === 'g-night-have'), `${await said(p)} ${o.byId.join(',')}`);
+      await go(p, '#nightlife'); await settle(p, 500);
+      await addPicked(p, 'files/nightlife/items', 'rest', 0);
+      ok(`${tag}, same place twice: a place picked on Google that is in Eat and drink is refused in Nightlife ("Already in Eat and drink."): Eat and drink keeps it`, (await said(p)) === 'Already in Eat and drink.' && !o.byId.length && !o.night().some(x => x.gid === RG.gid), await said(p));
+      await lastShot(p, `6-dup-eat-vs-night-${w}.png`);
+      await addTyped(p, 'files/nightlife/items', String(rName(RN)).toUpperCase());
+      ok(`${tag}, same place twice: a typed name of a restaurant with no Google id, in other capitals, is refused in Nightlife ("Already in Eat and drink.")`, (await said(p)) === 'Already in Eat and drink.', await said(p));
+      await addTyped(p, 'files/nightlife/items', 'bar have test');
+      ok(`${tag}, same place twice: a typed name already in Nightlife is refused ("Already in your list.")`, (await said(p)) === 'Already in your list.', await said(p));
+      await addPicked(p, 'files/nightlife/items', 'bran', 2);
+      await until(() => o.byId.includes('g-new-bar'), 4000); await settle(p, 500);
+      ok(`${tag}, same place twice: a new place picked on Google is taken as before (asked by its id, its pin kept)`, o.byId.includes('g-new-bar') && o.night().some(x => x.gid === 'g-new-bar'), o.byId.join(','));
+      await addPicked(p, 'files/nightlife/items', 'bran', 2);
+      ok(`${tag}, same place twice: the same Google place picked again in the same list is refused ("Already in your list.")`, (await said(p)) === 'Already in your list.' && o.byId.filter(x => x === 'g-new-bar').length === 1, `${await said(p)} ${o.byId.join(',')}`);
+      await p.waitForTimeout(4300);
+      ok(`${tag}, same place twice: the refusal goes after a few seconds, the field still there to search again`, !(await last(p).locator('.pl-dupe').count()) && !!(await last(p).locator('[data-gsp]').count()));
+    }
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await o.ctx.close();
+  }
+  // The look and the words in French and Spanish at 360 px and French at 1280 px: the offer, a card, the end, a refusal.
+  for (const [lang, w, h] of [['fr', 360, 780], ['es', 360, 780], ['fr', 1280, 860]]) {
+    const tag = `night deck, ${lang}, ${w} px`, o = await run(w, h, { 'porta-lang-v1': lang }), { p, errors } = o;
+    await p.goto('http://editor.test/#nightlife'); await ready(p); await settle(p, 700);
+    const btn = await textNow(p, '[data-eatdeck="night"]');
+    ok(`${tag}: the offer is in the maker's language`, (lang === 'fr' ? /Voir les bars proches/ : /Ver bares cerca de la casa/).test(btn), btn);
+    const c0 = await fdClear(p, '.night-ask'); ok(`${tag}: the offer: nothing overlapping or cut, no sideways scroll`, !c0, c0);
+    await p.click('[data-eatdeck="night"]'); await deckOn(p); await settle(p, 500);
+    ok(`${tag}: asked in the maker's language`, (o.ask[0] || {}).lang === lang, JSON.stringify(o.ask));
+    for (let i = 0; i < 3; i++) {
+      const cc = await cardClear(p, '.night-deck .sw-card'), cd = await fdClear(p, '.night-deck');
+      ok(`${tag}, card ${i + 1}: the card, its buttons and the deck's words: nothing overlapping or cut`, !cc && !cd, cc || cd);
+      if (i === 0 && lang === 'fr') await shot(p, '.night-deck', `deck-${lang}-${w}.png`);
+      await decide(p, 'no');
+    }
+    const ce = await fdClear(p, '.night-end'), endT = await textNow(p, '.night-end');
+    ok(`${tag}: the end line in the maker's language, nothing overlapping or cut`, !ce && (lang === 'fr' ? /C’est tout ce que nous avons trouvé/ : /Eso es todo lo que hemos encontrado/).test(endT), ce || endT);
+    await addTyped(p, 'files/nightlife/items', rName(RG));
+    const s = await said(p), cl = await lastClear(p);
+    ok(`${tag}: a refused place says so in the maker's language, nothing overlapping or cut`, s === (lang === 'fr' ? 'Déjà dans Manger et boire.' : 'Ya está en Comer y beber.') && !cl, `${s} ${cl}`);
+    if (lang === 'fr') await lastShot(p, `dup-${lang}-${w}.png`);
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await o.ctx.close();
+  }
+}
+
 // Food delivery apps in Eat and drink (engine/src/modules/places/README.md, rule 36; editor.js dlsPart, dlsHTML, dlsAsk,
 // dlsToggle): the launch desk's part restaurants/delivery is on in no country today, so the checks switch it on for
 // themselves with a faked launch_public (Spain launched, the part on there) and a guide whose house is in Spain. On: one

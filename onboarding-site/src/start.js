@@ -290,15 +290,19 @@ function yoursText(){
   const st = WOW.stage || (A._draftAt ? 'done' : ''), name = v('guideName') || v('placeName') || WOW.name;
   const left = flowMods().filter(m => statusOf(m).k !== 'done').map(m => WHAT_LEFT[m.id]).filter(Boolean), std = ['look', 'nearby', 'favourites', 'rubbish', 'transport', 'onlyyou'].map(k => WHAT_LEFT[k]), todo = left.join('|') === std.join('|') ? left.slice(0, -1).join(', ') + ' and ' + left[left.length - 1] : '';   // the one sentence translated in four languages; any other mix of steps left gets the plain line
   const say = { reading: 'Opening your listing…', writing: 'Writing your house guide, the rules and the times…' };
+  // The first draft's path (account.js fdOn, every new house since 8 Dec 2026): saved, the guide opens in about a minute and the
+  // host makes it theirs in the editor; the old steps' list ("choose the look, pick the things to do...") is not what comes next.
+  const fdNext = !AUTH && typeof fdOn === 'function' && fdOn();
   if (!st) return `<small>Your guest guide</small><h1>Not started yet</h1><p>Paste your listing link first.</p><div class="row"><a class="btn primary" href="#start">Paste my link ${ARROW}</a></div>`;
   // Saved, with the first draft on its way (account.js fdStart, every new house since 8 Dec 2026): one calm line that follows the job,
   // the button waiting as it does while the listing is written; the editor opens here by itself.
   if (AUTH && fdLine()) return `<small>Your guest guide</small><h1>${esc(name || 'Your guide')}</h1>
     <p class="yours-st" role="status" aria-live="polite"><span class="spin dark" aria-hidden="true"></span><span>${esc(fdLine())}</span></p>
+    <p>Your guide opens here in about a minute. Then you make it yours, step by step.</p>
     <div class="row"><span class="btn primary" aria-disabled="true">Make it yours ${ARROW}</span></div>`;
   return `<small>Your guest guide</small><h1>${esc(name || 'Your guide')}</h1>
     <p class="yours-st" role="status" aria-live="polite">${st === 'done' ? CHECK : '<span class="spin dark" aria-hidden="true"></span>'}<span>${st === 'done' ? 'Your guide is written.' : esc(say[st])}</span></p>
-    <p>${st === 'done' ? (todo ? `We’ve prefilled your guide from your listing! You now just need to ${todo} to make it yours.` : 'Tap around in the phone: this is your first draft.') : 'Your photos and the details of your listing are going into it right now.'}</p>
+    <p>${st === 'done' ? (fdNext ? 'We’ve prefilled your guide from your listing! Save it: your guide opens in about a minute, then you make it yours, step by step.' : todo ? `We’ve prefilled your guide from your listing! You now just need to ${todo} to make it yours.` : 'Tap around in the phone: this is your first draft.') : 'Your photos and the details of your listing are going into it right now.'}</p>
     <div class="row">${!AUTH ? (st === 'done' ? `<button class="btn primary" type="button" data-acctnow="signup" data-to="#guide" data-gate="yours">Save my guide ${ARROW}</button>` : `<span class="btn primary" aria-disabled="true">Save my guide ${ARROW}</span>`)
       : st === 'done' ? `<a class="btn primary" href="#guide">Make it yours ${ARROW}</a>` : `<span class="btn primary" aria-disabled="true">Make it yours ${ARROW}</span>`}</div>`;
 }
@@ -345,8 +349,8 @@ document.addEventListener('input', e => { if (e.target.id === 'st_url') { const 
 // card (the card, Your picks, the phone) is read by its id from SW.mem, every card loaded in this session, in memory only.
 const SW = { cat: 'todo', lists: {}, loading: false, err: '', idx: {}, mem: new Map(), live: new Map(), asking: new Map() };
 // Eating and drinking is the host's own list (see "Your places"): the builder suggests things to do only. One more deck,
-// opt-in, in the editor's Eat and drink (8 Dec 2026, Yohann's yes of 30 Oct 2026; places README rule 35): SW.cat 'eat',
-// Google's well-rated restaurants near the house, drawn by this same deck (editor.js eatDeckHTML, eatList, eatDecide). Only
+// opt-in, in the editor's Eat and drink and Nightlife (8 Dec 2026; places README rule 35): SW.cat 'eat' or 'night', Google's
+// well-rated restaurants or bars near the house, drawn by this same deck (editor.js pdDeckHTML, pdList, pdDecide). Only
 // one deck is on screen at a time: whoever draws one says which (swCat), so SW.cat is always the deck shown.
 const SW_CATS = [['todo', 'Attractions']];
 const swCat = c => { if (SW.cat !== c) { SW.cat = c; SW.err = ''; } };
@@ -443,8 +447,8 @@ const swMaps = p => p.maps || (isOurs(p.id) ? '' : gmLink(p.name, p.id));
 // without the places the host added themselves.
 // On a first draft (the editor, CM.fd) the deck holds the research's cards only: Google's own cards could bring nothing but
 // their id into the guide, and the editor asks Google for no list.
-// The editor's restaurants (SW.cat 'eat'): Google's list in its own order, without what the guide holds (editor.js eatList).
-const swList = () => { if (SW.cat === 'eat') return eatList(); if (CM.fd) return swOrder(researchCards()); const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list;
+// The editor's restaurants and bars (SW.cat 'eat', 'night'): Google's list in its own order, without what the guide holds (editor.js pdList).
+const swList = () => { if (pdIs(SW.cat)) return pdList(SW.cat); if (CM.fd) return swOrder(researchCards()); const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list;
   const cards = researchCards(), S = swipes(), added = Array.isArray(A.favDo) ? placeRows('favDo') : [];
   const twin = p => cards.some(c => (c.gid && String(c.gid) === String(p.id)) || samePlace(c.name, p.name) || samePlace(c.key, p.name)) || (!S[p.id] && added.some(r => (r.gid && String(r.gid) === String(p.id)) || samePlace(r.p, p.name)));
   return swOrder([...cards, ...list.filter(p => !twin(p))]); };
@@ -536,8 +540,8 @@ function moreNote(){
 }
 async function loadPlaces(cat){
   if (SW.lists[cat] || SW.loading) return;
-  // The editor's restaurants: the guide's house (editor.js eatHouse), 8 km, one Nearby Search; never a town looked up.
-  const eat = cat === 'eat', h = eat ? eatHouse() : null;
+  // The editor's restaurants and bars: the guide's house (editor.js eatHouse), 8 km, one Nearby Search; never a town looked up.
+  const eat = pdIs(cat), h = eat ? eatHouse() : null;
   if (eat && !h) return;
   SW.loading = true; SW.err = ''; refreshSwipe();
   try {
@@ -551,8 +555,8 @@ async function loadPlaces(cat){
   } catch (e) { SW.err = 'Could not load places. Check your connection.'; }
   finally {
     SW.loading = false;
-    // The editor's restaurants with none left to show (all in the guide or turned down here): the deck closes to its line at once.
-    if (eat && SW.cat === 'eat' && SW.lists.eat && !(eatList() || []).length) { render(); const x = document.getElementById('eatDeck'); if (x && document.activeElement === document.body) x.focus({ preventScroll: true }); }
+    // The editor's restaurants or bars with none left to show (all in the guide or turned down here): the deck closes to its line at once.
+    if (eat && SW.cat === cat && SW.lists[cat] && !(pdList(cat) || []).length) { render(); const x = document.getElementById(cat + 'Deck'); if (x && document.activeElement === document.body) x.focus({ preventScroll: true }); }
     else refreshSwipe();
   }
 }
@@ -569,27 +573,27 @@ function swipeHTML(){
 const swReviews = n => tr(`(${+n} reviews)`).replace(String(+n), numUI(n, 0));
 const swWant = () => [...(Array.isArray(A.interests) ? A.interests : []), ...(Array.isArray(A.guests) ? A.guests : [])];
 function swipeInner(){
-  // The editor's restaurants (SW.cat 'eat'): Your area does not steer them, their decisions are the deck's own (eatDecided:
-  // a yes is a place in the list, a no stays on this device), and Undo is theirs (EAT.last).
-  const eat = SW.cat === 'eat';
-  const key = [v('radius'), ...swWant()].join('|'); if (!eat && SW.key !== key) { SW.key = key; SW.lists = SW.lists.eat ? { eat: SW.lists.eat } : {}; SW.seq = null; SW.openAt = 0; }   // Your area changed: the deck follows, what the host decided stays
-  const list = swList(), S = eat ? eatDecided() : swipes(), yes = Object.values(S).filter(x => x.d === 'yes').length;
+  // The editor's restaurants and bars (SW.cat 'eat', 'night'): Your area does not steer them, their decisions are the deck's
+  // own (pdDecided: a yes is a place in the list, a no stays on this device), and Undo is theirs (pdOf(k).last).
+  const eat = pdIs(SW.cat), K = eat ? PD_KINDS[SW.cat] : null;
+  const key = [v('radius'), ...swWant()].join('|'); if (!eat && SW.key !== key) { SW.key = key; SW.lists = Object.fromEntries(Object.entries(SW.lists).filter(([c]) => pdIs(c))); SW.seq = null; SW.openAt = 0; }   // Your area changed: the deck follows, what the host decided stays
+  const list = swList(), S = eat ? pdDecided(SW.cat) : swipes(), yes = Object.values(S).filter(x => x.d === 'yes').length;
   const tabs = SW_CATS.length > 1 ? `<div class="sw-tabs" role="tablist">${SW_CATS.map(([k, l]) => `<button type="button" role="tab" data-swcat="${k}" aria-selected="${k === SW.cat}">${l}</button>`).join('')}</div>` : '';
   if (!list) { if (!SW.loading && !SW.err) setTimeout(() => loadPlaces(SW.cat), 0); return tabs + `<p class="sw-count" aria-hidden="true"></p><div class="sw-empty sw-slot">${SW.err ? `<span>${esc(SW.err)}</span>` : '<span class="sw-wait"><span class="spin dark"></span><span>Looking for places near you…</span></span>'}</div>`; }
   const left = list.filter(p => !S[p.id]), seen = list.length - left.length;
   left.slice(0, 2).forEach(swLiveAsk);   // the card on top and the next one
-  const p = left[0] && swLive(left[0]), kind = p && (isOurs(p.id) || eat) && !p.photo;   // a researched card with no picture (yet): its kind's icon; a restaurant with none: the guide's fork, in the step's tomato
-  const kic = p && (eat ? 'fork' : p.icon && ENG_ICON[p.icon] ? p.icon : 'todo');
+  const p = left[0] && swLive(left[0]), kind = p && (isOurs(p.id) || eat) && !p.photo;   // a researched card with no picture (yet): its kind's icon; a restaurant or a bar with none: the list's icon, in the step's colour
+  const kic = p && (eat ? K.icon : p.icon && ENG_ICON[p.icon] ? p.icon : 'todo');
   if (!SW.openAt && !eat) SW.openAt = Date.now();   // when the deck first showed a card or its end (swOrder)
   const closed = p && isOurs(p.id) && p.gid ? p.closed || null : null, gone = closed === 'permanent';   // Google's word, live (swLiveAsk)
-  const last = eat ? EAT.last : SW.last, undo = last && S[last] ? ' <button type="button" class="sw-undo" data-swlast="1">Undo</button>' : '';
-  if (eat && !p) return eatEndHTML();   // the restaurants seen: the deck closes to one quiet line (editor.js)
+  const last = eat ? pdOf(SW.cat).last : SW.last, undo = last && S[last] ? ' <button type="button" class="sw-undo" data-swlast="1">Undo</button>' : '';
+  if (eat && !p) return pdEndHTML(SW.cat);   // the restaurants or bars seen: the deck closes to one quiet line (editor.js)
   // Cards that just came (swArrive): for a few seconds the line says how many instead of the picks (shown, not said: #swSay says it once).
   const came = SW.arrived && SW.arrived.until > Date.now() ? SW.arrived.n : 0;
   const count = `<p class="sw-count" role="status">${came ? `<span><span>${p ? `${seen + 1} of ${list.length}` : `All ${list.length} seen`}</span> · <b class="sw-new" aria-hidden="true">${came} more ${came === 1 ? 'place' : 'places'} found</b></span>` : `${p ? `${seen + 1} of ${list.length}` : `All ${list.length} seen`} · ${yes} recommended`}${undo}</p>`;
   const card = p ? `<div class="sw-deck">${left.length > 2 ? '<i class="sw-back b2" aria-hidden="true"></i>' : ''}${left.length > 1 ? '<i class="sw-back" aria-hidden="true"></i>' : ''}
       <article class="sw-card" data-pid="${esc(p.id)}" tabindex="0" aria-label="${esc(p.name)}: arrow right to recommend, arrow left to skip">
-        <div class="sw-ph${kind ? ' sw-kind' : ''}" style="${p.photo ? `background-image:url('${esc(p.photo)}')` : kind ? `--kc:${eat ? 'var(--tomato)' : esc(swKindColour())}` : ''}">${p.photo ? '' : kind ? `<div class="sw-icw"><span class="sw-ic" data-kind="${esc(kic)}" aria-hidden="true">${ENG_ICON[kic] || ENG_TODO}</span></div>` : `<span>${esc((p.type || '').slice(0, 1))}</span>`}
+        <div class="sw-ph${kind ? ' sw-kind' : ''}" style="${p.photo ? `background-image:url('${esc(p.photo)}')` : kind ? `--kc:${eat ? K.colour : esc(swKindColour())}` : ''}">${p.photo ? '' : kind ? `<div class="sw-icw"><span class="sw-ic" data-kind="${esc(kic)}" aria-hidden="true">${ENG_ICON[kic] || ENG_TODO}</span></div>` : `<span>${esc((p.type || '').slice(0, 1))}</span>`}
           <span class="sw-stamp yes" aria-hidden="true">Recommend</span><span class="sw-stamp no" aria-hidden="true">Not for us</span>
           <div class="sw-on"><small>${esc([p.type, p.km != null ? numUI(p.km) + ' km' : ''].filter(Boolean).join(' · '))}</small><h3>${esc(p.name)}</h3>
             <p>${closed ? `<b class="sw-closed ${closed}">${closed === 'permanent' ? 'Permanently closed' : 'Temporarily closed'}</b> · ` : ''}${p.rating ? `<span class="sw-rt" translate="no"><b>★ ${numUI(p.rating, 1, 1)}</b> ${p.reviews ? esc(swReviews(p.reviews)) : ''}</span> · ` : ''}<a href="${esc(swMaps(p) || gmLink(p.name, p.id))}" target="_blank" rel="noopener" translate="no">Google Maps</a></p>${swBy(p)}</div></div>
@@ -652,9 +656,9 @@ function swDecide(d, c, asked){
   c.dataset.gone = '1';
   // Google's card: its id and the host's decision, nothing of Google's. A researched card is ours: it keeps its name and
   // where it is (the build finds it among the research by that name), not the rating or photo Google gave it.
-  // The editor's restaurants: nothing in the answers; a yes is a place in the guide's list, a no stays on this device (editor.js eatDecide).
-  const eat = SW.cat === 'eat';
-  if (eat) eatDecide(id, d, p);
+  // The editor's restaurants and bars: nothing in the answers; a yes is a place in the guide's list, a no stays on this device (editor.js pdDecide).
+  const eat = pdIs(SW.cat);
+  if (eat) pdDecide(SW.cat, id, d, p);
   else {
     swipes()[id] = { id, d, cat: SW.cat, ...(isOurs(id) ? { name: p.key || p.name, type: p.type, maps: p.maps, lat: p.lat, lng: p.lng, km: p.km, ...(p.gid ? { gid: p.gid } : {}) } : {}) };   // gid: the id Google located it by (ours to keep), so the build and the deck know it from Google's own card
     SW.last = id; log('swipe', d); queueSave();
@@ -664,13 +668,13 @@ function swDecide(d, c, asked){
   c.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : ''; c.style.setProperty('--' + d, 1);
   c.style.transform = `translateX(${dir * 130}%) rotate(${dir * 14}deg)`; c.style.opacity = '0';
   // A yes the list below shows, or the last restaurant (the deck closes): the step drawn again; else the deck alone.
-  setTimeout(() => { if ((CM.fd || eat) && d === 'yes' || (eat && !(swList() || []).some(x => !eatDecided()[x.id]))) render(); else refreshSwipe(); if (keys) { const n = document.querySelector('.sw-card'); if (n) n.focus({ preventScroll: true }); } }, 240);
+  setTimeout(() => { if ((CM.fd || eat) && d === 'yes' || (eat && !(swList() || []).some(x => !pdDecided(SW.cat)[x.id]))) render(); else refreshSwipe(); if (keys) { const n = document.querySelector('.sw-card'); if (n) n.focus({ preventScroll: true }); } }, 240);
   softRefresh(); phoneSoon();
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-swcat]'); if (t) { SW.cat = t.dataset.swcat; refreshSwipe(); loadPlaces(SW.cat); return; }
   const b = e.target.closest('[data-sw]'); if (b) return swDecide(b.dataset.sw, document.querySelector('.sw-card'));
-  if (e.target.closest('[data-swlast]') && SW.cat === 'eat') return eatUndo();   // the editor's restaurants (editor.js)
+  if (e.target.closest('[data-swlast]') && pdIs(SW.cat)) return pdUndo(SW.cat);   // the editor's restaurants and bars (editor.js)
   if (e.target.closest('[data-swlast]')) { const was = swipes()[SW.last]; if (CM.fd && was && was.d === 'yes') fdDeckDrop(SW.last); delete swipes()[SW.last]; SW.last = null; queueSave(); if (CM.fd && was && was.d === 'yes') render(); else refreshSwipe(); softRefresh(); phoneSoon(); return; }
   const u = e.target.closest('[data-swundo]'); if (u) { const s = swipes(); delete s[u.dataset.swundo]; queueSave(); refreshSwipe(); softRefresh(); phoneSoon(); }
 });
@@ -776,7 +780,6 @@ document.addEventListener('click', e => {
      Attractions deck) or in the other of Eat and drink and Nightlife; a typed name already in the list, when the host leaves
      the field. The row says so for a moment and stays a search row. */
 const PL = { edit: '', said: 0 };
-const PL_LIST = { favEat: 'Eat and drink', favNight: 'Nightlife' };
 const plPicked = (k, r, i) => !!r && !!r.gid && !twRow(r) && PL.edit !== k + ':' + i;
 function plPickHTML(k, r, i){
   const s = PS.seen.get(r.gid), own = String(r.p || '').trim(), late = s || own ? '' : gName(r.gid), name = s ? s.name : late || own || String(r.q || '').trim();
@@ -794,19 +797,28 @@ function plRowHTML(k, r, i){
 // One row drawn again where it is: the rest of the step stays as it is (a comment being typed elsewhere, the scroll).
 function plRowSwap(k, i){ const el = document.querySelector(`[data-plrow="${k}:${i}"]`), r = placeRowsRaw(k)[i]; if (el && r) el.outerHTML = plRowHTML(k, r, i); }
 const plFold = x => plainName(x);
+// One rule for the builder's rows and the editor's lists (places README rule 38; the editor since 8 Dec 2026): a place o
+// ({ gid, name }) is an entry e ({ gid, names }) when both have a Google id and it is the same, or, when one of the two has
+// none, when a name of the entry is the same in plain letters (two places of one name with two ids stay two).
+const plSameAs = (o, e) => { if (!e) return false; const id = o.gid ? String(o.gid) : '', eid = e.gid ? String(e.gid) : '';
+  if (id && eid) return id === eid; const nm = plFold(o.name); return !!nm && (e.names || []).some(x => plFold(x) === nm); };
+// The words that refuse it, or '': in its own list, else in the other of Eat and drink and Nightlife (Eat and drink keeps it).
+const plDupWords = (o, own, other, otherName) => own.some(e => plSameAs(o, e)) ? 'Already in your list.' : other && other.some(e => plSameAs(o, e)) ? `Already in ${otherName}.` : '';
+// The other list of a place to eat or a night out, for both the builder's keys and the editor's sections.
+const PL_OTHER = { favEat: 'favNight', favNight: 'favEat', restaurants: 'nightlife', nightlife: 'restaurants' };
+const PL_LIST_NAME = { favEat: 'Eat and drink', favNight: 'Nightlife', restaurants: 'Eat and drink', nightlife: 'Nightlife' };
 // Is this place (by its Google id, or by its name) already in this list, or in the other of Eat and drink and Nightlife?
 // The words to say so, or ''.
 function plDupOf(k, i, o){
-  const id = o.gid ? String(o.gid) : '', nm = plFold(o.name);
-  const same = (r, j) => j !== i && !!r && ((id && String(r.gid || '') === id) || (!!nm && [r.p, r.q, r.gid ? gKnown(r.gid) : ''].some(x => plFold(x) === nm)));
   const rows = key => Array.isArray(A[key]) ? A[key] : [];
-  if (rows(k).some(same)) return 'Already in your list.';
+  const entry = r => r && { gid: r.gid, names: [r.p, r.q, r.gid ? gKnown(r.gid) : ''] };
   const S = swipes(), kept = x => x && x.d === 'yes';
-  if (id && k === 'favDo' && Object.values(S).some(x => kept(x) && x.cat === 'todo' && (String(x.id) === id || String(swGid(x)) === id))) return 'Already in your list.';
-  if (id && k === 'favEat' && Object.values(S).some(x => kept(x) && ['eat', 'coffee', 'drinks'].includes(x.cat) && String(x.id) === id)) return 'Already in your list.';
-  const other = k === 'favEat' ? 'favNight' : k === 'favNight' ? 'favEat' : '';
-  if (other && rows(other).some(r => same(r, -1))) return `Already in ${PL_LIST[other]}.`;
-  return '';
+  const own = rows(k).map((r, j) => j !== i && entry(r)).filter(Boolean);
+  if (k === 'favDo') for (const x of Object.values(S)) if (kept(x) && x.cat === 'todo') own.push({ gid: x.id }, { gid: swGid(x) });
+  if (k === 'favEat') for (const x of Object.values(S)) if (kept(x) && ['eat', 'coffee', 'drinks'].includes(x.cat)) own.push({ gid: x.id });
+  const other = PL_OTHER[k];
+  // A kept card is matched by its id only (as before): a typed name never meets it.
+  return plDupWords(o, own.filter(e => e.gid || e.names), other ? rows(other).map(entry).filter(Boolean) : null, PL_LIST_NAME[other]);
 }
 // Refused: the row says why for a moment, where the host is looking (the line under the field), and stays a search row.
 function plRefuse(el, words){

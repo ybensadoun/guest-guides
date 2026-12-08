@@ -78,11 +78,11 @@ const CSTEPS = [
   // section is made with its first named place (cmListsLive), never an empty tile for guests.
   { id: 'restaurants', group: 'area', sec: 'restaurants', absent: c => !cmSecRow(c, 'restaurants'), title: 'Eat and drink', sub: c => cmCount(cmLen('files/restaurants/items'), 'place', 'places'), icon: 'heart', tc: 'var(--tomato)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
     lead: 'Restaurants, cafés, bakeries and bars you send friends to, with a few words from you: what to order, when to go. Late bars and clubs go in Nightlife.',
-    paths: ['content/files/restaurants'], body: () => eatDeckHTML() + cmPlaces('files/restaurants/items', 'place') + dlsPart() },   // restaurants to swipe, opt-in (eatDeckHTML); food delivery apps under the list (dlsPart)
+    paths: ['content/files/restaurants'], body: () => pdDeckHTML('eat') + cmPlaces('files/restaurants/items', 'place') + dlsPart() },   // restaurants to swipe, opt-in (pdDeckHTML); food delivery apps under the list (dlsPart)
   // Nightlife: optional (Guide sections), the host's own list; its section is made with the first place (cmNightEnsure)
   { id: 'nightlife', group: 'area', sec: 'nightlife', when: c => ((c.site || {}).modules || {}).nightlife === true || !!(c.files || {}).nightlife, title: 'Nightlife', sub: c => cmCount(cmLen('files/nightlife/items'), 'place', 'places'), icon: 'moon', tc: 'var(--ink)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
-    lead: 'Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night, with a few words from you. We add none of our own.',
-    paths: ['content/files/nightlife'], body: () => cmPlaces('files/nightlife/items', 'place') },
+    lead: 'Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night, with a few words from you.',
+    paths: ['content/files/nightlife'], body: () => pdDeckHTML('night') + cmPlaces('files/nightlife/items', 'place') },   // bars to swipe, opt-in (pdDeckHTML; Yohann, 8 Dec 2026)
   // A first draft has no markets yet, and the generator switches their section off until it has some: the step is listed all
   // the same (unless the host switched markets off in the builder), with its honest line (cmFdLine), as the build adds them.
   { id: 'markets', group: 'area', sec: 'markets', absent: c => CM.fd && !cmOnSec('markets') && secOn('markets'), title: 'Local markets', sub: c => cmCount(cmLen('files/markets/markets'), 'market', 'markets'), icon: 'bag', tc: 'var(--clay)', ti: '#fff', sh: 'var(--pine)', shape: 'circle', lang: true,
@@ -722,6 +722,7 @@ function edUpdateKm(ip) { const it = edGet(edC(), ip), h = edF().house || {}; if
 const gPos = () => ({ from: 'google', at: new Date().toISOString().slice(0, 10) });
 async function cmFindById(p, id, s = {}, typed = '') {
   const it = edGet(edC(), edPath(p)), h = edF().house || {};
+  if (plSec(p) && it) { const dup = cmDupOf(cmSecOf(p), it, { gid: id }); if (dup) { const el = document.getElementById(cmId(p + '/gs')); if (el) el.value = ''; return cmRefuse(el, dup); } }   // the same place twice: refused, the search stays (cmDupOf)
   CM.gfind = CM.gfind || {}; CM.gfind[p] = 'Looking it up…'; render();
   try {
     const d = await fetch(`/api/places?id=${encodeURIComponent(id)}&lat=${h.lat}&lng=${h.lng}`).then(r => r.json());
@@ -792,7 +793,7 @@ function pfLoad() {
     for (const el of document.querySelectorAll('.edz .pl-found')) { const d = el.closest('details.cmi'), q = d && d.dataset.open, it = q && edGet(edC(), edPath(q)); if (it && pfCan(it, null)) el.outerHTML = plFound(q, plSec(q), it); }   // "Look for its details" once we know none is running
   })();
 }
-async function pfStart(p, website = '', deck = false) {   // deck: kept from the restaurants to swipe (eatDecide); a place it cannot name then waits for its name (pfUnnamed)
+async function pfStart(p, website = '', deck = false) {   // deck: kept from the restaurants or bars to swipe (pdDecide); a place it cannot name then waits for its name (pfUnnamed)
   if (CM.pfLoaded !== true) await pfLoad();   // one may be running for it already (another tab, before a reload)
   const it = edGet(edC(), edPath(p)), sec = plSec(p), words = it ? String(edShown(it.name || {})).trim() : '';
   if (!it || !sec || !it.id || !it.gid || pfBusy(CM.pf[it.id])) return;   // no name: looked up by its id, named from our directory (worker/place-job.mjs)
@@ -1925,12 +1926,41 @@ function cmPlaces(path, what) {
     <p class="hint">A new ${esc(what)} has no pin yet: find it on Google, or paste its Google Maps link. The distance from the house follows the pin.</p>`;
 }
 
+// The same place twice (places README rule 38; Yohann, 8 Dec 2026, after adding L'Obrador twice: "If it's the same place,
+// it should not be allowed"). The builder's one rule (start.js plSameAs, plDupWords) on the guide's lists: in the same list
+// (its places and those waiting for a name), and between Eat and drink and Nightlife (Eat and drink keeps it). Refused where
+// the host adds it: a place picked on Google (cmFindById), a name typed (cmNameDup), a place waiting for a name named
+// (cmUnname), a card of a deck kept (pdTaken), a suggestion added (cmFindPut). skip: the entry being changed.
+const cmPlEntry = (p, it) => it && { gid: it.gid, names: [...(edIs18(it.name) ? Object.values(it.name) : [it.name]), it.name_local, p && typeof (CM.gfind || {})[p] === 'object' ? CM.gfind[p].name : '', it.gid ? gKnown(String(it.gid)) : ''] };
+const cmPlEntries = (sec, skip) => { const f = edF()[sec] || {};
+  return [...(f.items || []).map((it, j) => it !== skip && cmPlEntry(`files/${sec}/items/${j}`, it)), ...(f.unnamed || []).map(it => it !== skip && cmPlEntry('', it))].filter(Boolean); };
+function cmDupOf(sec, skip, o) { const other = PL_OTHER[sec]; return plDupWords(o, cmPlEntries(sec, skip), other ? cmPlEntries(other, null) : null, PL_LIST_NAME[other]); }
+const cmSecOf = p => (String(p).match(/^files\/([^/]+)\//) || [])[1] || '';
+// Refused: said for a moment under the field the host is in, which keeps the focus (the builder's plRefuse).
+function cmRefuse(el, words) {
+  const f = el && el.closest('.f'), row = el && !f && el.closest('.cm-unr'), at = f ? el : row; if (!at) return toast(words);
+  (f || row.parentNode).querySelectorAll('.pl-dupe').forEach(x => x.remove());
+  const n = document.createElement('p'); n.className = 'hint pl-dupe'; n.setAttribute('role', 'status'); n.textContent = words; at.after(n);
+  el.focus({ preventScroll: true });
+  setTimeout(() => n.remove(), 4000);
+}
+// A name typed in a place's card, when the host leaves the field: the same name already in the list (or in the other of
+// Eat and drink and Nightlife) is not kept.
+function cmNameDup(t) {
+  const q = t.dataset.p.replace(/\/name$/, ''), it = edGet(edC(), edPath(q)), v = t.value.trim(); if (!it || !v) return false;
+  const dup = cmDupOf(cmSecOf(q), it, { gid: it.gid, name: v }); if (!dup) return false;
+  t.value = ''; edEdit(t); cmRefuse(t, dup);
+  return true;
+}
+
 // What only the build fills, in a first draft (account.js fdStart: no research, no markets, no events, Emergencies with 112
 // alone): one honest line where that content will be, instead of a list that looks empty or broken. What the host adds by
 // hand stays theirs, as in any guide.
-const CM_FD_LINE = { 'files/markets/markets': 'The markets near your house are added when you finish your guide, with their days and hours.',
-  'files/events/items': 'The local events during your guests’ stays are added when you finish your guide.',
-  contacts: 'The emergency services near your house are added when you finish your guide. 112 is in it already.' };
+// One shape for the three (8 Dec 2026, the walk's "Finish repeats what the steps said"): the Finish step says once what
+// finishing adds, each of these steps only what it gets, short, where its list would be.
+const CM_FD_LINE = { 'files/markets/markets': 'Added when you finish: the markets near your house, with their days and hours.',
+  'files/events/items': 'Added when you finish: the local events during your guests’ stays.',
+  contacts: 'Added when you finish: the emergency services near your house. 112 is in it already.' };
 const cmFdLine = k => `<p class="cm-fdl">${esc(CM_FD_LINE[k])}</p>`;
 
 /* --- A first draft: what the builder has and the editor lacked (2 Dec 2026, stage 1 of "the phone is the final guide").
@@ -1951,8 +1981,15 @@ const FD_TODO = 'files/todo/items';
 const fdKeyOf = it => 'r:' + plainName(swKey(it));   // a researched card's id (start.js researchCards)
 const fdResearchItem = id => (((AREA.full || {}).todo || {}).items || []).find(it => fdKeyOf(it) === id);
 const fdDeckShown = () => !!A._researchJob && (swWaiting() || researchCards().length > 0);
+// While the research runs and no card has come yet, no deck: no count, no tall waiting card, one quiet line in its place
+// (Yohann, 12 Nov 2026: nothing waits for the host, thinking states hidden as much as possible; seen on the walk of
+// 8 Dec 2026: "All 0 seen · 0 recommended" over an empty card). The step does not say "Needs you" for it (CM_NEEDS.todo:
+// only cards left to look at). The cards take the line's place by themselves (fdDeckSettled).
+const fdDeckWaitOnly = () => fdDeckShown() && !researchCards().length;
+const fdDeckState = () => !fdDeckShown() ? '' : fdDeckWaitOnly() ? 'wait' : 'deck';
 function fdDeckHTML() {
   if (!fdDeckShown()) return '';
+  if (fdDeckWaitOnly()) return `<p class="cm-fdl fd-wait" role="status">We are looking for places near your house. They appear here as soon as they are found.</p>`;
   swCat('todo');
   return `<section class="cm-sub fd-deck" aria-labelledby="fdDeckH"><b id="fdDeckH">Found near you</b><p class="hint">Museums, parks, karting, sights. Swipe right on the ones you recommend.</p>
     <div class="full sw" id="swipe">${swipeInner()}</div><p class="sr" id="swSay" aria-live="polite" translate="no"></p></section>`;
@@ -1978,7 +2015,7 @@ function fdDeckForget(it) {
   if (n) queueSave();
 }
 // The research answered (start.js moreRefresh): the steps' marks follow, and the deck comes or goes as a whole.
-function fdDeckSettled() { refreshNav(); if (route() === 'todo' && !!document.getElementById('swipe') !== fdDeckShown()) render(); }
+function fdDeckSettled() { refreshNav(); const now = document.getElementById('swipe') ? 'deck' : document.querySelector('.edz .fd-wait') ? 'wait' : ''; if (route() === 'todo' && now !== fdDeckState()) render(); }
 // 2. Your area (the builder's step, its fields and words): at the head of Attractions, folded to one line that says what it
 // holds, since all it changes at once is that deck (the distance cuts the research's cards, start.js researchCards; no new
 // search). The answers keep the three, as the builder does; the distance is also the draft's reach (site.area.radiusKm, the
@@ -2123,6 +2160,7 @@ function cmUnnamed(path) {
 }
 function cmUnname(t) {
   const v = t.value.trim(), q = t.dataset.unname, ip = edPath(q), a = edGet(edC(), ip.slice(0, -1)), it = a && a[ip[ip.length - 1]]; if (!v || !it) return;
+  { const dup = cmDupOf(cmSecOf(q), it, { gid: it.gid, name: v }); if (dup) { t.value = ''; return cmRefuse(t, dup); } }   // the same place twice (cmDupOf)
   a.splice(ip[ip.length - 1], 1);
   const f = edGet(edC(), ip.slice(0, -2)); if (f && !a.length) delete f.unnamed;
   const items = f.items = f.items || [], p = `${ip.slice(0, -2).join('/')}/items/${items.length}`;
@@ -2151,69 +2189,84 @@ function cmPathsGone(p) {
   const open = [...CM.open].map(move).filter(Boolean); CM.open.clear(); for (const k of open) CM.open.add(k);
 }
 
-/* --- Eat and drink: restaurants to swipe (Yohann, 30 Oct 2026: "Eat and drink: optional pre-loaded swipe for hosts who do
-   not want to pick by hand: yes"; built 8 Dec 2026; places README rule 35). Above the step's list, one quiet line and a
+/* --- Places to swipe: restaurants in Eat and drink (Yohann, 30 Oct 2026: "Eat and drink: optional pre-loaded swipe for
+   hosts who do not want to pick by hand: yes"; built 8 Dec 2026), and bars in Nightlife (Yohann, 8 Dec 2026, after his
+   test: "In both the nightlives and the food and drinks [...] we could potentially have a place that says, suggest me some
+   places, and then it starts acting like the [...] swiping"; places README rule 35). One deck for the two lists (PD_KINDS:
+   only the list, the search's kind, the words and the step's colour differ). Above the step's list, one quiet line and a
    button: nothing is asked of Google until it is pressed, and the host's own list stays the way to add places. Pressed: the
-   Attractions deck (start.js swipeInner, swDecide, loadPlaces; SW.cat 'eat') with Google's well-rated restaurants within
-   8 km of the guide's house (/api/places?cat=eat, one Nearby Search), shown live from memory (SW.mem) and never saved,
-   without the places the guide holds already (Eat and drink and Nightlife, by Google id) or the host turned down on this
-   device. A yes is "Find it on Google" for a place with no name (cmFindById): a new place with Google's id, position (30
-   days) and distance, no name of Google's, its lookup started at once (pfStart), which names it from our directory, else it
-   waits for its name; the card is not opened and the focus stays on the deck. A no is kept on this device only (EAT_NO,
-   ids only, per guide); nothing is written to the guide. Undo takes back the last decision; a yes undone removes the place
-   it added unless the host has changed it since. Seen to the end: one quiet line, and the deck closes. On a first draft as
-   on a built guide (a place added by hand writes nothing to the answers there either). --- */
-const EAT_PATH = 'files/restaurants/items', EAT_NO = 'porta-eatno-v1';
-// In memory for the visit, per guide: the deck opened, its decisions (id: 'yes' | 'no'), the place each yes added, the last.
-const EAT = { gid: null, open: false, done: new Map(), added: new Map(), last: null, no: new Set() };
-function eatFor() {
-  const g = (CM.g || {}).id || ''; if (EAT.gid === g) return;
-  Object.assign(EAT, { gid: g, open: false, done: new Map(), added: new Map(), last: null, no: new Set() }); delete SW.lists.eat;
-  try { const o = JSON.parse(localStorage.getItem(EAT_NO) || '{}'), a = o && o[g]; if (Array.isArray(a)) EAT.no = new Set(a.map(String)); } catch (e) { /* no storage: turned down for this visit only */ }
+   Attractions deck (start.js swipeInner, swDecide, loadPlaces; SW.cat 'eat' or 'night') with Google's well-rated places
+   within 8 km of the guide's house (/api/places?cat=eat or cat=night, one Nearby Search), shown live from memory (SW.mem)
+   and never saved, without the places the guide holds already in Eat and drink or Nightlife (by Google id, or by name for a
+   place with no id: cmDupOf's rule) or the host turned down on this device. A yes is "Find it on Google" for a place with no
+   name (cmFindById): a new place with Google's id, position (30 days) and distance, no name of Google's, its lookup started
+   at once (pfStart), which names it from our directory, else it waits for its name; the card is not opened and the focus
+   stays on the deck. A no is kept on this device only (PD_KINDS[k].no, ids only, per guide); nothing is written to the
+   guide. Undo takes back the last decision; a yes undone removes the place it added unless the host has changed it since.
+   Seen to the end: one quiet line, and the deck closes. On a first draft as on a built guide (a place added by hand writes
+   nothing to the answers there either). The Nightlife step exists only when the host switched the section on. --- */
+const PD_KINDS = {
+  eat: { sec: 'restaurants', path: 'files/restaurants/items', no: 'porta-eatno-v1', icon: 'fork', colour: 'var(--tomato)',
+    ask: 'Not sure what to add? See well-rated restaurants near the house and keep the ones you would send a friend to.',
+    button: 'Show restaurants near the house', title: 'Restaurants near the house' },
+  night: { sec: 'nightlife', path: 'files/nightlife/items', no: 'porta-nightno-v1', icon: 'beachbar', colour: 'var(--ink)',
+    ask: 'Not sure what to add? See well-rated bars near the house and keep the ones you would send a friend to.',
+    button: 'Show bars near the house', title: 'Bars near the house' } };
+// In memory for the visit, per list and per guide: the deck opened, its decisions (id: 'yes' | 'no'), the place each yes
+// added, the last one, the ones turned down on this device.
+const PD = {};
+const pdIs = k => !!PD_KINDS[k];
+function pdOf(k) {
+  const g = (CM.g || {}).id || '', d = PD[k];
+  if (d && d.gid === g) return d;
+  const n = PD[k] = { gid: g, open: false, done: new Map(), added: new Map(), last: null, no: new Set() }; delete SW.lists[k];
+  try { const o = JSON.parse(localStorage.getItem(PD_KINDS[k].no) || '{}'), a = o && o[g]; if (Array.isArray(a)) n.no = new Set(a.map(String)); } catch (e) { /* no storage: turned down for this visit only */ }
+  return n;
 }
-function eatNoSave() {
-  try { let o = {}; try { o = JSON.parse(localStorage.getItem(EAT_NO) || '{}') || {}; } catch (e) { o = {}; }
-    if (EAT.no.size) o[EAT.gid] = [...EAT.no]; else delete o[EAT.gid]; localStorage.setItem(EAT_NO, JSON.stringify(o)); } catch (e) { /* no storage: this visit only */ }
+function pdNoSave(k) {
+  const D = pdOf(k), key = PD_KINDS[k].no;
+  try { let o = {}; try { o = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { o = {}; }
+    if (D.no.size) o[D.gid] = [...D.no]; else delete o[D.gid]; localStorage.setItem(key, JSON.stringify(o)); } catch (e) { /* no storage: this visit only */ }
 }
-// Where the restaurants are looked for: the guide's house (the point distances are measured from), else nothing is offered.
+// Where the places are looked for: the guide's house (the point distances are measured from), else nothing is offered.
 const eatHouse = () => { const h = edF().house || {}; return pinOk(+h.lat, +h.lng) ? { lat: +h.lat, lng: +h.lng } : null; };
-// The Google ids the guide holds in Eat and drink and Nightlife (the lists and the places waiting for a name).
-const eatTaken = () => { const f = edF(), ids = new Set();
-  for (const k of ['restaurants', 'nightlife']) for (const x of [...((f[k] || {}).items || []), ...((f[k] || {}).unnamed || [])]) if (x && x.gid) ids.add(String(x.gid));
-  return ids; };
+// A card the guide holds already, in Eat and drink or Nightlife: the same Google id, or the same name for a place with no id.
+const pdTaken = p => { const e = [...cmPlEntries('restaurants', null), ...cmPlEntries('nightlife', null)], o = { gid: p.id, name: p.name }; return e.some(x => plSameAs(o, x)); };
 // The deck: Google's list in its order, without what the guide holds or the host turned down, except what was decided in
 // this visit (so the count goes on and Undo brings a card back). null while it loads.
-function eatList() {
-  const L = SW.lists.eat; if (!L) return L; const taken = eatTaken();
-  return L.filter(p => EAT.done.has(p.id) || (!taken.has(String(p.id)) && !EAT.no.has(String(p.id))));
+function pdList(k) {
+  const L = SW.lists[k], D = pdOf(k); if (!L) return L;
+  return L.filter(p => D.done.has(p.id) || (!D.no.has(String(p.id)) && !pdTaken(p)));
 }
-const eatDecided = () => Object.fromEntries([...EAT.done].map(([id, d]) => [id, { id, d }]));
-function eatDeckHTML() {
-  eatFor();
+const pdDecided = k => Object.fromEntries([...pdOf(k).done].map(([id, d]) => [id, { id, d }]));
+function pdDeckHTML(k) {
+  const D = pdOf(k), K = PD_KINDS[k];
   if (window.__placesOff || !eatHouse()) return '';
-  const intro = `<div class="eat-ask"><p>Not sure what to add? See well-rated restaurants near the house and keep the ones you would send a friend to.</p><button class="btn small" type="button" data-eatdeck="1">Show restaurants near the house</button></div>`;
-  if (!EAT.open) return intro;
-  swCat('eat');
-  const list = eatList();
-  if (list && !list.some(p => !EAT.done.has(p.id))) return eatEndHTML();   // seen to the end, or nothing to show: closed
-  return `<section class="cm-sub eat-deck" id="eatDeck" tabindex="-1" aria-labelledby="eatDeckH"><b id="eatDeckH">Restaurants near the house</b><p class="hint">Swipe right on the ones you would send a friend to. Only those go in your guide.</p>
-    <div class="full sw sw-eat" id="swipe">${swipeInner()}</div><p class="sr" id="swSay" aria-live="polite" translate="no"></p></section>`;
+  const intro = `<div class="pd-ask ${k}-ask" style="--pdc:${K.colour}"><p>${esc(K.ask)}</p><button class="btn small" type="button" data-eatdeck="${k}">${esc(K.button)}</button></div>`;
+  if (!D.open) return intro;
+  swCat(k);
+  const list = pdList(k);
+  if (list && !list.some(p => !D.done.has(p.id))) return pdEndHTML(k);   // seen to the end, or nothing to show: closed
+  return `<section class="cm-sub pd-deck ${k}-deck" style="--pdc:${K.colour}" id="${k}Deck" tabindex="-1" aria-labelledby="${k}DeckH"><b id="${k}DeckH">${esc(K.title)}</b><p class="hint">Swipe right on the ones you would send a friend to. Only those go in your guide.</p>
+    <div class="full sw sw-${k}" id="swipe">${swipeInner()}</div><p class="sr" id="swSay" aria-live="polite" translate="no"></p></section>`;
 }
-function eatEndHTML() {
-  const undo = EAT.last && EAT.done.has(EAT.last) ? ' <button type="button" class="sw-undo" data-swlast="1">Undo</button>' : '';
-  return `<p class="cm-fdl eat-end" id="eatDeck" tabindex="-1"><span>That is all we found near the house. Add any other place by hand below.</span>${undo}</p>`;
+function pdEndHTML(k) {
+  const D = pdOf(k), undo = D.last && D.done.has(D.last) ? ' <button type="button" class="sw-undo" data-swlast="1">Undo</button>' : '';
+  return `<p class="cm-fdl pd-end ${k}-end" style="--pdc:${PD_KINDS[k].colour}" id="${k}Deck" tabindex="-1"><span>That is all we found near the house. Add any other place by hand below.</span>${undo}</p>`;
 }
 // A decision on a card (start.js swDecide). p: the card as loaded (id, lat, lng, km), from memory: no request for a yes.
-function eatDecide(id, d, p) {
-  EAT.done.set(id, d); EAT.last = id;
-  if (d !== 'yes') { EAT.no.add(String(id)); eatNoSave(); return; }
-  if (!cmSecRow(edC(), 'restaurants')) cmEatOn();   // as "+ Add a place" (data-addit)
-  let a = edGet(edC(), edPath(EAT_PATH)); if (!Array.isArray(a)) { edSet(edC(), edPath(EAT_PATH), []); a = edGet(edC(), edPath(EAT_PATH)); }
-  const n = edNewItem(a, EAT_PATH), km = Math.max(1, Math.round(+p.km || 0));   // by road, as /api/places?id= gives it (1.3 times the line, whole km)
+function pdDecide(k, id, d, p) {
+  const D = pdOf(k), K = PD_KINDS[k];
+  D.done.set(id, d); D.last = id;
+  if (d !== 'yes') { D.no.add(String(id)); pdNoSave(k); return; }
+  if (k === 'eat' && !cmSecRow(edC(), 'restaurants')) cmEatOn();   // as "+ Add a place" (data-addit)
+  if (k === 'night') cmNightEnsure();
+  let a = edGet(edC(), edPath(K.path)); if (!Array.isArray(a)) { edSet(edC(), edPath(K.path), []); a = edGet(edC(), edPath(K.path)); }
+  const n = edNewItem(a, K.path), km = Math.max(1, Math.round(+p.km || 0));   // by road, as /api/places?id= gives it (1.3 times the line, whole km)
   Object.assign(n, { gid: p.id, lat: p.lat, lng: p.lng, pos: gPos(), km_from_house: km, gmaps: gmLink('', p.id) }); delete n.nomap;
   a.push(n);
-  const q = `${EAT_PATH}/${a.length - 1}`;
-  EAT.added.set(id, { item: n.id, was: eatMine(n) });
+  const q = `${K.path}/${a.length - 1}`;
+  D.added.set(id, { item: n.id, was: eatMine(n) });
   CM.gfind = CM.gfind || {}; CM.gfind[q] = { name: p.name || '', where: p.address || '', km, gid: p.id, words: '' };   // Google's name, said under the field for this visit only (cWhere)
   cmQueue();
   pfStart(q, '', true);
@@ -2221,17 +2274,17 @@ function eatDecide(id, d, p) {
 // What the host may have changed in a kept place: all but what its lookup fills (pfApply) and what the editor sets itself.
 const EAT_FILLS = ['id', 'name', 'icon', 'type', 'phone', 'url', 'price', 'schedule', 'season', 'flags', 'town', 'lat', 'lng', 'km_from_house', 'pos', 'nomap', 'gmaps', 'filled'];
 const eatMine = it => { const c = cmClone(it); for (const k of EAT_FILLS) delete c[k]; return JSON.stringify(c); };
-function eatUndo() {
-  const id = EAT.last; if (!id || !EAT.done.has(id)) return;
-  if (EAT.done.get(id) === 'yes') {
-    const a = EAT.added.get(id), f = edF().restaurants || {};
-    for (const k of ['items', 'unnamed']) { const L = f[k] || [], i = a ? L.findIndex(x => x && x.id === a.item) : -1; if (i < 0) continue;
-      const p = `files/restaurants/${k}/${i}`;
+function pdUndo(k) {
+  const D = pdOf(k), sec = PD_KINDS[k].sec, id = D.last; if (!id || !D.done.has(id)) return;
+  if (D.done.get(id) === 'yes') {
+    const a = D.added.get(id), f = edF()[sec] || {};
+    for (const key of ['items', 'unnamed']) { const L = f[key] || [], i = a ? L.findIndex(x => x && x.id === a.item) : -1; if (i < 0) continue;
+      const p = `files/${sec}/${key}/${i}`;
       if (eatMine(L[i]) !== a.was || [...CM.open].some(o => o === p || o.startsWith(p + '/'))) { toast('This place has changed since you kept it. Delete it from the list below if you no longer want it.'); return; }   // the host's own words or an opened card: theirs now
-      L.splice(i, 1); if (k === 'unnamed' && !L.length) delete f.unnamed; cmPathsGone(p); cmQueue(); break; }
-    EAT.added.delete(id);
-  } else { EAT.no.delete(String(id)); eatNoSave(); }
-  EAT.done.delete(id); EAT.last = null; render();
+      L.splice(i, 1); if (key === 'unnamed' && !L.length) delete f.unnamed; cmPathsGone(p); cmQueue(); break; }
+    D.added.delete(id);
+  } else { D.no.delete(String(id)); pdNoSave(k); }
+  D.done.delete(id); D.last = null; render();
   const c = document.querySelector('#swipe .sw-card'); if (c) c.focus({ preventScroll: true });
 }
 
@@ -2982,6 +3035,7 @@ async function cmFindPoll(kind) {
 // ready screen (runtime.js). Returns the new entry.
 function cmFindPut(path, sid) {
   const kind = FIND_OF[path][0], f = CM.find[kind], it = f && (f.items || []).find(x => x.id === sid); if (!it) return null;
+  if (PL_SEC[path]) { const dup = cmDupOf(cmSecOf(path), null, { gid: it.gid, name: edShown(it.name || {}) || it.name_local }); if (dup) { toast(dup); return null; } }   // the same place twice (cmDupOf)
   const n = cmPutIn(edC(), path, it);
   findMark(f.id, [sid]); return n;
 }
@@ -3761,6 +3815,7 @@ document.addEventListener('change', e => {
   if (t.dataset.lmove) { if (t.value !== '') hgMoveLine(t.dataset.lmove, t.value); return; }   // a house guide line moved to another part
   if (t.dataset.cseas) return plSeasonSet(t);
   if (t.dataset.cweek) { const r = edGet(edC(), edPath(t.dataset.cweek)); if (!r) return; if (+t.value) r.week_of_month = +t.value; else delete r.week_of_month; return cmQueue(); }   // a market's "Which weeks"
+  if (t.dataset.p && /^files\/(restaurants|nightlife|todo)\/items\/\d+\/name$/.test(t.dataset.p) && cmNameDup(t)) return;   // the same place twice: refused (cmDupOf)
   if (t.dataset.unname) return cmUnname(t);   // a place waiting for a name, named
   if (t.dataset.pfweb) {   // nothing found, and the host knows its website: it is theirs, and read for the hours
     const v = t.value.trim(), u = pfUrl(v), it = edGet(edC(), edPath(t.dataset.pfweb)); if (!v || !it) return;
@@ -3912,7 +3967,7 @@ document.addEventListener('click', e => {
     if (f && !(g.items || []).some(x => x !== it && x.id === f.id)) { it.id = f.id; it.type = cmClone(f.name); } else if (!f) { if ((g.fractions || []).some(x => x.id === it.id)) it.id = rubNewPlace(g).id; delete it.type; } done(); } return; }
   if (d.amput) { cmAmPut(d.amput); return done(); }
   if (d.cmcontacts) { cmContactsEnsure(); return done(); }   // Contacts with nothing in it: 112 and the page live
-  if (d.eatdeck) { EAT.open = true; render(); const x = document.getElementById('eatDeck'); if (x) x.focus({ preventScroll: true }); return; }   // restaurants to swipe: the deck opens, Google asked now (eatDeckHTML)
+  if (d.eatdeck) { const k = pdIs(d.eatdeck) ? d.eatdeck : 'eat'; pdOf(k).open = true; render(); const x = document.getElementById(k + 'Deck'); if (x) x.focus({ preventScroll: true }); return; }   // restaurants or bars to swipe: the deck opens, Google asked now (pdDeckHTML)
   if (d.addit) { if (d.addit === 'files/nightlife/items') cmNightEnsure(); if (d.addit === 'files/restaurants/items' && !cmSecRow(edC(), 'restaurants')) cmEatOn(); const a = arr(d.addit); a.push(edNewItem(a, d.addit)); CM.open.add(d.addit + '/' + (a.length - 1)); return done(); }
   if (d.hgaddopen !== undefined) { CM.hgAdd = !CM.hgAdd; render(); if (CM.hgAdd) setTimeout(() => { const x = document.querySelector('#hgAdd .hg-k'); if (x) x.focus(); }, 0); return; }
   if (d.hgadd !== undefined) return hgAddPart(d.hgadd);
@@ -4056,12 +4111,14 @@ function cmInit() {
 .cm-sr{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .cm-sch .btn{align-self:flex-start}
 .cm-sub{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:var(--r-s);background:var(--sunk)}
-.eat-ask{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border-radius:var(--r-s);background:var(--sunk);box-shadow:inset 3px 0 0 var(--tomato)}   /* restaurants to swipe, offered (eatDeckHTML): the step's tomato */
-.eat-ask p{margin:0;flex:1 1 240px;font-size:15px;line-height:1.45;color:var(--muted)}
-.eat-ask .btn{flex:none;max-width:100%;min-height:44px}
-.eat-deck{box-shadow:inset 3px 0 0 var(--tomato)}.eat-deck:focus,.eat-end:focus{outline:none}
-.sw-eat .sw-ph{background-color:var(--tomato);color:rgba(255,255,255,.82)}   /* a restaurant with no photo: the step's colour, not the attractions' */
-.cm-fdl.eat-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-shadow:inset 3px 0 0 var(--tomato)}
+.pd-ask{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border-radius:var(--r-s);background:var(--sunk);box-shadow:inset 3px 0 0 var(--pdc,var(--tomato))}   /* restaurants or bars to swipe, offered (pdDeckHTML): the step's colour (--pdc, PD_KINDS) */
+.pd-ask p{margin:0;flex:1 1 240px;font-size:15px;line-height:1.45;color:var(--muted)}
+.pd-ask .btn{flex:none;max-width:100%;min-height:44px}
+.pd-deck{box-shadow:inset 3px 0 0 var(--pdc,var(--tomato))}.pd-deck:focus,.pd-end:focus{outline:none}
+.pd-deck .sw-ph.sw-kind{background-color:var(--pdc,var(--tomato));color:rgba(255,255,255,.82)}   /* a restaurant or a bar with no photo: the step's colour, not the attractions' */
+.cm-fdl.pd-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-shadow:inset 3px 0 0 var(--pdc,var(--tomato))}
+.edz .sw-btns{grid-template-columns:minmax(max-content,1fr) minmax(max-content,1.3fr)}.edz .sw-btns button{white-space:nowrap}   /* the editor's decks at 360 px: "Not for us" on one line (each button at least its words' width) */
+.pl-dupe{color:var(--ink);font-weight:700;margin:4px 0 0}   /* the same place twice, refused (cmRefuse): the builder's .pl-at.dup */
 .btn.danger{border-color:var(--danger);color:var(--danger)}
 .thumb .cm-phb{display:flex;gap:4px;padding:4px}
 .thumb .cm-phb .btn{flex:1;padding:0;min-height:32px;font-size:18px}

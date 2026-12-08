@@ -1,4 +1,4 @@
-// GET /api/places?lat=..&lng=..&cat=eat|coffee|drinks|todo&town=..
+// GET /api/places?lat=..&lng=..&cat=eat|night|coffee|drinks|todo&town=..
 // Top-rated places near the house from Google Places (New). Without lat/lng, the town is geocoded first.
 // ?suggest=<text>: what Google suggests as a host types a place's name. ?id=<google id>: one place by its id. ?q=<name>: one place by its name.
 // ?card=<google id>: what a researched card in the deck shows live (its photo with the photo's authors, its rating, whether
@@ -8,8 +8,13 @@
 // kept. No answer is cached anywhere (private, no-store): a shared or day-long copy of Google's answers would be a stored copy.
 const CATS = {
   eat: ['restaurant'], coffee: ['cafe', 'bakery', 'coffee_shop'], drinks: ['bar', 'wine_bar', 'pub'],
-  todo: ['tourist_attraction', 'beach', 'park', 'museum', 'hiking_area', 'winery', 'historical_landmark']
+  todo: ['tourist_attraction', 'beach', 'park', 'museum', 'hiking_area', 'winery', 'historical_landmark'],
+  // The editor's Nightlife deck (8 Dec 2026, places README rule 35): bars, cocktail bars, clubs, live music, never a
+  // restaurant. Asked by the place's primary type (includedPrimaryTypes), so a restaurant with a bar stays out.
+  night: ['bar', 'cocktail_bar', 'wine_bar', 'pub', 'irish_pub', 'lounge_bar', 'beer_garden', 'brewpub', 'night_club', 'live_music_venue', 'dance_hall']
 };
+// Lists asked by their primary type only (Google's Table A types, searchNearby's includedPrimaryTypes).
+const BY_PRIMARY = new Set(['night']);
 // What the host said in Your area steers the deck: which kinds of place, never a fixed list of places. Activities have a
 // search of their own, with a lower bar: Google gives only its 20 most popular places, so monuments and wineries would leave
 // no room for them, and they score lower (a water park full of families, 3.5). Who the guests are decides which come first.
@@ -128,7 +133,7 @@ export default async (req) => {
       if (loc) { lat = loc.latitude; lng = loc.longitude; }
     }
     if (!(lat && lng)) return json({ ok: false, message: 'We need the town first.' });
-    const search = types => g('places:searchNearby', { includedTypes: types, maxResultCount: 20, rankPreference: 'POPULARITY', languageCode: lang,
+    const search = types => g('places:searchNearby', { [BY_PRIMARY.has(cat) ? 'includedPrimaryTypes' : 'includedTypes']: types, maxResultCount: 20, rankPreference: 'POPULARITY', languageCode: lang,
       locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius } } },
       'places.id,places.displayName,places.rating,places.userRatingCount,places.priceLevel,places.primaryTypeDisplayName,places.location,places.googleMapsUri,places.shortFormattedAddress,places.photos,places.editorialSummary,places.businessStatus', key);
     const market = p => MARKET.test([p.displayName && p.displayName.text, p.primaryTypeDisplayName && p.primaryTypeDisplayName.text].join(' '));
