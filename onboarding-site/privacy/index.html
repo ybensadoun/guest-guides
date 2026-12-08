@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy · Hello House Guide</title>
 <meta name="description" content="What Hello House Guide keeps about you, why, who helps us, and how to have it deleted.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Jost:wght@400;500;600;700&display=swap">
@@ -19,8 +22,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:"Jost",system
 a{color:var(--blue);font-weight:600}
 .wrap{max-width:760px;margin:0 auto;padding:18px 16px 56px}
 .top{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;color:var(--ink);text-decoration:none}
-.door{width:22px;height:28px;border-radius:11px 11px 3px 3px;background:var(--ink);position:relative;flex:none}
-.door::after{content:"";position:absolute;left:6px;top:14px;width:5px;height:5px;border-radius:50%;background:var(--yellow)}
+.door{width:22px;height:28px;flex:none;display:block}   /* the logo (8 Dec 2026), in the old door's box; the page has no dark mode */
 .card{background:#fff;border:2px solid var(--ink);border-radius:20px;overflow:hidden;margin-top:18px}
 .art{position:relative;height:96px;background:var(--blue);overflow:hidden}
 .art i{position:absolute;display:block}
@@ -50,7 +52,7 @@ li b{font-weight:600}
 </head>
 <body>
 <main class="wrap">
-  <a class="top" href="/"><span class="door" aria-hidden="true"></span>Hello House Guide</a>
+  <a class="top" href="/"><svg class="door" viewBox="12 8 40 54" width="22" height="28" aria-hidden="true" focusable="false"><path d="M12 62V28A20 20 0 0 1 33.2 8.03V62z" fill="#14233A"/><path d="M33 8.1A20 20 0 0 1 52 28v34H33z" fill="#F3B55B"/><circle cx="25" cy="38" r="3.6" fill="#F3B55B"/></svg>Hello House Guide</a>
 
   <div class="card">
     <div class="art" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>

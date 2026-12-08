@@ -134,4 +134,9 @@ test('the words: every language, every email, no em-dash, no gaps, French spaces
   assert.ok(!/Yohann/.test(r3.text + r3.html), 'no person\'s name');
   assert.equal(r3.fromName, undefined, 'every email comes from the brand alone');
   assert.match(r3.text, /https:\/\/m\/\?lang=en&e=r3/, 'buttons carry the email type');
+  for (const type of ['welcome', 'r1', 'live', 'share']) {   // the logo: the maker's own picture at the maker's address, beside the name
+    const m = await compose(type, house({ answers: { guideName: 'Casa Sol' } }), { maker: 'https://m.example', unsub, qr: false });
+    assert.ok(m.html.includes('<img src="https://m.example/img/mark-email-60x81.png" width="20" height="27" alt="" style="display:block;border:0">'), `${type}: the logo`);
+    assert.ok(!/border-radius:10px 10px 3px 3px/.test(m.html), `${type}: no drawn door left`);
+  }
 });

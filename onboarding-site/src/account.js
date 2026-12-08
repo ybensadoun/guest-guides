@@ -242,6 +242,8 @@ header.top>#acctbar{grid-area:2/1/3/4}
 })();
 
 // Google sign-in (Supabase Auth, provider "google"): the button shows only once it is switched on there.
+// The logo (8 Dec 2026), the same drawing as the maker's header in src.html (keep both alike); its dark half follows the theme (theme2.css).
+const DOOR_SVG = '<svg class="door" viewBox="12 8 40 54" width="30" height="38" aria-hidden="true" focusable="false"><path class="dk" d="M12 62V28A20 20 0 0 1 33.2 8.03V62z"/><path d="M33 8.1A20 20 0 0 1 52 28v34H33z" fill="#F3B55B"/><circle cx="25" cy="38" r="3.6" fill="#F3B55B"/></svg>';
 const GOOGLE_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 async function googleOn(){
   if (window.__googleOn !== undefined) return window.__googleOn;
@@ -420,7 +422,7 @@ async function gate(mode0, notice, noticeOk, sheet, o = {}){
       const ph = !sheet && el.querySelector('.ac-phone');
       const html = sheet ? `<div class="ac-sheet" role="dialog" aria-modal="true" aria-label="Your account"><button type="button" class="sheet-x ac-x" aria-label="Close">×</button>${card}</div>`
         : `<div class="ac2">
-        <header class="ac-top"><span class="brand"><span class="door" aria-hidden="true"></span><b translate="no">Hello House Guide</b></span>${langPick()}<button type="button" class="ac-login${mode === 'login' ? ' off' : ''}" data-m="login">Log in</button></header>
+        <header class="ac-top"><span class="brand">${DOOR_SVG}<b translate="no">Hello House Guide</b></span>${langPick()}<button type="button" class="ac-login${mode === 'login' ? ' off' : ''}" data-m="login">Log in</button></header>
         <section class="start ac-start" aria-labelledby="acTitle">
           <div class="ac-main"><div class="st-tx"><small>Guest guides for holiday homes</small><h1 id="acTitle">${start ? 'Answer far fewer guest messages.' : head}</h1>
             <p>${lead}</p>${start ? AC_POINTS : ''}</div>

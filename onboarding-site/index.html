@@ -6,6 +6,9 @@
 <title>Hello House Guide · Build your guest guide</title>
 <meta name="description" content="Tell us about your place and we build a guest guide for your guests' phones.">
 <meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Onest:wght@400;500;600;700&display=swap">
@@ -42,8 +45,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* Brand bar */
 .top{display:flex;align-items:center;gap:12px;min-height:48px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none}
-.door{width:30px;height:38px;border-radius:15px 15px 3px 3px;background:var(--pine);position:relative;flex:none}
-.door::after{content:"";position:absolute;right:7px;top:19px;width:6px;height:6px;border-radius:50%;background:var(--sun)}
+/* The logo (chosen 8 Dec 2026): the door with its right half lit, inline so it costs no request, in today's door box (30 x 38)
+   so nothing in the top bar moves (the same drawing as DOOR_SVG in account.js: keep both alike). Its dark half follows the theme (theme2.css); the lit half and the knob stay amber. */
+.door{width:30px;height:38px;flex:none;display:block}
+.door .dk{fill:#14233A}
 .brand b{font:800 23px/1 var(--display);letter-spacing:-.03em}
 .save{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);font-weight:600}
 .sdot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
@@ -268,8 +273,9 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opa
 #main.wrap{width:100%}   /* a .wrap inside the page's .wrap: its auto margins would shrink it to its content, so every step had its own width */
 h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .brand b{font-family:var(--display);font-weight:400;font-size:26px;letter-spacing:0}
-.door{background:var(--night)}
-.door::after{background:var(--lamp)}
+.door .dk{fill:var(--night)}   /* the logo's dark half: navy on paper, off-white on the dark paper so it never vanishes */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .door .dk{fill:#EDEBE6}}
+:root[data-theme="dark"] .door .dk{fill:#EDEBE6}
 
 /* Start: a night scene with a lit doorway. The start page signed in (start.js startHTML) and the first page, log in and
    sign up signed out (account.js gate) share it. On a phone and a narrow window the door stands in its own strip under
@@ -781,7 +787,7 @@ body.toasting #navbar #openSteps{visibility:hidden}
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="#home" aria-label="Hello House Guide, all steps"><span class="door" aria-hidden="true"></span><b translate="no">Hello House Guide</b></a>
+    <a class="brand" href="#home" aria-label="Hello House Guide, all steps"><svg class="door" viewBox="12 8 40 54" width="30" height="38" aria-hidden="true" focusable="false"><path class="dk" d="M12 62V28A20 20 0 0 1 33.2 8.03V62z"/><path d="M33 8.1A20 20 0 0 1 52 28v34H33z" fill="#F3B55B"/><circle cx="25" cy="38" r="3.6" fill="#F3B55B"/></svg><b translate="no">Hello House Guide</b></a>
     <span class="save" id="saveState"><span class="sdot"></span><span>Connecting…</span></span>
   </header>
   <main id="main" class="wrap" style="gap:18px"><div class="loading">Loading your onboarding…</div></main>
@@ -5777,7 +5783,7 @@ async function resetAll(){
 (function(){
   const st = document.createElement('style'); st.textContent = '#ver{text-align:center;font-size:10px;opacity:.45;padding:18px 0 96px;letter-spacing:.02em}'; document.head.appendChild(st);
   // "Start over" is at the end of Review and send (#resetAll): a floating copy sat on top of the step bar.
-  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 08 Dec 2026, 20:30 (Madrid time, after commit 83c2c77)'; document.body.appendChild(d);
+  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 08 Dec 2026, 20:58 (Madrid time, after commit 3bb4593)'; document.body.appendChild(d);
 })();
 
 /* ---------- The "Places nearby" search needs a Google key on our side. Without it the step keeps only the fields to add places by hand. ---------- */
@@ -6436,6 +6442,8 @@ header.top>#acctbar{grid-area:2/1/3/4}
 })();
 
 // Google sign-in (Supabase Auth, provider "google"): the button shows only once it is switched on there.
+// The logo (8 Dec 2026), the same drawing as the maker's header in src.html (keep both alike); its dark half follows the theme (theme2.css).
+const DOOR_SVG = '<svg class="door" viewBox="12 8 40 54" width="30" height="38" aria-hidden="true" focusable="false"><path class="dk" d="M12 62V28A20 20 0 0 1 33.2 8.03V62z"/><path d="M33 8.1A20 20 0 0 1 52 28v34H33z" fill="#F3B55B"/><circle cx="25" cy="38" r="3.6" fill="#F3B55B"/></svg>';
 const GOOGLE_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 async function googleOn(){
   if (window.__googleOn !== undefined) return window.__googleOn;
@@ -6614,7 +6622,7 @@ async function gate(mode0, notice, noticeOk, sheet, o = {}){
       const ph = !sheet && el.querySelector('.ac-phone');
       const html = sheet ? `<div class="ac-sheet" role="dialog" aria-modal="true" aria-label="Your account"><button type="button" class="sheet-x ac-x" aria-label="Close">×</button>${card}</div>`
         : `<div class="ac2">
-        <header class="ac-top"><span class="brand"><span class="door" aria-hidden="true"></span><b translate="no">Hello House Guide</b></span>${langPick()}<button type="button" class="ac-login${mode === 'login' ? ' off' : ''}" data-m="login">Log in</button></header>
+        <header class="ac-top"><span class="brand">${DOOR_SVG}<b translate="no">Hello House Guide</b></span>${langPick()}<button type="button" class="ac-login${mode === 'login' ? ' off' : ''}" data-m="login">Log in</button></header>
         <section class="start ac-start" aria-labelledby="acTitle">
           <div class="ac-main"><div class="st-tx"><small>Guest guides for holiday homes</small><h1 id="acTitle">${start ? 'Answer far fewer guest messages.' : head}</h1>
             <p>${lead}</p>${start ? AC_POINTS : ''}</div>

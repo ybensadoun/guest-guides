@@ -16,8 +16,9 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opa
 #main.wrap{width:100%}   /* a .wrap inside the page's .wrap: its auto margins would shrink it to its content, so every step had its own width */
 h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .brand b{font-family:var(--display);font-weight:400;font-size:26px;letter-spacing:0}
-.door{background:var(--night)}
-.door::after{background:var(--lamp)}
+.door .dk{fill:var(--night)}   /* the logo's dark half: navy on paper, off-white on the dark paper so it never vanishes */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .door .dk{fill:#EDEBE6}}
+:root[data-theme="dark"] .door .dk{fill:#EDEBE6}
 
 /* Start: a night scene with a lit doorway. The start page signed in (start.js startHTML) and the first page, log in and
    sign up signed out (account.js gate) share it. On a phone and a narrow window the door stands in its own strip under

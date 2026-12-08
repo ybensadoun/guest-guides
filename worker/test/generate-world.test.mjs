@@ -47,7 +47,7 @@ function generate(answers, uploads = [], args = [], before, fails = false) {
     const files = Object.fromEntries(['site.json', 'theme.css', 'docs/style-brief.md'].map(f => [f, existsSync(join(site, f)) ? readFileSync(join(site, f), 'utf8') : null]));
     const read = f => files[f];
     const pixel = (f, x, y) => spawnSync('python3', ['-c', `from PIL import Image; print('#%02X%02X%02X' % Image.open(${JSON.stringify(join(site, f))}).convert('RGB').getpixel((${x}, ${y})))`], { encoding: 'utf8' }).stdout.trim();
-    return { slug, stdout: r.stdout, site: JSON.parse(read('site.json')), css: read('theme.css'), read, icon: pixel('public/favicon.png', 32, 32), mask: pixel('public/icons/icon-maskable-512.png', 5, 5) };
+    return { slug, stdout: r.stdout, site: JSON.parse(read('site.json')), css: read('theme.css'), read, icon: pixel('public/favicon.png', 32, 32), mark: [[24, 30], [40, 40], [2, 2]].map(([x, y]) => pixel('public/favicon.png', x, y)), mask: pixel('public/icons/icon-maskable-512.png', 5, 5) };
   } finally { rmSync(site, { recursive: true, force: true }); rmSync(src, { recursive: true, force: true }); }
 }
 // The world a flat picture of one colour makes, as the maker would (96 x 96, raw RGB).
@@ -72,7 +72,8 @@ function inWorld(g, world) {
 test('generator: world "sea" is the world Sea, with no colour of its own in theme.css', () => {
   const g = generate({ world: 'sea' }), t = inWorld(g, 'sea');
   assert.equal(g.site.theme.paper, '#F3F1EA');
-  assert.equal(g.icon, t['--blue']);   // no photo, no logo: the icons are a tile in the world's deep
+  assert.deepEqual(g.mark, ['#14233A', '#F3B55B', '#EFEDE8']);   // no photo, no logo: the icons are Hello House Guide's mark on its paper (8 Dec 2026; a tile in the world's deep before)
+  assert.notEqual(g.icon, t['--blue']);
   assert.match(g.css, /colour world "sea"/);
   assert.equal(g.site.onboarding.world, 'sea');
   assert.match(g.stdout, /"world": "sea"/);

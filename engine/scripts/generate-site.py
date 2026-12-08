@@ -278,11 +278,14 @@ def square(im, size):
     im = ImageOps.exif_transpose(im).convert('RGBA')
     return ImageOps.fit(im, (size, size), Image.LANCZOS)
 # The logo only when the host gave one: no made-up logo (decided 28 Oct 2026), the guide then shows none. The phone and
-# browser icons come from the logo, else from the house photo or the first room photo, else a plain tile in the first accent.
+# browser icons come from the logo, else from the house photo or the first room photo, else Hello House Guide's mark on a
+# paper square (hello-house-icon-512.png beside this script, since 8 Dec 2026; a plain tile in the first accent before).
+# Only the icons: the mark is never the guide's logo.
 if logo_im: square(logo_im, 256).save(SITE / 'public/logo-head.png')
 house_jpg = SITE / 'public/house.jpg'
 first_room = next((SITE / 'public' / f for fs in room_photos.values() for f in fs), None)
-icon_im = logo_im or (Image.open(house_jpg) if house_jpg.exists() else Image.open(first_room) if first_room else Image.new('RGBA', (512, 512), a[0]))
+HH_ICON = Path(__file__).resolve().parent / 'hello-house-icon-512.png'
+icon_im = logo_im or (Image.open(house_jpg) if house_jpg.exists() else Image.open(first_room) if first_room else Image.open(HH_ICON))
 for fn, sz in [('favicon.png', 64), ('apple-touch-icon.png', 180), ('icons/icon-192.png', 192), ('icons/icon-512.png', 512)]:
     square(icon_im, sz).save(SITE / 'public' / fn)
 mask = Image.new('RGBA', (512, 512), palette['paper']); mask.alpha_composite(square(icon_im, 410), (51, 51)); mask.save(SITE / 'public/icons/icon-maskable-512.png')

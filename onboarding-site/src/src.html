@@ -1,4 +1,7 @@
 <title>Hello House Guide</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
@@ -30,8 +33,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* Brand bar */
 .top{display:flex;align-items:center;gap:12px;min-height:48px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none}
-.door{width:30px;height:38px;border-radius:15px 15px 3px 3px;background:var(--pine);position:relative;flex:none}
-.door::after{content:"";position:absolute;right:7px;top:19px;width:6px;height:6px;border-radius:50%;background:var(--sun)}
+/* The logo (chosen 8 Dec 2026): the door with its right half lit, inline so it costs no request, in today's door box (30 x 38)
+   so nothing in the top bar moves (the same drawing as DOOR_SVG in account.js: keep both alike). Its dark half follows the theme (theme2.css); the lit half and the knob stay amber. */
+.door{width:30px;height:38px;flex:none;display:block}
+.door .dk{fill:#14233A}
 .brand b{font:800 23px/1 var(--display);letter-spacing:-.03em}
 .save{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);font-weight:600}
 .sdot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
@@ -188,7 +193,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:none;bac
 
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="#home" aria-label="Hello House Guide, all steps"><span class="door" aria-hidden="true"></span><b translate="no">Hello House Guide</b></a>
+    <a class="brand" href="#home" aria-label="Hello House Guide, all steps"><svg class="door" viewBox="12 8 40 54" width="30" height="38" aria-hidden="true" focusable="false"><path class="dk" d="M12 62V28A20 20 0 0 1 33.2 8.03V62z"/><path d="M33 8.1A20 20 0 0 1 52 28v34H33z" fill="#F3B55B"/><circle cx="25" cy="38" r="3.6" fill="#F3B55B"/></svg><b translate="no">Hello House Guide</b></a>
     <span class="save" id="saveState"><span class="sdot"></span><span>Connecting…</span></span>
     <span id="ownerSlot"></span>
   </header>

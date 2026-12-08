@@ -407,8 +407,8 @@ async function gFirstPage() {
     ok(`first page, ${tag}: the box holds only the field, the button and one line (the label kept for screen readers), no room left under it`, box.shown === 'input#acUrl button.go p.note' && box.room <= 22 && box.label, JSON.stringify(box));
     const head = await p.evaluate(() => { const b = document.querySelector('#acct .ac-top .ac-login'), t = document.querySelector('#acct .ac-top').getBoundingClientRect(), d = document.querySelector('#acct .ac-top .door');
       const r = b.getBoundingClientRect(), lp = document.querySelector('#acct .ac-top .lpick').getBoundingClientRect(), br = document.querySelector('#acct .ac-top .brand').getBoundingClientRect();
-      return { login: getComputedStyle(b).display !== 'none' && r.right <= t.right + 1 && r.left >= lp.right && r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.height >= (innerWidth < 600 ? 44 : 40), apart: lp.left >= br.right, door: !!d && getComputedStyle(d).backgroundColor === 'rgb(20, 35, 58)' }; });
-    ok(`first page, ${tag}: the app's header (navy door), Log in at its right beside the language, nothing touching`, head.login && head.apart && head.door, JSON.stringify(head));
+      return { login: getComputedStyle(b).display !== 'none' && r.right <= t.right + 1 && r.left >= lp.right && r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.height >= (innerWidth < 600 ? 44 : 40), apart: lp.left >= br.right, door: !!d && !!d.querySelector('.dk') && getComputedStyle(d.querySelector('.dk')).fill === 'rgb(20, 35, 58)' }; });
+    ok(`first page, ${tag}: the app's header (the logo, its left half navy), Log in at its right beside the language, nothing touching`, head.login && head.apart && head.door, JSON.stringify(head));
     const go = await p.evaluate(() => { const b = document.querySelector('#acct .go'), r = b.getBoundingClientRect(); const first = r.top >= 0 && r.bottom <= innerHeight;
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return { first, free: !!at && b.contains(at), orange: getComputedStyle(b).backgroundColor }; });

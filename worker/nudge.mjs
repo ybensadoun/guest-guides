@@ -317,13 +317,15 @@ const addrBox = (w, url) => {
   return softBox(`${label(w.addr)}<a href="${escH(url)}" style="display:block;margin-top:4px;font-family:${SANS};font-size:17px;font-weight:600;line-height:24px;color:${C.ink};text-decoration:none;overflow-wrap:anywhere">${escH(shown.slice(0, cut)).replace(/\//g, '/<wbr>')}<span style="white-space:nowrap">${escH(shown.slice(cut))}</span></a>`);
 };
 const msgBoxes = (msgs) => msgs.map(([t, m]) => softBox(`${label(t)}<div style="margin-top:6px;font-family:${SANS};font-size:16px;line-height:23px;color:${C.ink};overflow-wrap:anywhere">${escH(m)}</div>`)).join('');
-const page = ({ l, subject, lead, brand, house, head, middle, g, foot, stops }) => `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+// The logo beside the brand's name (8 Dec 2026): a picture served by the maker (onboarding-site/img/, 60 x 81 for sharp
+// screens), shown at 20 x 27, about the old drawn door's 20 x 26; at the maker's own address, the one the links use.
+const page = ({ l, subject, lead, brand, house, head, middle, g, foot, stops, maker }) => `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
 <link href="https://fonts.googleapis.com/css2?family=Gloock&family=Jost:wght@400;600;700&display=swap" rel="stylesheet"><title>${escH(subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.paper}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escH(lead)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.paper}" style="background:${C.paper}"><tr><td align="center" style="padding:24px 12px 32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">
-<tr><td style="padding:0 4px 14px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding:0 10px 0 0"><div style="width:20px;height:26px;border-radius:10px 10px 3px 3px;background:${C.ink}"></div></td><td valign="middle" style="font-family:${SANS};font-size:18px;font-weight:700;color:${C.ink}">${escH(brand)}</td></tr></table></td></tr>
+<tr><td style="padding:0 4px 14px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding:0 10px 0 0"><img src="${escH(maker)}/img/mark-email-60x81.png" width="20" height="27" alt="" style="display:block;border:0"></td><td valign="middle" style="font-family:${SANS};font-size:18px;font-weight:700;color:${C.ink}">${escH(brand)}</td></tr></table></td></tr>
 <tr><td style="background:#ffffff;border:2px solid ${C.ink};border-radius:20px;overflow:hidden">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${band(accentOf(g))}
 <tr><td style="padding:22px 22px 26px">
@@ -393,7 +395,7 @@ ${doneN ? row('done', fill(w.doneN, v)) : ''}${[...left, w.publish].map((s, i) =
     middle = bullets(w.how) + msgBoxes(guestMsgs()) + addrBox(w, v.url) + button(v.url, w.lbtn);
     text = `${v.house}\n${head}\n\n${lead}\n\n${w.how.map(t => '- ' + t).join('\n')}\n\n${guestMsgs().map(([t, m]) => `${t}${col}\n${m}`).join('\n\n')}\n\n${w.addr}${col} ${v.url}\n\n${footText}`;
   } else throw new Error('unknown email ' + type);
-  const html = page({ l, subject, lead, brand, house: v.house, head, middle, g, foot: fill(w.foot, v), stops });
+  const html = page({ l, subject, lead, brand, house: v.house, head, middle, g, foot: fill(w.foot, v), stops, maker });
   return { subject, text, html, lang: l, ...(attach ? { attach } : {}) };
 }
 
