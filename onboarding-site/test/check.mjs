@@ -3061,7 +3061,7 @@ async function gWow() {
     const own = await tile();
     await p.click('#lk_world_country', { force: true }); await settle(p, 700);
     const country = await tile();
-    ok('desktop: picking Country changes the phone at once, the same tiles in its colours', (await arrows()) === true && own !== country && country === 'rgb(163, 71, 43)', `${own} -> ${country}`);
+    ok('desktop: picking Country changes the phone at once, the same tiles in its colours', (await arrows()) === true && own !== country && country === 'rgb(171, 52, 21)', `${own} -> ${country}`);
     await p.click('#lk_world_cover', { force: true }); await settle(p, 1500);
     const cover = await tile();
     ok('desktop: back to From your cover, the tiles in the phone take the picture\'s colours again', !!cover && cover === own && cover !== country, `${country} -> ${cover}`);
@@ -5480,12 +5480,12 @@ async function gLookWorlds() {
     await p.click('#lk_world_sea', { force: true }); await settle(p, 1500);
     const d = draft(saved) || {}, th = d.theme || {}, st = ((d.content || {}).site || {}).theme || {};
     ok(`${tag}: picking Sea writes the draft's theme.world "sea", no preset, Sea's paper in site.theme, and clears the colour tokens from the css (fonts stay)`,
-      th.world === 'sea' && !('preset' in th) && !th.worldFrom && !('colorsFrom' in th) && !('preset' in st) && st.world === 'sea' && st.paper === '#F3F1EA' && st.manifestBackground === '#F3F1EA' && st.manifestTheme === '#0E5A7A'
+      th.world === 'sea' && !('preset' in th) && !th.worldFrom && !('colorsFrom' in th) && !('preset' in st) && st.world === 'sea' && st.paper === '#F3F1EA' && st.manifestBackground === '#F3F1EA' && st.manifestTheme === '#00628C'
       && !/--(paper|blue)\s*:/.test(th.css || '') && /--display\s*:\s*"Fraunces"/.test(th.css || '') && await checked(p) === 'sea', JSON.stringify({ world: th.world, preset: th.preset, st }));
     if (w === 1280 && lang === 'en') {
       await p.click('[data-open="look-colours"] > summary'); await settle(p, 300);
       const roles = await p.$$eval('[data-design="role"]', els => els.map(e => [e.dataset.role, e.value]));
-      ok('look-worlds, editor: Fine-tune each colour holds the five roles, each with the world\'s colour', roles.map(x => x[0]).join() === 'deep,strong,fresh,light,warm' && roles[0][1] === '#0e5a7a', JSON.stringify(roles));
+      ok('look-worlds, editor: Fine-tune each colour holds the five roles, each with the world\'s colour', roles.map(x => x[0]).join() === 'deep,strong,fresh,light,warm' && roles[0][1] === '#00628c', JSON.stringify(roles));
       await p.$eval('[data-role="deep"]', e => { e.value = '#aa2200'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await settle(p, 1500);
       const t2 = (draft(saved) || {}).theme || {};
       ok('look-worlds, editor: a fine-tuned colour goes into the world ({ base: "sea", deep }), never into the css; Sea stays selected', JSON.stringify(t2.world) === JSON.stringify({ base: 'sea', deep: '#AA2200' }) && !/--blue\s*:/.test(t2.css || '') && await checked(p) === 'sea', JSON.stringify(t2.world));

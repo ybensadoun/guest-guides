@@ -103,7 +103,12 @@ const RED = f => (f.h >= 350 || f.h <= 40) && f.c >= 0.08;   // a real red: pink
 const GREEN = f => f.h >= 105 && f.h <= 205;                  // olive green to teal
 const allowed = (role, f) => (role !== 'strong' || RED(f)) && (role !== 'fresh' || GREEN(f));
 // The least full a role may become when the picture is a quiet one: Stone's own level, where red still reads as red.
+// (Stone's own level until 8 Dec 2026; Stone is fuller since, these stay the level a picture's other colours step back to.)
 const QUIET = { deep: 0.3, strong: 0.55, fresh: 0.4, light: 0.33, warm: 0.4 };
+// A quiet picture (grey sofa, wood, white walls: its colour on average less full than this) is not quietened further
+// (Yohann, 8 Dec 2026: "they all look very pale"): its world keeps its own colours, and the picture's colour is made
+// nearly as full as its hue can be at the role's lightness (FILL), so the wood reads as a solid wood tile, not a beige.
+const QUIET_PIC = 0.6, FILL = 0.9;
 const RED_FULL = 0.7;   // the least full a red of the picture's is as strong
 const MAIN = 1.5, LEAD = 0.2;   // deep's weight in the choice of a world; how much fuller than the picture the rest may be
 const ALONE = [0.5, 0.9];       // the biggest family's share of the picture's colour from which the picture counts as partly, then wholly, of one colour
@@ -136,11 +141,13 @@ export function worldFromPicture(sw) {
   // A role the picture fills: the family's hue and fullness at the role's lightness. deep may follow a darker colour
   // down (a navy stays a navy), light and warm a paler one up (a pale sand stays pale), within what a tile can be.
   // strong is never duller than Country's red: a dusty red from a photo still has to say Emergencies.
+  const quiet = fullness < QUIET_PIC;
   const own = r => { const [L] = best.roles[r], f = best.took[r], l = r === 'deep' ? clamp(f.l, 0.33, L) : r === 'light' || r === 'warm' ? clamp(f.l, L, 0.88) : L;
     // Darkened, a colour looks duller than it was (a pool's bright blue turned a slate): it gains fullness as it
     // goes down, so it is still seen as that blue. A colour already as dark as the role (a logo's) stays exactly itself.
     const kept = l < f.l ? f.full ** (l / f.l) : f.full;
-    return fromOklch(l, Math.max((r === 'strong' ? Math.max(kept, RED_FULL) : kept) * most(l, f.h), 0.04), f.h); };
+    const body = quiet ? Math.max(kept, FILL) : kept;
+    return fromOklch(l, Math.max((r === 'strong' ? Math.max(body, RED_FULL) : body) * most(l, f.h), 0.04), f.h); };
   // A role it does not fill: the world's colour, at most a little fuller than the picture is, so the picture's
   // colours lead and the rest steps back beside them (a quiet photo beside Bauhaus's full red and yellow was a
   // patchwork). Never quieter than Stone.
@@ -153,11 +160,15 @@ export function worldFromPicture(sw) {
   // whatever the picture; quietened, Country's red sat beside a terracotta wall's own colour), and two tiles that
   // would end up twins at the quiet level (Tropical's teal and its green) keep the first of them fuller, step by
   // step, until they are two colours (back).
-  const alone = clamp((sw[0].share - ALONE[0]) / (ALONE[1] - ALONE[0]), 0, 1), back = {};
-  const rest = r => { const [L, C, h] = best.roles[r], was = full(L, C, h), most1 = Math.max(fullness + LEAD, QUIET[r]), one = r === 'strong' ? 0 : alone * (1 - (back[r] || 0));
+  const alone = quiet ? 0 : clamp((sw[0].share - ALONE[0]) / (ALONE[1] - ALONE[0]), 0, 1), back = {};
+  const rest = r => { if (quiet) return best.world[r];
+    const [L, C, h] = best.roles[r], was = full(L, C, h), most1 = Math.max(fullness + LEAD, QUIET[r]), one = r === 'strong' ? 0 : alone * (1 - (back[r] || 0));
     const now = Math.min(was, QUIET[r] + (most1 - QUIET[r]) * (1 - one));
     return now < was - 0.05 ? fromOklch(L, now * most(L, h), h) : best.world[r]; };
   const out = { base: best.base }, took = { ...best.took };
+  // A quiet picture's one real colour (the wood of a grey and white room) also takes the other tile with dark text when
+  // it is near enough in hue: a honey beside an amber, the room's wood twice, so the guide has a colour of its own.
+  if (quiet) for (const f of sw.slice(0, 1)) for (const r of ['light', 'warm']) if (!took[r] && turn(f.h, best.roles[r][2]) <= LIMIT[r]) { took[r] = f; best.took[r] = f; }
   const colour = r => (took[r] ? own(r) : rest(r));
   // Twins: two tiles of one kind (white text, or dark text) so alike they read as one colour. The smaller family
   // gives its role back to the world; looked at again until nothing changes (the world's colour may be a twin too).

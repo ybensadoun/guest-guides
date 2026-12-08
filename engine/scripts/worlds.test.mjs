@@ -12,11 +12,11 @@ const W = '#FFFFFF';
 // deep = their blue, strong = red, fresh = green, light = yellow, warm = orange.
 const PALETTES = {
   bauhaus:  { paper: '#F3EEE3', ink: '#121212', deep: '#1D4FA0', strong: '#D52B1E', fresh: '#0E7C46', light: '#F5C400', warm: '#EC6A1C' },
-  sea:      { paper: '#F3F1EA', ink: '#0F2330', deep: '#0E5A7A', strong: '#CF4B37', fresh: '#157A6E', light: '#F4CF6B', warm: '#F2A65A' },
-  country:  { paper: '#F1EADB', ink: '#2B2118', deep: '#4E6B3A', strong: '#A3472B', fresh: '#2F5D50', light: '#E5C77A', warm: '#D99A4E' },
-  tropical: { paper: '#FBF3E4', ink: '#1B1B2F', deep: '#00707F', strong: '#D03545', fresh: '#157A4E', light: '#FFD23F', warm: '#FF9F45' },
-  night:    { paper: '#EFEDF4', ink: '#14121F', deep: '#3B2F8F', strong: '#C72C63', fresh: '#0B7A75', light: '#FFD166', warm: '#FF9EB1' },
-  stone:    { paper: '#F2F0EB', ink: '#22262A', deep: '#3F5364', strong: '#9C4A3C', fresh: '#4A6B5D', light: '#DCCBA2', warm: '#D8B08A' },
+  sea:      { paper: '#F3F1EA', ink: '#0F2330', deep: '#00628C', strong: '#C83406', fresh: '#007465', light: '#EFD62F', warm: '#E57945' },
+  country:  { paper: '#F1EADB', ink: '#2B2118', deep: '#406113', strong: '#AB3415', fresh: '#005845', light: '#E6A826', warm: '#D86D16' },
+  tropical: { paper: '#FBF3E4', ink: '#1B1B2F', deep: '#00707F', strong: '#D31D4B', fresh: '#137738', light: '#FFB334', warm: '#F57055' },
+  night:    { paper: '#EFEDF4', ink: '#14121F', deep: '#341A9C', strong: '#CD004C', fresh: '#007671', light: '#E6DC23', warm: '#F462A4' },
+  stone:    { paper: '#F2F0EB', ink: '#22262A', deep: '#2A566B', strong: '#A83825', fresh: '#296B57', light: '#EBC070', warm: '#D78951' },
 };
 
 test('contrast: known pairs', () => {

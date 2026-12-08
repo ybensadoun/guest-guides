@@ -85,15 +85,15 @@ const files = (fam, ws) => ws.map(w => `${fam}/${w}.css`);
 const JOST = files('jost', [400, 500, 600, 700]), TEXT = `"Jost",${SANS}`;
 export const WORLDS = {
   bauhaus: { ...BAUHAUS, display: '"Jost",system-ui,sans-serif', font: TEXT, fonts: JOST },
-  sea: { paper: '#F3F1EA', ink: '#0F2330', deep: '#0E5A7A', strong: '#CF4B37', fresh: '#157A6E', light: '#F4CF6B', warm: '#F2A65A',
+  sea: { paper: '#F3F1EA', ink: '#0F2330', deep: '#00628C', strong: '#C83406', fresh: '#007465', light: '#EFD62F', warm: '#E57945',
     display: `"DM Serif Display",${SERIF}`, font: TEXT, fonts: [...files('dm-serif-display', [400]), ...JOST], plain: true },
-  country: { paper: '#F1EADB', ink: '#2B2118', deep: '#4E6B3A', strong: '#A3472B', fresh: '#2F5D50', light: '#E5C77A', warm: '#D99A4E',
+  country: { paper: '#F1EADB', ink: '#2B2118', deep: '#406113', strong: '#AB3415', fresh: '#005845', light: '#E6A826', warm: '#D86D16',
     display: `"Fraunces",${SERIF}`, font: TEXT, fonts: [...files('fraunces', [500, 600]), ...JOST] },
-  tropical: { paper: '#FBF3E4', ink: '#1B1B2F', deep: '#00707F', strong: '#D03545', fresh: '#157A4E', light: '#FFD23F', warm: '#FF9F45',
+  tropical: { paper: '#FBF3E4', ink: '#1B1B2F', deep: '#00707F', strong: '#D31D4B', fresh: '#137738', light: '#FFB334', warm: '#F57055',
     display: `"Bricolage Grotesque",${SANS}`, font: TEXT, fonts: [...files('bricolage-grotesque', [500, 600, 700]), ...JOST] },
-  night: { paper: '#EFEDF4', ink: '#14121F', deep: '#3B2F8F', strong: '#C72C63', fresh: '#0B7A75', light: '#FFD166', warm: '#FF9EB1',
+  night: { paper: '#EFEDF4', ink: '#14121F', deep: '#341A9C', strong: '#CD004C', fresh: '#007671', light: '#E6DC23', warm: '#F462A4',
     display: `"Space Grotesk",${SANS}`, font: TEXT, fonts: [...files('space-grotesk', [500, 600, 700]), ...JOST] },
-  stone: { paper: '#F2F0EB', ink: '#22262A', deep: '#3F5364', strong: '#9C4A3C', fresh: '#4A6B5D', light: '#DCCBA2', warm: '#D8B08A',
+  stone: { paper: '#F2F0EB', ink: '#22262A', deep: '#2A566B', strong: '#A83825', fresh: '#296B57', light: '#EBC070', warm: '#D78951',
     display: `"Geist",${SANS}`, font: TEXT, fonts: [...files('geist', [500, 600, 700]), ...JOST] },
 };
 
