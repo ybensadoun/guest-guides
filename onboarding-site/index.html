@@ -5482,7 +5482,7 @@ async function resetAll(){
 (function(){
   const st = document.createElement('style'); st.textContent = '#ver{text-align:center;font-size:10px;opacity:.45;padding:18px 0 96px;letter-spacing:.02em}'; document.head.appendChild(st);
   // "Start over" is at the end of Review and send (#resetAll): a floating copy sat on top of the step bar.
-  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 08 Dec 2026, 11:50 (Madrid time, after commit 6386753)'; document.body.appendChild(d);
+  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 08 Dec 2026, 12:08 (Madrid time, after commit cce5c10)'; document.body.appendChild(d);
 })();
 
 /* ---------- The "Places nearby" search needs a Google key on our side. Without it the step keeps only the fields to add places by hand. ---------- */
@@ -9134,7 +9134,7 @@ function progBuild(j) {
     return { pct: Math.max(j.shown || 0, 2), left: null, k: -1, words: 'Waiting for its turn',
       text: wait > 120000 ? 'Still waiting to start. Our service may be busy or paused: it starts by itself as soon as it can.' : `Waiting for its turn · then about ${Math.max(1, Math.round(total / 60))}\u00a0min` };
   }
-  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Translating': 'Translating into your languages', 'Finding your favourite places': 'Looking up the places you recommend' })[j.message] || String(j.message || '').replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
+  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Researching: events': 'Finding events', 'Translating': 'Translating into your languages', 'Finding your favourite places': 'Looking up the places you recommend' })[j.message] || String(j.message || '').replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
   if (k < 0) return { pct: Math.max(j.shown || 0, 3), text: words, left: null, k, words };
   if (j.startAt == null) j.startAt = j.phaseAt || now;
   const u = progSecs(S[k]), t = (now - (j.phaseAt || now)) / 1000, over = t - u, later = S.slice(k + 1).filter(progRuns).reduce((a, x) => a + progSecs(x), 0);
@@ -9166,7 +9166,7 @@ function progOf(j, kind) {
     const f0 = steps[j.k0][1]; if (j.k0 > 0 && k >= j.k0) pct = 3 + (pct - f0) * 96 / (99 - f0);
   }
   pct = Math.min(99, Math.max(j.shown || 0, pct)); j.shown = pct;   // never goes back
-  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Translating': 'Translating into your languages' })[j.message] || j.message.replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
+  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Researching: events': 'Finding events', 'Translating': 'Translating into your languages' })[j.message] || j.message.replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
   const said = left == null && !j.until ? null : progWhen(j, left, r => r > 75 ? `about ${Math.ceil(r / 60)} min left` : 'less than a minute left');
   return { pct, text: words + (j.late ? ' · ' + PROG_LATE : said == null ? '' : ' · ' + said), left: j.late ? null : left };
 }
@@ -10211,6 +10211,7 @@ document.addEventListener('click', e => {
 
 /* --- Start: a guide that exists opens here instead of the questions --- */
 const CM_OPENED_ON = decodeURIComponent(location.hash.slice(1));
+const CM_OPENED_STEP = new URLSearchParams(location.search).get('step') || '';   // kept here: cmInit rewrites the address to #<step> before readyLanding looks (8 Dec 2026)
 // A first draft (account.js fdStart, behind its test switch): a row still status draft whose content the worker's first-draft
 // job wrote, marked in its answers (_fd). It opens here too, CM.fd: nothing in it is published or can be yet (cmFinishHTML).
 const cmFirstDraft = g => !!g && g.status === 'draft' && !!(A._house === g.id ? A._fd : (g.answers || {})._fd);
@@ -11783,7 +11784,7 @@ async function readyLoad(){
 // Coming back to the maker after a build (no step in the address): cards still to look at, or kept places that did not
 // reach the guide, open the ready screen instead of the editor (account.js accountBoot, once the editor is set up).
 async function readyLanding(){
-  if ((CM_OPENED_ON && CM_OPENED_ON !== 'building') || new URLSearchParams(location.search).get('step')) return;
+  if ((CM_OPENED_ON && CM_OPENED_ON !== 'building') || CM_OPENED_STEP) return;   // an address that names a step opens that step
   if (!A._sentAt || !BUILT.includes(GUIDE.status) || Date.now() - Date.parse(GUIDE.finished_at || A._sentAt) > 14 * 864e5) return;
   try { await cmFindLoad('find-todo'); } catch (e) { return; }
   const st = RD.st = rdState(); if (st === 'off') return;   // known now: the ready screen does not ask again

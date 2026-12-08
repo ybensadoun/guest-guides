@@ -407,7 +407,7 @@ async function readyLoad(){
 // Coming back to the maker after a build (no step in the address): cards still to look at, or kept places that did not
 // reach the guide, open the ready screen instead of the editor (account.js accountBoot, once the editor is set up).
 async function readyLanding(){
-  if ((CM_OPENED_ON && CM_OPENED_ON !== 'building') || new URLSearchParams(location.search).get('step')) return;
+  if ((CM_OPENED_ON && CM_OPENED_ON !== 'building') || CM_OPENED_STEP) return;   // an address that names a step opens that step
   if (!A._sentAt || !BUILT.includes(GUIDE.status) || Date.now() - Date.parse(GUIDE.finished_at || A._sentAt) > 14 * 864e5) return;
   try { await cmFindLoad('find-todo'); } catch (e) { return; }
   const st = RD.st = rdState(); if (st === 'off') return;   // known now: the ready screen does not ask again

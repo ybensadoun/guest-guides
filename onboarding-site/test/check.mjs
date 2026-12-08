@@ -1379,7 +1379,11 @@ async function gBuildReady() {
     await p.click('[data-rdadd]'); await settle(p, 1500);
     ok(`ready screen, ${w} px: Keep shows the next card, "2 of 2", and saves the kept place in the draft`, /2 of 2/.test(await p.textContent('#bcards').catch(() => '')) && JSON.stringify(o.patches.map(b => b.draft)).includes('rd-castle'), o.patches.length + ' saves');
     if (w === 360) { await p.goto('http://editor.test/'); await p.waitForSelector('#bcards .cm-fcard', { timeout: 15000 }).catch(() => {});
-      ok('ready screen: a host who leaves and comes back finds the card not looked at yet', (await p.evaluate(() => location.hash)) === '#building' && /Ready Test Cellar/.test(await p.textContent('#bcards').catch(() => '')) && /2 of 2/.test(await p.textContent('#bcards').catch(() => '')), await p.evaluate(() => location.hash)); }
+      ok('ready screen: a host who leaves and comes back finds the card not looked at yet', (await p.evaluate(() => location.hash)) === '#building' && /Ready Test Cellar/.test(await p.textContent('#bcards').catch(() => '')) && /2 of 2/.test(await p.textContent('#bcards').catch(() => '')), await p.evaluate(() => location.hash));
+      // An address that names a step opens that step, even with cards waiting (cmInit rewrites ?step before readyLanding looks: CM_OPENED_STEP).
+      await p.goto('http://editor.test/?step=look'); await p.waitForSelector('.edz', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+      ok('ready screen: an address with ?step= opens that step, not the ready screen', (await p.evaluate(() => location.hash)) === '#look', await p.evaluate(() => location.hash));
+      await p.goto('http://editor.test/'); await p.waitForSelector('#bcards .cm-fcard', { timeout: 15000 }).catch(() => {}); }
     await p.click('[data-rdskip]'); await p.waitForSelector('#bstate .go-next', { timeout: 10000 }).catch(() => {}); await settle(p, 400);
     const pub = o.patches.find(b => 'content' in b), items = pub ? ((pub.content.files || {}).todo || {}).items || [] : [];
     ok(`ready screen, ${w} px: after the last card the kept place is published, the skipped one is not, the guide stays published`, !!pub && items.some(x => x.id === 'rd-castle') && !items.some(x => x.id === 'rd-cave') && pub.draft === null && !('status' in pub), pub ? Object.keys(pub).join(',') : 'no publish');

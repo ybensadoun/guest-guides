@@ -2401,7 +2401,7 @@ function progBuild(j) {
     return { pct: Math.max(j.shown || 0, 2), left: null, k: -1, words: 'Waiting for its turn',
       text: wait > 120000 ? 'Still waiting to start. Our service may be busy or paused: it starts by itself as soon as it can.' : `Waiting for its turn · then about ${Math.max(1, Math.round(total / 60))}\u00a0min` };
   }
-  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Translating': 'Translating into your languages', 'Finding your favourite places': 'Looking up the places you recommend' })[j.message] || String(j.message || '').replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
+  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Researching: events': 'Finding events', 'Translating': 'Translating into your languages', 'Finding your favourite places': 'Looking up the places you recommend' })[j.message] || String(j.message || '').replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
   if (k < 0) return { pct: Math.max(j.shown || 0, 3), text: words, left: null, k, words };
   if (j.startAt == null) j.startAt = j.phaseAt || now;
   const u = progSecs(S[k]), t = (now - (j.phaseAt || now)) / 1000, over = t - u, later = S.slice(k + 1).filter(progRuns).reduce((a, x) => a + progSecs(x), 0);
@@ -2433,7 +2433,7 @@ function progOf(j, kind) {
     const f0 = steps[j.k0][1]; if (j.k0 > 0 && k >= j.k0) pct = 3 + (pct - f0) * 96 / (99 - f0);
   }
   pct = Math.min(99, Math.max(j.shown || 0, pct)); j.shown = pct;   // never goes back
-  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Translating': 'Translating into your languages' })[j.message] || j.message.replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
+  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Researching: events': 'Finding events', 'Translating': 'Translating into your languages' })[j.message] || j.message.replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
   const said = left == null && !j.until ? null : progWhen(j, left, r => r > 75 ? `about ${Math.ceil(r / 60)} min left` : 'less than a minute left');
   return { pct, text: words + (j.late ? ' · ' + PROG_LATE : said == null ? '' : ' · ' + said), left: j.late ? null : left };
 }
@@ -3478,6 +3478,7 @@ document.addEventListener('click', e => {
 
 /* --- Start: a guide that exists opens here instead of the questions --- */
 const CM_OPENED_ON = decodeURIComponent(location.hash.slice(1));
+const CM_OPENED_STEP = new URLSearchParams(location.search).get('step') || '';   // kept here: cmInit rewrites the address to #<step> before readyLanding looks (8 Dec 2026)
 // A first draft (account.js fdStart, behind its test switch): a row still status draft whose content the worker's first-draft
 // job wrote, marked in its answers (_fd). It opens here too, CM.fd: nothing in it is published or can be yet (cmFinishHTML).
 const cmFirstDraft = g => !!g && g.status === 'draft' && !!(A._house === g.id ? A._fd : (g.answers || {})._fd);
