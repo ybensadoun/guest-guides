@@ -4,7 +4,9 @@
 // Overture Maps (open data, worker/overture.py); its opening hours, price and "book ahead" from its own website, read by
 // Claude; with no usable website, one short web search. A doubtful match fills nothing. Measured on 10 Nov 2026: about
 // 18 s and 0.02 USD a place with Haiku 5.5 at low effort. A place that gives nothing is asked once more with more
-// effort (step 2), when the caller passes a second ask.
+// effort (step 2), when the caller passes a second ask. Since 8 Dec 2026 the same site read also writes `why`, one line in
+// six languages on what the place is known for (the place's description when the host wrote none): no call of its own,
+// only some more output tokens per read (about 100 to 200 words); not measured on a real read yet.
 // Run alone it goes over a guide's folder and prints what it finds beside the guide's own values. Without --save it
 // writes nothing. With --save each place with a Google id is kept in the table place_facts (worker/place-store.mjs: a
 // later weak read never loses an earlier good one), and a place looked at less than 30 days ago is skipped (--fresh: not
@@ -188,10 +190,11 @@ export async function siteAlive(url) {
 
 // What Claude must say about the site, and how to read it. For a place to eat, also its kind as its own menu or
 // description shows it (measured 10 Nov 2026: from a bare name the match gave plain "Restaurant" to 7 of 12 places).
-const SHAPE = list => `{"website": "the address of the place's own site that you read, or null", "about": true if that site is clearly this place's own site else false, "phone": "as written on its site, or null", "hours": the opening hours of the place itself, or null if the site does not state them, "price": "typical price per person in euros if the site shows prices (menu, set menu, tickets), like 20-30 or 8, or null", "book": true if the site says booking is needed or recommended, else null, "season": the part of the year the place is open, {"from":"MM-DD","to":"MM-DD"}, only when the site states it plainly (see below), else null${list === 'eat' ? `, "kind": the one key from this list that the site's own menu or description shows: ${Object.entries(KINDS.eat).map(([k, v]) => `${k} (${v.name.en})`).join(', ')}; or null` : ''}}
+const SHAPE = list => `{"website": "the address of the place's own site that you read, or null", "about": true if that site is clearly this place's own site else false, "phone": "as written on its site, or null", "hours": the opening hours of the place itself, or null if the site does not state them, "price": "typical price per person in euros if the site shows prices (menu, set menu, tickets), like 20-30 or 8, or null", "book": true if the site says booking is needed or recommended, else null, "season": the part of the year the place is open, {"from":"MM-DD","to":"MM-DD"}, only when the site states it plainly (see below), else null${list === 'eat' ? `, "kind": the one key from this list that the site's own menu or description shows: ${Object.entries(KINDS.eat).map(([k, v]) => `${k} (${v.name.en})`).join(', ')}; or null` : ''}, "why": one short line on what the place is known for, in six languages (see below), {"en":"...","es":"...","fr":"...","ca":"...","de":"...","nl":"..."}, or null}
+Why: ONE short sentence, at most about 90 characters in each language, saying what the site itself says the place is known for or what one finds there: a dish, a view, a terrace, what one does there (like "Grilled fish and rice dishes on a terrace over the harbour" or "Guided tours of the cellars, with a tasting at the end"). In your own words, never copied from the site. Concrete: no superlatives (best, finest, unique, unforgettable), no "we", no "our", no price, no hours, no fact the site does not state. Written in all six languages at once: en, es, fr, ca, de, nl, each a natural sentence in its language, with the place's own names kept. No dash between clauses (no em-dash, no en-dash), no semicolons, no line break, no web address. null when the site does not say enough to write it.
 Opening hours: a list of lines like [{"days":["tue","wed","thu"],"open":"10:00","close":"14:00"},{"days":["tue","wed","thu"],"open":"16:00","close":"19:00"}]. Days as mon tue wed thu fri sat sun. Times HH:MM in 24 h; a close earlier than the open means after midnight. Only the hours of this place, never those of a restaurant, hotel, café or shop inside it or beside it, nor those of its office or phone line. When the site gives different hours by season or part of the year, give one line per season and time span, each with "from":"MM-DD","to":"MM-DD" (like "from":"06-15","to":"09-15"). null when the site does not state them. Never guess.
 Season: only for a place that opens part of the year, when its site says between which dates or months in plain words, like "open from June to September" ({"from":"06-01","to":"09-30"}: a month alone means its first day for the opening and its last day for the closing) or "temporada de verano del 15 de junio al 15 de septiembre" ({"from":"06-15","to":"09-15"}). A season may run over the new year ({"from":"11-01","to":"03-31"}). null when the place is open all year, when the site only says "summer", "in season" or "check our social media" without dates or months, or when the dates are those of one event. Copy what the page states, never guess.`;
-const READ = `read its phone number, opening hours, the part of the year it opens if it does not open all year, prices and whether booking is asked. You may open up to two more pages of that same site (contact, hours, prices, menu, tickets). Use only the place's own site, never a directory, a map or a review site. Never guess.`;
+const READ = `read its phone number, opening hours, the part of the year it opens if it does not open all year, prices, whether booking is asked and what it says the place is known for. You may open up to two more pages of that same site (contact, hours, prices, menu, tickets). Use only the place's own site, never a directory, a map or a review site. Never guess.`;
 const where = p => `"${p.name}"${p.town ? ` in ${p.town}` : ''}, ${p.country || 'Spain'}`;
 // The kinds a place can have, by list (engine/src/kinds.json, the builder's and the generator's list too): the match picks
 // one from the host's words and the record, never from Google.
@@ -227,6 +230,22 @@ const cleanPrice = p => { if (p == null) return null; const s = String(p).replac
   return /^\d+([.,]\d+)?(-\d+([.,]\d+)?)?$/.test(s) ? s : null; };
 const cleanText = s => typeof s === 'string' && s.trim() ? s.trim().slice(0, 80) : null;
 const eatKind = k => typeof k === 'string' && Object.hasOwn(KINDS.eat, k.trim()) ? k.trim() : null;
+// The place's one line on what it is known for (8 Dec 2026, the place's description when the host wrote none), in the six
+// languages of the guides: an object with the six, each a non-empty line of at most WHY_MAX characters, no em-dash, no
+// en-dash used as a dash (one between two numbers, a range, is fine), no line break, no web address. Anything else: null.
+export const WHY_LANGS = ['en', 'es', 'fr', 'ca', 'de', 'nl'], WHY_MAX = 140;
+const WHY_CH = (...c) => String.fromCharCode(...c), WHY_EN = WHY_CH(0x2013);   // the em-dash, the bar, the line and paragraph separators; the en-dash
+const WHY_BAD = new RegExp(`[${WHY_CH(0x2014, 0x2015, 0x2028, 0x2029)}\\n\\r]|(^|\\s)${WHY_EN}|${WHY_EN}(\\s|$)|https?:|www\\.|\\b[a-z0-9-]+\\.(com|es|cat|net|org|eu|info|de|fr|nl|be|uk|it|pt|io|me)\\b`, 'i');
+export function cleanWhy(w) {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
+  const out = {};
+  for (const l of WHY_LANGS) {
+    const s = typeof w[l] === 'string' ? w[l].trim() : '';
+    if (!s || s.length > WHY_MAX || WHY_BAD.test(s)) return null;
+    out[l] = s;
+  }
+  return out;
+}
 // A Spanish number as the guides show it ("977 66 16 25"); any other number as given.
 export const showPhone = t => { const s = cleanText(t); if (!s) return null; const d = s.replace(/[\s.()\-\/]/g, '').replace(/^(\+|00)34(?=\d{9}$)/, '');
   return /^[6789]\d{8}$/.test(d) ? `${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 7)} ${d.slice(7)}` : s; };
@@ -297,7 +316,7 @@ export async function placeFacts(place, cands, ask, { meter, again, matchOnly = 
   const ours = { name, nameFrom, ourKind, kindFrom, feature: fl, posFrom, town, townFrom };
   const given = place.website ? webUrl(/^https?:/i.test(String(place.website)) ? place.website : 'http://' + place.website) : null;   // a page the host gave: a place with a door
   if (!a.venue && !given) return { entry: pos(entry), venue: false, ...ours, phone: null, phoneFrom: null, website: null, websiteFrom: null, facebook: null, instagram: null,
-    category: entry && entry.kind || null, hours: null, price: null, book: null, season: null, page: null, read: new Date().toISOString().slice(0, 10),
+    category: entry && entry.kind || null, hours: null, price: null, book: null, season: null, why: null, page: null, read: new Date().toISOString().slice(0, 10),
     usd: cost(), tries: 1, matchTries: a.tries, gained: [], ...(errors.length ? { error: errors[0] } : {}) };
   // The site is read and searched by a name: the host's, else ours from the entry or the feature. A kept card with none
   // has nothing to search by, so nothing is read.
@@ -328,7 +347,7 @@ export async function placeFacts(place, cands, ask, { meter, again, matchOnly = 
     const r2 = await read(q2, alive);
     if (!ok(r2)) return { site: first, from: first ? from : null, tries: 2, gained: [] };
     const pick = (k, clean) => clean(r2[k]) ? r2[k] : first ? first[k] : null;
-    const site = first ? { ...first, phone: pick('phone', cleanText), hours: pick('hours', cleanHours), price: pick('price', cleanPrice), kind: pick('kind', eatKind), season: pick('season', cleanSeason), book: r2.book === true ? true : first.book } : r2;
+    const site = first ? { ...first, phone: pick('phone', cleanText), hours: pick('hours', cleanHours), price: pick('price', cleanPrice), kind: pick('kind', eatKind), season: pick('season', cleanSeason), why: pick('why', cleanWhy), book: r2.book === true ? true : first.book } : r2;
     const gained = [!first && 'site', cleanHours(site.hours) && !(first && cleanHours(first.hours)) && 'hours', cleanPrice(site.price) && !(first && cleanPrice(first.price)) && 'price'].filter(Boolean);
     return { site, from: first ? from : alive ? aliveFrom : 'search', tries: 2, gained };
   };
@@ -348,6 +367,8 @@ export async function placeFacts(place, cands, ask, { meter, again, matchOnly = 
     hours: site ? cleanHours(site.hours) : null, price: site ? cleanPrice(site.price) : null, book: site && site.book === true ? true : null,
     // A season only for a place with no hours from the same read: hours with their own season stay lines with from/to.
     season: site && !cleanHours(site.hours) ? cleanSeason(site.season) : null,
+    // Its one line on what it is known for, from the same read (no call of its own): the place's description when the host wrote none.
+    why: site ? cleanWhy(site.why) : null,
     page, read: new Date().toISOString().slice(0, 10), usd: cost(), tries, matchTries: a.tries, gained };
   if (errors.length) res.error = errors[0];
   return res;

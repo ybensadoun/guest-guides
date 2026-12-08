@@ -10,7 +10,10 @@
 // A due place is read with the chain of worker/place-facts.mjs (the match, then its own website: the one in the guide, else
 // found by a search): hours and season. What is found fills only what the place does not have (readResult), with its source
 // in filled.from, so nothing the host typed or changed is ever replaced; "Open all year" (the tag allyear) stops a season.
-// What is found is kept in place_facts too (--apply). Claude: the worker's Haiku chain, about 0.02 to 0.06 USD a reading, at
+// What is found is kept in place_facts too (--apply), the place's one line on what it is known for (why) included; that
+// line never goes into a guide from here: a place already in a guide with no description is one the host left so (a
+// comment cleared, or a suggestion taken out), and the build and the editor's "Look for its details" are where a line is
+// suggested for the host to see. Claude: the worker's Haiku chain, about 0.02 to 0.06 USD a reading, at
 // most REREAD_USD a run (default 1) and within the day's budget (RESEARCH_USD_PER_DAY, the worker's ledger).
 // Run weekly by the timer guide-worker-reread (worker/systemd), Mondays at 5:30 Madrid.
 //   node worker/reread-places.mjs                  dry run: Claude is asked, the report printed, nothing written to the guides

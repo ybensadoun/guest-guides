@@ -86,7 +86,7 @@ const CSTEPS = [
   // section is made with its first named place (cmListsLive), never an empty tile for guests.
   { id: 'restaurants', group: 'area', sec: 'restaurants', absent: c => !cmSecRow(c, 'restaurants'), title: 'Eat and drink', sub: c => cmCount(cmLen('files/restaurants/items'), 'place', 'places'), icon: 'heart', tc: 'var(--tomato)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
     lead: 'Restaurants, cafés, bakeries and bars you send friends to, with a few words from you: what to order, when to go. Late bars and clubs go in Nightlife.',
-    paths: ['content/files/restaurants'], body: () => cmPlaces('files/restaurants/items', 'place') },
+    paths: ['content/files/restaurants'], body: () => eatDeckHTML() + cmPlaces('files/restaurants/items', 'place') },   // restaurants to swipe, opt-in (eatDeckHTML)
   // Nightlife: optional (Guide sections), the host's own list; its section is made with the first place (cmNightEnsure)
   { id: 'nightlife', group: 'area', sec: 'nightlife', when: c => ((c.site || {}).modules || {}).nightlife === true || !!(c.files || {}).nightlife, title: 'Nightlife', sub: c => cmCount(cmLen('files/nightlife/items'), 'place', 'places'), icon: 'moon', tc: 'var(--ink)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
     lead: 'Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night, with a few words from you. We add none of our own.',
@@ -111,7 +111,7 @@ function cf(label, path, obj, o = {}) {
   const val = isI ? edShown(obj || {}) : (obj == null ? '' : obj), id = cmId(path);
   const a = `id="${id}" data-p="${esc(path)}" data-t="${isI ? 'i18n' : num ? 'num' : 'str'}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.attrs || ''}`;   // attrs: more of the field's own attributes (Rubbish: data-rubbin, data-i18nfill)
   const inp = o.long ? `<textarea ${a} rows="${o.rows || 3}">${esc(val)}</textarea>` : `<input type="${o.type || 'text'}"${num ? ' step="any" inputmode="decimal"' : ''}${o.type === 'url' ? ' inputmode="url"' : ''} ${a} value="${esc(val)}">`;
-  return `<div class="f${o.half ? '' : ' full'}"><label for="${id}">${esc(label)}</label>${o.hint ? `<p class="hint">${esc(o.hint)}</p>` : ''}${inp}</div>`;
+  return `<div class="f${o.half ? '' : ' full'}"><label for="${id}">${esc(label)}${o.mark || ''}</label>${o.hint ? `<p class="hint">${esc(o.hint)}</p>` : ''}${inp}${o.after || ''}</div>`;   // mark, after: markup of ours beside the label and under the field (a place's line from its site, plWhy)
 }
 // An on/off setting: a switch with its state written next to it, so it is clear whether it is on.
 const cSwitch = (attrs, label, on, hint = '') => `<div class="cm-swrow"><button type="button" class="cm-switch" role="switch" aria-checked="${!!on}" ${attrs}><span class="cm-sw-track" aria-hidden="true"><span class="cm-sw-knob"></span></span><span class="cm-sw-label">${esc(label)}</span><span class="cm-sw-state" aria-hidden="true">${on ? 'On' : 'Off'}</span></button>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}</div>`;
@@ -305,7 +305,8 @@ function plFound(p, sec, it) {
   // the foot of the lines: where they came from, the search that did not work, or "Look for its details".
   const j = it.id ? CM.pf[it.id] : null, none = j && j.status === 'done' && !(j.result || {}).entry, failed = j && j.status === 'failed';
   const empty = none ? `<p class="pl-note">Nothing found for this place. Guests still get the map pin and the Google Maps button.</p>${String(edShown(it.name || {})).trim() ? pfWebHTML(p) : ''}`
-    : failed ? '' : '<p class="pl-note">Nothing found for this place yet. Guests still get the map pin and the Google Maps button.</p>';
+    : failed ? '' : plWhyOn(it) ? '<p class="pl-note">Nothing else found for this place. Guests still get the map pin and the Google Maps button.</p>'   // only its line from its site, in Your comment above
+    : '<p class="pl-note">Nothing found for this place yet. Guests still get the map pin and the Google Maps button.</p>';
   const foot = failed ? `<p class="pl-foot pl-note"><span>The search did not work.</span>${j.message ? ` <span>${esc(j.message)}</span>` : ''} <button class="pl-more" type="button" data-pfagain="${p}">Try again</button></p>`
     : plFrom(it) || (pfCan(it, j) ? `<p class="pl-foot"><button class="pl-more" type="button" data-pflook="${p}">Look for its details</button></p>` : '');
   const body = pfBusy(j) ? pfWaitHTML(it.id) : open ? '' : `<div class="pl-ls">${out.length ? out.join('') : empty}${foot}</div>`;
@@ -316,7 +317,7 @@ function plFound(p, sec, it) {
 // read; Overture is "an open directory"; a kind Claude guessed from the name alone says nothing. A fact the host changed is
 // theirs and left out (plMine). The sentence is put together here, in the maker's language (its template and words from
 // i18n/ui.json, Intl for the list and the date), so the line is not translated again on its way (translate="no").
-const PF_HAS = { kind: it => !!it.icon, phone: it => !!it.phone, url: it => !!it.url, schedule: it => !it.always && (it.schedule || []).some(r => (r.days || []).length), season: it => !it.always && !(it.schedule || []).length && !!plOwnSeason(it), price: it => !!it.price, book: it => (it.flags || []).includes('book') };
+const PF_HAS = { kind: it => !!it.icon, phone: it => !!it.phone, url: it => !!it.url, schedule: it => !it.always && (it.schedule || []).some(r => (r.days || []).length), season: it => !it.always && !(it.schedule || []).length && !!plOwnSeason(it), price: it => !!it.price, book: it => (it.flags || []).includes('book') };   // a line from its site (description) is not said here: the hint under Your comment says where it came from (plWhy)
 function plFrom(it) {
   const f = it.filled; if (!f || !f.from || typeof f.from !== 'object') return '';
   const src = new Set(Object.entries(f.from).filter(([k]) => PF_HAS[k] && PF_HAS[k](it)).map(([, v]) => v)), parts = [];
@@ -337,6 +338,23 @@ function plMine(p, k) {
   const m = String(p || '').match(/^files\/(?:restaurants|nightlife|todo)\/items\/\d+/); if (!m) return;
   const it = edGet(edC(), edPath(m[0])), f = it && it.filled; if (!f || !f.from || !(k in f.from)) return;
   delete f.from[k]; if (!Object.keys(f.from).length) { if (f.readAt) delete f.from; else delete it.filled; }   // readAt: when the worker last read its site (worker/reread-places.mjs), kept
+}
+// A place's reason when the host wrote none (places README rule 34): the line its own website gave (the build, or a lookup
+// here, pfApply), marked as the builder marks Claude's words (preMark's look and sentence) with a quiet hint under the field,
+// until the host types in it or empties it, in any language (edEdit: plMine 'description'). Hosts never see Claude's name.
+const plWhyOn = it => !!(it && it.filled && it.filled.from && it.filled.from.description);
+const plWhy = it => plWhyOn(it) ? { mark: ' <span class="frm sug pl-why">Suggested for you: please check</span>',
+  after: '<p class="hint pl-why">Written from the place’s own website. Change it to your own words, or empty it.</p>' } : {};
+// A place's words in the language being edited, as its comment field shows them (a plain string: one language for all).
+const plHasWords = d => typeof d === 'string' ? !!d.trim() : !!String(edShown(d || {})).trim();
+const plAnyWords = d => typeof d === 'string' ? !!d.trim() : !!d && typeof d === 'object' && Object.values(d).some(v => typeof v === 'string' && v.trim());
+// At the top of a list of places, beside lkList: how many have no line yet in this language, one quiet line, never a "Needs
+// you" and never holding back Publish. Tapped: the first one's card opens with its comment in view (data-cwhygo).
+function whyList(path) {
+  if (!PL_SEC[path]) return '';
+  const arr = edGet(edC(), edPath(path)) || [], miss = arr.map((it, i) => [it, i]).filter(([it]) => it && !plHasWords(it.description)); if (!miss.length) return '';
+  const n = miss.length, s = n === 1 ? 'One place has no line yet on why you recommend it. One sentence helps guests choose.' : `${n} places have no line yet on why you recommend them. One sentence helps guests choose.`;
+  return `<p class="cm-lkl cm-why"><button class="cm-whygo" type="button" data-cwhygo="${esc(`${path}/${miss[0][1]}`)}">${esc(s)}</button></p>`;
 }
 // A place's own season (it.season { from, to }, MM-DD), meaningful while it has no rows of hours: the guide then says "Closed,
 // Opens 1 Jun" out of season and Google's line gives the hours. The first row of hours added takes it (from/to on the row)
@@ -470,7 +488,7 @@ function cPlace(base, it, i) {
   const ty = plType(sec, it), town = typeof it.town === 'string' ? it.town : '';   // a line that already names the town does not get it twice
   const meta = [ty, town && !ty.toLowerCase().includes(town.toLowerCase()) ? town : '', cKm(it).replace(' ', '\u00a0'), (it.flags || []).includes('check') ? 'check before going' : '', it.auto ? 'added automatically' : ''].filter(Boolean).join(' · ');
   const { find, pin, first } = cWhere(p, it), nameless = !String(edShown(it.name || {})).trim() && !!it.gid;   // found on Google, no name yet: asked for
-  return cCard(p, nameless ? 'No name yet' : cName(it), meta, `${lkHTML(p, it)}<div class="grid">${first ? find : ''}${cf('Name', `${p}/name`, it.name, { i18n: true, ...(nameless ? { ph: 'Now type its name' } : {}) })}${cf('Your comment', `${p}/description`, it.description, { long: true, i18n: true })}</div>
+  return cCard(p, nameless ? 'No name yet' : cName(it), meta, `${lkHTML(p, it)}<div class="grid">${first ? find : ''}${cf('Name', `${p}/name`, it.name, { i18n: true, ...(nameless ? { ph: 'Now type its name' } : {}) })}${cf('Your comment', `${p}/description`, it.description, { long: true, i18n: true, ...plWhy(it) })}</div>
     ${cSwitch(`data-cfav="${p}"`, 'Our favourite', !!it.topPick, 'Guests see it marked Unmissable. Keep it for two or three places.')}
     ${plFound(p, sec, it)}${CM.chg.has(p) ? plForm(p, sec, it, rest, (first ? '' : find) + pin) : ''}
     ${base === 'files/restaurants/items' ? cPin(p, it) : ''}<div><button class="btn small danger" type="button" data-cdel="${p}">Delete this place</button></div>`, null, plTile(sec, it), [lkRow(it), plHidNote(it)]);
@@ -718,28 +736,28 @@ function pfLoad() {
       const since = new Date(Date.now() - 7 * 864e5).toISOString();
       const r = await sb(`/rest/v1/guide_jobs?select=id,status,message,result,params,created_at&guide_id=eq.${CM.g.id}&kind=eq.place-facts&created_at=gt.${encodeURIComponent(since)}&order=created_at.desc&limit=200`);
       for (const x of r || []) { const q = x.params || {}, id = q.item; if (!id || CM.pf[id]) continue;
-        CM.pf[id] = { id: x.id, status: x.status, message: x.message, result: x.result, words: q.words || '', gid: q.gid || '', website: q.website || '', since: Date.parse(x.created_at) || Date.now() }; }
+        CM.pf[id] = { id: x.id, status: x.status, message: x.message, result: x.result, words: q.words || '', gid: q.gid || '', website: q.website || '', deck: !!q.deck, since: Date.parse(x.created_at) || Date.now() }; }
     } catch (e) { /* not found: each place shows as it is */ }
     CM.pfLoaded = true; CM.pfLoading = null;
     let used = false;
-    for (const [id, j] of Object.entries(CM.pf)) { if (pfBusy(j)) pfPoll(id); else if (pfApply(id)) used = true; }
+    for (const [id, j] of Object.entries(CM.pf)) { if (pfBusy(j)) pfPoll(id); else { if (pfApply(id)) used = true; if (pfUnnamed(id)) used = true; } }
     if (used) { cmQueue(); render(); } else for (const id of Object.keys(CM.pf)) pfRefresh(id);
     for (const el of document.querySelectorAll('.edz .pl-found')) { const d = el.closest('details.cmi'), q = d && d.dataset.open, it = q && edGet(edC(), edPath(q)); if (it && pfCan(it, null)) el.outerHTML = plFound(q, plSec(q), it); }   // "Look for its details" once we know none is running
   })();
 }
-async function pfStart(p, website = '') {
+async function pfStart(p, website = '', deck = false) {   // deck: kept from the restaurants to swipe (eatDecide); a place it cannot name then waits for its name (pfUnnamed)
   if (CM.pfLoaded !== true) await pfLoad();   // one may be running for it already (another tab, before a reload)
   const it = edGet(edC(), edPath(p)), sec = plSec(p), words = it ? String(edShown(it.name || {})).trim() : '';
   if (!it || !sec || !it.id || !it.gid || pfBusy(CM.pf[it.id])) return;   // no name: looked up by its id, named from our directory (worker/place-job.mjs)
-  const j = CM.pf[it.id] = { status: 'queued', since: Date.now(), words, gid: it.gid, website };
+  const j = CM.pf[it.id] = { status: 'queued', since: Date.now(), words, gid: it.gid, website, deck: !!deck };
   pfRefresh(it.id);
   try {
     await cmSave(); await ensureFresh();   // the worker reads the pin from the draft
     const r = await sb('/rest/v1/guide_jobs', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { guide_id: CM.g.id, kind: 'place-facts',
-      params: { item: it.id, list: sec, gid: it.gid, words, about: String(edShown(it.description || {})).trim().slice(0, 600), ...(website ? { website } : {}) } } });
+      params: { item: it.id, list: sec, gid: it.gid, words, about: plWhyOn(it) ? '' : String(edShown(it.description || {})).trim().slice(0, 600), ...(website ? { website } : {}), ...(deck ? { deck: true } : {}) } } });
     j.id = r && r[0] && r[0].id; if (!j.id) throw new Error('Could not start');
     pfPoll(it.id);
-  } catch (e) { if (CM.pf[it.id] === j) { j.status = 'failed'; j.message = ''; pfRefresh(it.id); } }
+  } catch (e) { if (CM.pf[it.id] === j) { j.status = 'failed'; j.message = ''; if (pfUnnamed(it.id)) { cmQueue(); render(); } else pfRefresh(it.id); } }
 }
 async function pfPoll(id) {
   const j = CM.pf[id]; if (!j || !j.id || j.polling) return; j.polling = true;
@@ -749,8 +767,8 @@ async function pfPoll(id) {
       await ensureFresh();
       const st = ((await sb('/rest/v1/guide_jobs?select=status,message,result&id=eq.' + j.id)) || [])[0]; if (!st) continue;
       progSet(j, st);
-      if (st.status === 'done') { j.result = st.result; if (pfApply(id)) { cmQueue(); render(); } else pfRefresh(id); break; }
-      if (st.status === 'failed') { pfRefresh(id); break; }
+      if (st.status === 'done') { j.result = st.result; const a = pfApply(id), u = pfUnnamed(id); if (a || u) { cmQueue(); render(); } else pfRefresh(id); break; }
+      if (st.status === 'failed') { if (pfUnnamed(id)) { cmQueue(); render(); } else pfRefresh(id); break; }
     } catch (e) { /* offline for a moment: asked again */ }
   }
   j.polling = false;
@@ -777,14 +795,19 @@ function pfApply(id) {
   if (none(it.schedule) && !it.always && Array.isArray(e.schedule) && e.schedule.length) { it.schedule = cmClone(e.schedule); took.push('schedule'); }
   else if (none(it.schedule) && !it.always && !plOwnSeason(it) && plOwnSeason(e)) { it.season = { from: e.season.from, to: e.season.to }; took.push('season'); }
   if (e.book === true && !(it.flags || []).includes('book')) { it.flags = [...(it.flags || []), 'book']; took.push('book'); }
+  // Its line from its own site (entry.why, places README rule 34): only for a place with no words of the host's in any
+  // language, and only when the line is there in every language of the guide; marked until the host touches it (plWhy).
+  const why = e.why && typeof e.why === 'object' ? e.why : null, wl = edLangs();
+  if (why && !plAnyWords(it.description) && wl.length && wl.every(l => typeof why[l] === 'string' && why[l].trim())) { it.description = Object.fromEntries(wl.map(l => [l, why[l].trim()])); took.push('description'); }
   if (typeof e.town === 'string' && e.town && (it.town == null || (typeof it.town === 'string' && !it.town.trim()))) it.town = e.town;
   if (!e.pos && typeof e.lat === 'number' && typeof e.lng === 'number') { it.lat = e.lat; it.lng = e.lng; if (e.km != null) it.km_from_house = e.km; else edUpdateKm(edPath(p)); delete it.pos; delete it.nomap; }
   if (typeof e.name === 'string' && e.name.trim() && j.words && edShown(it.name || {}) === j.words) {
     if (edIs18(it.name)) { for (const l of Object.keys(it.name)) if (it.name[l] === j.words) it.name[l] = e.name; } else it.name = e.name; }
   else if (typeof e.name === 'string' && e.name.trim() && !j.words && !String(edShown(it.name || {})).trim()) { it.name = L6(e.name.trim()); if (it.gid) it.gmaps = gmLink(e.name.trim(), it.gid); if (CM.askName === p) CM.askName = null; }   // looked up with no name, still none: our directory's
-  const from = Object.fromEntries(Object.entries((e.filled || {}).from || {}).filter(([k]) => took.includes(k)));
+  const ef = e.filled || {}, from = Object.fromEntries(Object.entries(ef.from || {}).filter(([k]) => took.includes(k)));
+  if (took.includes('description') && !from.description) from.description = 'site';   // the line is always the site's: marked, whatever the job said
   if (Object.keys(from).length) { const o = it.filled && it.filled.from ? it.filled : null, web = Object.values(from).some(v => v === 'site' || v === 'search');
-    it.filled = { at: [o && o.at, e.filled.at].filter(Boolean).sort().pop(), from: { ...(o ? o.from : {}), ...from }, ...(web && e.filled.page ? { page: e.filled.page } : o && o.page ? { page: o.page } : {}), ...(it.filled && it.filled.readAt ? { readAt: it.filled.readAt } : {}) }; }
+    it.filled = { at: [o && o.at, ef.at].filter(Boolean).sort().pop(), from: { ...(o ? o.from : {}), ...from }, ...(web && ef.page ? { page: ef.page } : o && o.page ? { page: o.page } : {}), ...(it.filled && it.filled.readAt ? { readAt: it.filled.readAt } : {}) }; }
   return true;
 }
 function edParseMaps(url) {
@@ -1762,7 +1785,7 @@ function cTile(base, it, i) {
 function cmPlaces(path, what) {
   const arr = edGet(edC(), edPath(path)) || [], fdl = CM.fd && CM_FD_LINE[path] ? cmFdLine(path) : '', items = arr.map((it, i) => cItem(path, it, i, what)).join('');
   if (PL_SEC[path] && CM.pfLoaded !== true) pfLoad();   // lookups of a place's facts still running, or done while away
-  return `${path === MK_PATH ? heldNote() : ''}${lkList(path, what)}${PL_SEC[path] ? cmUnnamed(path) : ''}${FIND_OF[path] && !(CM.fd && path === FD_TODO) ? cmFindHTML(path) : ''}${arr.length > 8 ? `<div class="f full"><label for="c_filter">Find ${esc(aAn(what))}</label><input id="c_filter" type="text" enterkeyhint="search" autocomplete="off" data-cfilter placeholder="Name or town"></div>` : ''}
+  return `${path === MK_PATH ? heldNote() : ''}${lkList(path, what)}${whyList(path)}${PL_SEC[path] ? cmUnnamed(path) : ''}${FIND_OF[path] && !(CM.fd && path === FD_TODO) ? cmFindHTML(path) : ''}${arr.length > 8 ? `<div class="f full"><label for="c_filter">Find ${esc(aAn(what))}</label><input id="c_filter" type="text" enterkeyhint="search" autocomplete="off" data-cfilter placeholder="Name or town"></div>` : ''}
     ${fdl}${items || !fdl ? `<div class="cm-list">${items || `<p class="hint">${PL_SEC[path] ? 'Nothing here yet. Guests see this part of the guide once it holds a place.' : 'Nothing here yet.'}</p>`}</div>` : ''}
     <div><button class="btn small primary" type="button" data-addit="${path}">+ Add ${esc(aAn(what))}</button></div>
     <p class="hint">A new ${esc(what)} has no pin yet: find it on Google, or paste its Google Maps link. The distance from the house follows the pin.</p>`;
@@ -1796,6 +1819,7 @@ const fdResearchItem = id => (((AREA.full || {}).todo || {}).items || []).find(i
 const fdDeckShown = () => !!A._researchJob && (swWaiting() || researchCards().length > 0);
 function fdDeckHTML() {
   if (!fdDeckShown()) return '';
+  swCat('todo');
   return `<section class="cm-sub fd-deck" aria-labelledby="fdDeckH"><b id="fdDeckH">Found near you</b><p class="hint">Museums, parks, karting, sights. Swipe right on the ones you recommend.</p>
     <div class="full sw" id="swipe">${swipeInner()}</div><p class="sr" id="swSay" aria-live="polite" translate="no"></p></section>`;
 }
@@ -1957,8 +1981,8 @@ const cmUnnamedOf = (c, path) => { const f = (c.files || {})[path.split('/')[1]]
 function cmUnnamed(path) {
   const arr = cmUnnamedOf(edC(), path), base = unPath(path); if (!arr.length) return '';
   return `<section class="cm-unn" aria-label="Waiting for a name"><b>Waiting for a name</b><p class="hint">Our open directory has no name for ${arr.length > 1 ? 'these places' : 'this place'}. Guests see ${arr.length > 1 ? 'each one' : 'it'} once you name it.</p>
-    ${arr.map((it, i) => { const q = `${base}/${i}`, c = edShown(it.description || {}), km = cKm(it);
-      return `<div class="cm-unr"><p class="cm-unl"><span aria-hidden="true">✓</span> Matched on <a href="${esc(it.gid ? gmLink('', it.gid) : it.gmaps || '')}" target="_blank" rel="noopener" translate="no">Google Maps</a>${km ? `<span class="pl-nw" translate="no"> · ${esc(km)}</span>` : ''}${c ? `<span class="cm-unc" translate="no">${esc(c)}</span>` : ''}</p>
+    ${arr.map((it, i) => { const q = `${base}/${i}`, c = edShown(it.description || {}), km = cKm(it), gn = it.gid ? gKnown(String(it.gid)) : '';   // gn: Google's own name when this visit has it in memory (a card of the deck), said, never kept (places README rule 28)
+      return `<div class="cm-unr"><p class="cm-unl"><span aria-hidden="true">✓</span> Matched on <a href="${esc(it.gid ? gmLink('', it.gid) : it.gmaps || '')}" target="_blank" rel="noopener" translate="no">Google Maps</a>${gn ? `<span class="pl-nw" translate="no"> · ${esc(gn)}</span>` : ''}${km ? `<span class="pl-nw" translate="no"> · ${esc(km)}</span>` : ''}${c ? `<span class="cm-unc" translate="no">${esc(c)}</span>` : ''}</p>
         <input type="text" id="${cmId(q + '/n')}" data-unname="${esc(q)}" placeholder="Type its name" aria-label="Name of this place" autocomplete="off" enterkeyhint="done"><button class="cm-x" type="button" data-cdel="${esc(q)}" data-now="1" aria-label="Delete this place">×</button></div>`; }).join('')}</section>`;
 }
 function cmUnname(t) {
@@ -1969,6 +1993,110 @@ function cmUnname(t) {
   it.name = L6(v); if (it.gid) it.gmaps = gmLink(v, it.gid); if (!it.id || items.some(x => x.id === it.id)) it.id = 'custom-' + Date.now().toString(36);
   items.push(it); CM.open.add(p); cmQueue(); render();
   if (!it.filled) pfStart(p);
+}
+// A restaurant kept from the deck below (eatDecide) has no name of ours: Google's is never kept. Its lookup (pfStart, deck)
+// names it from our directory; when the lookup is over (done or failed) and it still has none, it moves to "Waiting for a
+// name" above, as the build puts a place nobody could name, unless the host is typing in its card. Returns whether it moved.
+// The paths after it in its list move up one: what this session remembers by path follows (CM.gfind, CM.open).
+function pfUnnamed(id) {
+  const j = CM.pf[id]; if (!j || !j.deck || pfBusy(j)) return false;
+  const p = pfPath(id), it = p && edGet(edC(), edPath(p)); if (!it || !it.gid || !cmNoName(it)) return false;
+  const a = document.activeElement; if (a && a.closest && a.closest(`details.cmi[data-open="${CSS.escape(p)}"]`)) return false;
+  const ip = edPath(p), list = edGet(edC(), ip.slice(0, -1)), f = edGet(edC(), ip.slice(0, -2)), i = ip[ip.length - 1];
+  list.splice(i, 1); (f.unnamed = f.unnamed || []).push(it); cmPathsGone(p);
+  return true;
+}
+// An entry at path p left its list: what the session keeps by path for the entries after it moves up one (the Google place
+// said under a row, CM.gfind; the cards open, CM.open); its own goes.
+function cmPathsGone(p) {
+  const m = p.match(/^(.*)\/(\d+)$/); if (!m) return; const base = m[1], at = +m[2];
+  const move = k => { const r = k.slice(base.length + 1).match(/^(\d+)(.*)$/); if (!k.startsWith(base + '/') || !r) return k; const n = +r[1]; return n === at ? null : n > at ? `${base}/${n - 1}${r[2]}` : k; };
+  if (CM.gfind) CM.gfind = Object.fromEntries(Object.entries(CM.gfind).map(([k, v]) => [move(k), v]).filter(([k]) => k));
+  const open = [...CM.open].map(move).filter(Boolean); CM.open.clear(); for (const k of open) CM.open.add(k);
+}
+
+/* --- Eat and drink: restaurants to swipe (Yohann, 30 Oct 2026: "Eat and drink: optional pre-loaded swipe for hosts who do
+   not want to pick by hand: yes"; built 8 Dec 2026; places README rule 35). Above the step's list, one quiet line and a
+   button: nothing is asked of Google until it is pressed, and the host's own list stays the way to add places. Pressed: the
+   Attractions deck (start.js swipeInner, swDecide, loadPlaces; SW.cat 'eat') with Google's well-rated restaurants within
+   8 km of the guide's house (/api/places?cat=eat, one Nearby Search), shown live from memory (SW.mem) and never saved,
+   without the places the guide holds already (Eat and drink and Nightlife, by Google id) or the host turned down on this
+   device. A yes is "Find it on Google" for a place with no name (cmFindById): a new place with Google's id, position (30
+   days) and distance, no name of Google's, its lookup started at once (pfStart), which names it from our directory, else it
+   waits for its name; the card is not opened and the focus stays on the deck. A no is kept on this device only (EAT_NO,
+   ids only, per guide); nothing is written to the guide. Undo takes back the last decision; a yes undone removes the place
+   it added unless the host has changed it since. Seen to the end: one quiet line, and the deck closes. On a first draft as
+   on a built guide (a place added by hand writes nothing to the answers there either). --- */
+const EAT_PATH = 'files/restaurants/items', EAT_NO = 'porta-eatno-v1';
+// In memory for the visit, per guide: the deck opened, its decisions (id: 'yes' | 'no'), the place each yes added, the last.
+const EAT = { gid: null, open: false, done: new Map(), added: new Map(), last: null, no: new Set() };
+function eatFor() {
+  const g = (CM.g || {}).id || ''; if (EAT.gid === g) return;
+  Object.assign(EAT, { gid: g, open: false, done: new Map(), added: new Map(), last: null, no: new Set() }); delete SW.lists.eat;
+  try { const o = JSON.parse(localStorage.getItem(EAT_NO) || '{}'), a = o && o[g]; if (Array.isArray(a)) EAT.no = new Set(a.map(String)); } catch (e) { /* no storage: turned down for this visit only */ }
+}
+function eatNoSave() {
+  try { let o = {}; try { o = JSON.parse(localStorage.getItem(EAT_NO) || '{}') || {}; } catch (e) { o = {}; }
+    if (EAT.no.size) o[EAT.gid] = [...EAT.no]; else delete o[EAT.gid]; localStorage.setItem(EAT_NO, JSON.stringify(o)); } catch (e) { /* no storage: this visit only */ }
+}
+// Where the restaurants are looked for: the guide's house (the point distances are measured from), else nothing is offered.
+const eatHouse = () => { const h = edF().house || {}; return pinOk(+h.lat, +h.lng) ? { lat: +h.lat, lng: +h.lng } : null; };
+// The Google ids the guide holds in Eat and drink and Nightlife (the lists and the places waiting for a name).
+const eatTaken = () => { const f = edF(), ids = new Set();
+  for (const k of ['restaurants', 'nightlife']) for (const x of [...((f[k] || {}).items || []), ...((f[k] || {}).unnamed || [])]) if (x && x.gid) ids.add(String(x.gid));
+  return ids; };
+// The deck: Google's list in its order, without what the guide holds or the host turned down, except what was decided in
+// this visit (so the count goes on and Undo brings a card back). null while it loads.
+function eatList() {
+  const L = SW.lists.eat; if (!L) return L; const taken = eatTaken();
+  return L.filter(p => EAT.done.has(p.id) || (!taken.has(String(p.id)) && !EAT.no.has(String(p.id))));
+}
+const eatDecided = () => Object.fromEntries([...EAT.done].map(([id, d]) => [id, { id, d }]));
+function eatDeckHTML() {
+  eatFor();
+  if (window.__placesOff || !eatHouse()) return '';
+  const intro = `<div class="eat-ask"><p>Not sure what to add? See well-rated restaurants near the house and keep the ones you would send a friend to.</p><button class="btn small" type="button" data-eatdeck="1">Show restaurants near the house</button></div>`;
+  if (!EAT.open) return intro;
+  swCat('eat');
+  const list = eatList();
+  if (list && !list.some(p => !EAT.done.has(p.id))) return eatEndHTML();   // seen to the end, or nothing to show: closed
+  return `<section class="cm-sub eat-deck" id="eatDeck" tabindex="-1" aria-labelledby="eatDeckH"><b id="eatDeckH">Restaurants near the house</b><p class="hint">Swipe right on the ones you would send a friend to. Only those go in your guide.</p>
+    <div class="full sw sw-eat" id="swipe">${swipeInner()}</div><p class="sr" id="swSay" aria-live="polite" translate="no"></p></section>`;
+}
+function eatEndHTML() {
+  const undo = EAT.last && EAT.done.has(EAT.last) ? ' <button type="button" class="sw-undo" data-swlast="1">Undo</button>' : '';
+  return `<p class="cm-fdl eat-end" id="eatDeck" tabindex="-1"><span>That is all we found near the house. Add any other place by hand below.</span>${undo}</p>`;
+}
+// A decision on a card (start.js swDecide). p: the card as loaded (id, lat, lng, km), from memory: no request for a yes.
+function eatDecide(id, d, p) {
+  EAT.done.set(id, d); EAT.last = id;
+  if (d !== 'yes') { EAT.no.add(String(id)); eatNoSave(); return; }
+  if (!cmSecRow(edC(), 'restaurants')) cmEatOn();   // as "+ Add a place" (data-addit)
+  let a = edGet(edC(), edPath(EAT_PATH)); if (!Array.isArray(a)) { edSet(edC(), edPath(EAT_PATH), []); a = edGet(edC(), edPath(EAT_PATH)); }
+  const n = edNewItem(a, EAT_PATH), km = Math.max(1, Math.round(+p.km || 0));   // by road, as /api/places?id= gives it (1.3 times the line, whole km)
+  Object.assign(n, { gid: p.id, lat: p.lat, lng: p.lng, pos: gPos(), km_from_house: km, gmaps: gmLink('', p.id) }); delete n.nomap;
+  a.push(n);
+  const q = `${EAT_PATH}/${a.length - 1}`;
+  EAT.added.set(id, { item: n.id, was: eatMine(n) });
+  CM.gfind = CM.gfind || {}; CM.gfind[q] = { name: p.name || '', where: p.address || '', km, gid: p.id, words: '' };   // Google's name, said under the field for this visit only (cWhere)
+  cmQueue();
+  pfStart(q, '', true);
+}
+// What the host may have changed in a kept place: all but what its lookup fills (pfApply) and what the editor sets itself.
+const EAT_FILLS = ['id', 'name', 'icon', 'type', 'phone', 'url', 'price', 'schedule', 'season', 'flags', 'town', 'lat', 'lng', 'km_from_house', 'pos', 'nomap', 'gmaps', 'filled'];
+const eatMine = it => { const c = cmClone(it); for (const k of EAT_FILLS) delete c[k]; return JSON.stringify(c); };
+function eatUndo() {
+  const id = EAT.last; if (!id || !EAT.done.has(id)) return;
+  if (EAT.done.get(id) === 'yes') {
+    const a = EAT.added.get(id), f = edF().restaurants || {};
+    for (const k of ['items', 'unnamed']) { const L = f[k] || [], i = a ? L.findIndex(x => x && x.id === a.item) : -1; if (i < 0) continue;
+      const p = `files/restaurants/${k}/${i}`;
+      if (eatMine(L[i]) !== a.was || [...CM.open].some(o => o === p || o.startsWith(p + '/'))) { toast('This place has changed since you kept it. Delete it from the list below if you no longer want it.'); return; }   // the host's own words or an opened card: theirs now
+      L.splice(i, 1); if (k === 'unnamed' && !L.length) delete f.unnamed; cmPathsGone(p); cmQueue(); break; }
+    EAT.added.delete(id);
+  } else { EAT.no.delete(String(id)); eatNoSave(); }
+  EAT.done.delete(id); EAT.last = null; render();
+  const c = document.querySelector('#swipe .sw-card'); if (c) c.focus({ preventScroll: true });
 }
 
 /* --- Getting around: taxis, then stations and stops, on their own page (content/transport.json, section kind "transport") ---
@@ -3301,7 +3429,8 @@ function edEdit(t) {
     o[CM.lang] = val;
   } else if (kind === 'num') edSet(c, p, val === '' ? 0 : Number(val));
   else edSet(c, p, val);
-  const own = t.dataset.p.match(/^files\/(?:restaurants|nightlife|todo)\/items\/\d+\/(phone|url|schedule)(\/|$)/); if (own) plMine(t.dataset.p, own[1]);   // typed by the host: theirs
+  const own = t.dataset.p.match(/^files\/(?:restaurants|nightlife|todo)\/items\/\d+\/(phone|url|schedule|description)(\/|$)/); if (own) plMine(t.dataset.p, own[1]);   // typed by the host: theirs
+  if (own && own[1] === 'description') { const f = t.closest('.f'); if (f) f.querySelectorAll('.pl-why').forEach(x => x.remove()); }   // its line from the site, touched: the mark and its hint go at once (plWhy)
   if (p[0] === 'private' && p[1] === 'wifi') cmWifiQr();
   if (p[1] === 'message') hgMark(t.dataset.p);
   if (p[p.length - 1] === 'c' && p[p.length - 3] === 'badges' && /^#[0-9a-f]{6}$/i.test(val)) { const n = parseInt(val.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; edGet(c, p.slice(0, -1)).ink = lum > 0.62; }
@@ -3414,6 +3543,8 @@ document.addEventListener('click', e => {
       : d.cdel && /\/schedule\/\d+$/.test(d.cdel) ? [d.cdel, 'schedule'] : null; if (own) plMine(...own); }
   if (d.clookgo) { const q = d.clookgo; CM.open.add(q); render();   // its card, open, at the top of the screen
     const c = document.querySelector(`details.cmi[data-open="${CSS.escape(q)}"]`); if (c) c.scrollIntoView({ block: 'start' }); return; }
+  if (d.cwhygo) { const q = d.cwhygo; CM.open.add(q); render();   // the first place with no line (whyList): its card open, its comment in view
+    const x = document.getElementById(cmId(q + '/description')); if (x) { x.focus({ preventScroll: true }); x.scrollIntoView({ block: 'center' }); } return; }
   if (d.clookok) { const it = edGet(edC(), edPath(d.clookok)); if (it && it.look) it.look = { ...it.look, ok: new Date().toISOString().slice(0, 10) }; return done(); }   // "It is still open": the day, as the check writes its own (UTC)
   if (d.pflook) return pfStart(d.pflook);
   if (d.pfagain) { const it = edGet(edC(), edPath(d.pfagain)), j = it && CM.pf[it.id]; return pfStart(d.pfagain, (j && j.website) || ''); }
@@ -3517,6 +3648,7 @@ document.addEventListener('click', e => {
     if (f && !(g.items || []).some(x => x !== it && x.id === f.id)) { it.id = f.id; it.type = cmClone(f.name); } else if (!f) { if ((g.fractions || []).some(x => x.id === it.id)) it.id = rubNewPlace(g).id; delete it.type; } done(); } return; }
   if (d.amput) { cmAmPut(d.amput); return done(); }
   if (d.cmcontacts) { cmContactsEnsure(); return done(); }   // Contacts with nothing in it: 112 and the page live
+  if (d.eatdeck) { EAT.open = true; render(); const x = document.getElementById('eatDeck'); if (x) x.focus({ preventScroll: true }); return; }   // restaurants to swipe: the deck opens, Google asked now (eatDeckHTML)
   if (d.addit) { if (d.addit === 'files/nightlife/items') cmNightEnsure(); if (d.addit === 'files/restaurants/items' && !cmSecRow(edC(), 'restaurants')) cmEatOn(); const a = arr(d.addit); a.push(edNewItem(a, d.addit)); CM.open.add(d.addit + '/' + (a.length - 1)); return done(); }
   if (d.hgaddopen !== undefined) { CM.hgAdd = !CM.hgAdd; render(); if (CM.hgAdd) setTimeout(() => { const x = document.querySelector('#hgAdd .hg-k'); if (x) x.focus(); }, 0); return; }
   if (d.hgadd !== undefined) return hgAddPart(d.hgadd);
@@ -3658,6 +3790,12 @@ function cmInit() {
 .cm-sr{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .cm-sch .btn{align-self:flex-start}
 .cm-sub{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:var(--r-s);background:var(--sunk)}
+.eat-ask{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border-radius:var(--r-s);background:var(--sunk);box-shadow:inset 3px 0 0 var(--tomato)}   /* restaurants to swipe, offered (eatDeckHTML): the step's tomato */
+.eat-ask p{margin:0;flex:1 1 240px;font-size:15px;line-height:1.45;color:var(--muted)}
+.eat-ask .btn{flex:none;max-width:100%;min-height:44px}
+.eat-deck{box-shadow:inset 3px 0 0 var(--tomato)}.eat-deck:focus,.eat-end:focus{outline:none}
+.sw-eat .sw-ph{background-color:var(--tomato);color:rgba(255,255,255,.82)}   /* a restaurant with no photo: the step's colour, not the attractions' */
+.cm-fdl.eat-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-shadow:inset 3px 0 0 var(--tomato)}
 .btn.danger{border-color:var(--danger);color:var(--danger)}
 .thumb .cm-phb{display:flex;gap:4px;padding:4px}
 .thumb .cm-phb .btn{flex:1;padding:0;min-height:32px;font-size:18px}
@@ -3955,6 +4093,8 @@ function cmInit() {
 /* The places asked about, named at the top of the step (lkList): one line, lighter than "Waiting for a name", no box */
 .cm-lkl{margin:0;padding:2px 0 2px 12px;box-shadow:inset 3px 0 0 var(--line);font-size:15px;line-height:1.6;overflow-wrap:normal;word-break:normal}
 .cm-lkl>b{font-weight:700;margin-right:2px}
+.cm-whygo{display:inline;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;overflow-wrap:normal;word-break:normal}   /* the places with no line (whyList): the whole sentence opens the first one, a quiet underline */
+.f>label .frm.pl-why{font-weight:700;white-space:nowrap}
 /* The markets the build held back (cmHeld): the same quiet line as above, at the top of Local markets; on the ready screen,
    lines of the dark card's own family */
 .cm-held{display:flex;flex-direction:column;gap:4px;margin:0;padding:2px 0 2px 12px;box-shadow:inset 3px 0 0 var(--line);font-size:15px;line-height:1.5}

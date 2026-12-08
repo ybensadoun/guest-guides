@@ -10,7 +10,9 @@
 //             nameMatch), and the directory's own name, when it has one, is the one searched for on the web and returned,
 //             about: their comment, website?: a page the host pasted, read instead of looking for one }
 //   result: { item, entry } with entry as hostPlaces gives it (its filled included), or { item, entry: null } when
-//           nothing was found.
+//           nothing was found. entry.why (8 Dec 2026): { en, es, fr, ca, de, nl }, the place's one line from its own site,
+//           when its site was read and said enough; entry.filled.from.description is 'site' when the host gave no comment
+//           (about), so the editor fills the place's description from it only when it has none.
 import { hostPlaces } from './host-places.mjs';
 import { isGid } from './place-store.mjs';
 import { locateById, nameById } from './places.mjs';
@@ -21,7 +23,7 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 const some = v => v != null && v !== '' && !(Array.isArray(v) && !v.length);
 const webUrl = u => { try { const x = new URL(/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : 'https://' + String(u || '').trim()); return x.hostname.includes('.') ? x.href : null; } catch (e) { return null; } };
 // Something found: a fact for the guide, or a position of ours (an entry still on Google's pin carries pos).
-export const factsFound = e => !!e && (['kind', 'phone', 'url', 'schedule', 'season', 'price', 'book'].some(k => some(e[k])) || !e.pos);
+export const factsFound = e => !!e && (['kind', 'phone', 'url', 'schedule', 'season', 'price', 'book', 'why'].some(k => some(e[k])) || !e.pos);
 
 // j: the job row ({ id, guide_id, params }); jp(patch): writes to the job (messages for the host, the result).
 // rest: Supabase's REST helper; store: makeStore(rest); ask, again: the worker's Haiku chain (placeAsk, placeAgain), null

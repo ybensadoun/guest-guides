@@ -10449,5 +10449,55 @@
 "ca": "Els hostes veuen",
 "es": "Los huéspedes ven",
 "fr": "Les voyageurs voient"
+},
+"Not sure what to add? See well-rated restaurants near the house and keep the ones you would send a friend to.": {
+"ca": "No saps què afegir? Mira restaurants ben puntuats a prop de la casa i queda’t els que recomanaries a un amic.",
+"es": "¿No sabes qué añadir? Mira restaurantes bien valorados cerca de la casa y quédate con los que recomendarías a un amigo.",
+"fr": "Vous ne savez pas quoi ajouter ? Voyez des restaurants bien notés près de la maison et gardez ceux que vous conseilleriez à un ami."
+},
+"Show restaurants near the house": {
+"ca": "Mostra restaurants propers",
+"es": "Ver restaurantes cerca de la casa",
+"fr": "Voir les restaurants proches"
+},
+"Restaurants near the house": {
+"ca": "Restaurants a prop de la casa",
+"es": "Restaurantes cerca de la casa",
+"fr": "Restaurants près de la maison"
+},
+"Swipe right on the ones you would send a friend to. Only those go in your guide.": {
+"ca": "Llisca a la dreta els que recomanaries a un amic. Només aquests van a la teva guia.",
+"es": "Desliza a la derecha los que recomendarías a un amigo. Solo esos van a tu guía.",
+"fr": "Faites glisser à droite ceux que vous conseilleriez à un ami. Seuls ceux-là vont dans votre guide."
+},
+"That is all we found near the house. Add any other place by hand below.": {
+"ca": "Això és tot el que hem trobat a prop de la casa. Afegeix qualsevol altre lloc a mà aquí sota.",
+"es": "Eso es todo lo que hemos encontrado cerca de la casa. Añade cualquier otro sitio a mano aquí debajo.",
+"fr": "C’est tout ce que nous avons trouvé près de la maison. Ajoutez tout autre lieu à la main ci-dessous."
+},
+"This place has changed since you kept it. Delete it from the list below if you no longer want it.": {
+"ca": "Aquest lloc ha canviat des que el vas guardar. Esborra’l de la llista si ja no el vols.",
+"es": "Este sitio ha cambiado desde que lo guardaste. Bórralo de la lista si ya no lo quieres.",
+"fr": "Ce lieu a changé depuis que vous l’avez gardé. Supprimez-le de la liste si vous n’en voulez plus."
+},
+"Written from the place’s own website. Change it to your own words, or empty it.": {
+"ca": "Escrit a partir del web del lloc. Canvia-ho per les teves paraules, o buida-ho.",
+"es": "Escrito a partir de la web del sitio. Cámbialo por tus propias palabras, o vacíalo.",
+"fr": "Écrit d’après le site du lieu. Remplacez-le par vos propres mots, ou videz-le."
+},
+"One place has no line yet on why you recommend it. One sentence helps guests choose.": {
+"ca": "Un lloc encara no diu per què el recomanes. Una frase ajuda els hostes a triar.",
+"es": "Un sitio aún no dice por qué lo recomiendas. Una frase ayuda a los huéspedes a elegir.",
+"fr": "Un lieu ne dit pas encore pourquoi vous le recommandez. Une phrase aide les voyageurs à choisir."
+},
+"{n} places have no line yet on why you recommend them. One sentence helps guests choose.": {
+"ca": "{n} llocs encara no diuen per què els recomanes. Una frase ajuda els hostes a triar.",
+"es": "{n} sitios aún no dicen por qué los recomiendas. Una frase ayuda a los huéspedes a elegir.",
+"fr": "{n} lieux ne disent pas encore pourquoi vous les recommandez. Une phrase aide les voyageurs à choisir."
+},
+"Nothing else found for this place. Guests still get the map pin and the Google Maps button.": {
+"ca": "No hem trobat res més d’aquest lloc. Els hostes tenen igualment el punt al mapa i el botó de Google Maps.",
+"es": "No hemos encontrado nada más de este sitio. Los huéspedes tienen igualmente el punto en el mapa y el botón de Google Maps.",
+"fr": "Rien d’autre trouvé pour ce lieu. Les voyageurs ont quand même le repère sur la carte et le bouton Google Maps."
 }
 }

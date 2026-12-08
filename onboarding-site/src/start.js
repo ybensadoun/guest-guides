@@ -344,8 +344,12 @@ document.addEventListener('input', e => { if (e.target.id === 'st_url') { const 
 // address). A swipe saves { id, d, cat, c }: the id, the host's yes or no and their comment. What the screen shows about a
 // card (the card, Your picks, the phone) is read by its id from SW.mem, every card loaded in this session, in memory only.
 const SW = { cat: 'todo', lists: {}, loading: false, err: '', idx: {}, mem: new Map(), live: new Map(), asking: new Map() };
-// Eating and drinking is the host's own list (see "Your places"): we only suggest things to do.
+// Eating and drinking is the host's own list (see "Your places"): the builder suggests things to do only. One more deck,
+// opt-in, in the editor's Eat and drink (8 Dec 2026, Yohann's yes of 30 Oct 2026; places README rule 35): SW.cat 'eat',
+// Google's well-rated restaurants near the house, drawn by this same deck (editor.js eatDeckHTML, eatList, eatDecide). Only
+// one deck is on screen at a time: whoever draws one says which (swCat), so SW.cat is always the deck shown.
 const SW_CATS = [['todo', 'Attractions']];
+const swCat = c => { if (SW.cat !== c) { SW.cat = c; SW.err = ''; } };
 const swipes = () => A.swipes || (A.swipes = {});
 // What the research found becomes cards too, once there is an account (Yohann, 30 Oct 2026: nothing goes in the guide that
 // the host has not seen). First in the deck, without the places the host already decided on or added. A card from Google
@@ -436,7 +440,8 @@ const swMaps = p => p.maps || (isOurs(p.id) ? '' : gmLink(p.name, p.id));
 // without the places the host added themselves.
 // On a first draft (the editor, CM.fd) the deck holds the research's cards only: Google's own cards could bring nothing but
 // their id into the guide, and the editor asks Google for no list.
-const swList = () => { if (CM.fd) return swOrder(researchCards()); const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list;
+// The editor's restaurants (SW.cat 'eat'): Google's list in its own order, without what the guide holds (editor.js eatList).
+const swList = () => { if (SW.cat === 'eat') return eatList(); if (CM.fd) return swOrder(researchCards()); const list = SW.lists[SW.cat]; if (!list || SW.cat !== 'todo') return list;
   const cards = researchCards(), S = swipes(), added = Array.isArray(A.favDo) ? placeRows('favDo') : [];
   const twin = p => cards.some(c => (c.gid && String(c.gid) === String(p.id)) || samePlace(c.name, p.name) || samePlace(c.key, p.name)) || (!S[p.id] && added.some(r => (r.gid && String(r.gid) === String(p.id)) || samePlace(r.p, p.name)));
   return swOrder([...cards, ...list.filter(p => !twin(p))]); };
@@ -528,20 +533,30 @@ function moreNote(){
 }
 async function loadPlaces(cat){
   if (SW.lists[cat] || SW.loading) return;
+  // The editor's restaurants: the guide's house (editor.js eatHouse), 8 km, one Nearby Search; never a town looked up.
+  const eat = cat === 'eat', h = eat ? eatHouse() : null;
+  if (eat && !h) return;
   SW.loading = true; SW.err = ''; refreshSwipe();
   try {
-    const q = new URLSearchParams({ cat, lang: UIL, radius: String(({ '15 min': 6000, '30 min': 15000, '45 min': 25000, '1 hour': 30000 })[v('radius')] || 10000), want: swWant().join('|') });
-    if (A.lat && A.lng) { q.set('lat', A.lat); q.set('lng', A.lng); } else q.set('town', [v('town'), v('region')].filter(Boolean).join(', '));
+    const q = eat ? new URLSearchParams({ cat, lat: String(h.lat), lng: String(h.lng), radius: '8000', lang: UIL })
+      : new URLSearchParams({ cat, lang: UIL, radius: String(({ '15 min': 6000, '30 min': 15000, '45 min': 25000, '1 hour': 30000 })[v('radius')] || 10000), want: swWant().join('|') });
+    if (!eat) { if (A.lat && A.lng) { q.set('lat', A.lat); q.set('lng', A.lng); } else q.set('town', [v('town'), v('region')].filter(Boolean).join(', ')); }
     const r = await fetch('/api/places?' + q); const d = await r.json();
     // No position from the listing: the town was searched on Google, whose position may be kept 30 days only. It is dated
     // (pos, as a place's), so the build looks for the town in our own sources and the weekly renewal keeps it in time.
-    if (!d.ok) SW.err = d.message || 'Could not load places.'; else { SW.lists[cat] = d.places; d.places.forEach(p => SW.mem.set(p.id, p)); if (!A.lat && d.lat) { A.lat = d.lat; A.lng = d.lng; A.pos = { from: 'google', at: new Date().toISOString().slice(0, 10) }; queueSave(); } }
+    if (!d.ok) SW.err = d.message || 'Could not load places.'; else { SW.lists[cat] = d.places; d.places.forEach(p => SW.mem.set(p.id, p)); if (!eat && !A.lat && d.lat) { A.lat = d.lat; A.lng = d.lng; A.pos = { from: 'google', at: new Date().toISOString().slice(0, 10) }; queueSave(); } }
   } catch (e) { SW.err = 'Could not load places. Check your connection.'; }
-  finally { SW.loading = false; refreshSwipe(); }
+  finally {
+    SW.loading = false;
+    // The editor's restaurants with none left to show (all in the guide or turned down here): the deck closes to its line at once.
+    if (eat && SW.cat === 'eat' && SW.lists.eat && !(eatList() || []).length) { render(); const x = document.getElementById('eatDeck'); if (x && document.activeElement === document.body) x.focus({ preventScroll: true }); }
+    else refreshSwipe();
+  }
 }
 function swipeHTML(){
   if (window.__placesOff) return `<div class="note full"><div>We cannot search places near you right now. Add the ones you recommend below.</div></div>`;
   if (!v('town') && !A.lat) return `<div class="note full"><div>Add your town in <a href="#listing">Your listing</a> first, so we know where to look.</div></div>`;
+  swCat('todo');
   return `<div class="full sw" id="swipe">${swipeInner()}</div><p class="sr" id="swSay" aria-live="polite" translate="no"></p>`;
 }
 // The deck (docs/plan-fast-builder.md, step 5): one big card at a time, the next ones showing behind it. Drag it right to
@@ -551,22 +566,27 @@ function swipeHTML(){
 const swReviews = n => tr(`(${+n} reviews)`).replace(String(+n), numUI(n, 0));
 const swWant = () => [...(Array.isArray(A.interests) ? A.interests : []), ...(Array.isArray(A.guests) ? A.guests : [])];
 function swipeInner(){
-  const key = [v('radius'), ...swWant()].join('|'); if (SW.key !== key) { SW.key = key; SW.lists = {}; SW.seq = null; SW.openAt = 0; }   // Your area changed: the deck follows, what the host decided stays
-  const list = swList(), S = swipes(), yes = Object.values(S).filter(x => x.d === 'yes').length;
+  // The editor's restaurants (SW.cat 'eat'): Your area does not steer them, their decisions are the deck's own (eatDecided:
+  // a yes is a place in the list, a no stays on this device), and Undo is theirs (EAT.last).
+  const eat = SW.cat === 'eat';
+  const key = [v('radius'), ...swWant()].join('|'); if (!eat && SW.key !== key) { SW.key = key; SW.lists = SW.lists.eat ? { eat: SW.lists.eat } : {}; SW.seq = null; SW.openAt = 0; }   // Your area changed: the deck follows, what the host decided stays
+  const list = swList(), S = eat ? eatDecided() : swipes(), yes = Object.values(S).filter(x => x.d === 'yes').length;
   const tabs = SW_CATS.length > 1 ? `<div class="sw-tabs" role="tablist">${SW_CATS.map(([k, l]) => `<button type="button" role="tab" data-swcat="${k}" aria-selected="${k === SW.cat}">${l}</button>`).join('')}</div>` : '';
   if (!list) { if (!SW.loading && !SW.err) setTimeout(() => loadPlaces(SW.cat), 0); return tabs + `<p class="sw-count" aria-hidden="true"></p><div class="sw-empty sw-slot">${SW.err ? `<span>${esc(SW.err)}</span>` : '<span class="sw-wait"><span class="spin dark"></span><span>Looking for places near you…</span></span>'}</div>`; }
   const left = list.filter(p => !S[p.id]), seen = list.length - left.length;
   left.slice(0, 2).forEach(swLiveAsk);   // the card on top and the next one
-  const p = left[0] && swLive(left[0]), kind = p && isOurs(p.id) && !p.photo;   // a researched card with no picture (yet): its kind's icon
-  if (!SW.openAt) SW.openAt = Date.now();   // when the deck first showed a card or its end (swOrder)
+  const p = left[0] && swLive(left[0]), kind = p && (isOurs(p.id) || eat) && !p.photo;   // a researched card with no picture (yet): its kind's icon; a restaurant with none: the guide's fork, in the step's tomato
+  const kic = p && (eat ? 'fork' : p.icon && ENG_ICON[p.icon] ? p.icon : 'todo');
+  if (!SW.openAt && !eat) SW.openAt = Date.now();   // when the deck first showed a card or its end (swOrder)
   const closed = p && isOurs(p.id) && p.gid ? p.closed || null : null, gone = closed === 'permanent';   // Google's word, live (swLiveAsk)
-  const undo = SW.last && S[SW.last] ? ' <button type="button" class="sw-undo" data-swlast="1">Undo</button>' : '';
+  const last = eat ? EAT.last : SW.last, undo = last && S[last] ? ' <button type="button" class="sw-undo" data-swlast="1">Undo</button>' : '';
+  if (eat && !p) return eatEndHTML();   // the restaurants seen: the deck closes to one quiet line (editor.js)
   // Cards that just came (swArrive): for a few seconds the line says how many instead of the picks (shown, not said: #swSay says it once).
   const came = SW.arrived && SW.arrived.until > Date.now() ? SW.arrived.n : 0;
   const count = `<p class="sw-count" role="status">${came ? `<span><span>${p ? `${seen + 1} of ${list.length}` : `All ${list.length} seen`}</span> · <b class="sw-new" aria-hidden="true">${came} more ${came === 1 ? 'place' : 'places'} found</b></span>` : `${p ? `${seen + 1} of ${list.length}` : `All ${list.length} seen`} · ${yes} recommended`}${undo}</p>`;
   const card = p ? `<div class="sw-deck">${left.length > 2 ? '<i class="sw-back b2" aria-hidden="true"></i>' : ''}${left.length > 1 ? '<i class="sw-back" aria-hidden="true"></i>' : ''}
       <article class="sw-card" data-pid="${esc(p.id)}" tabindex="0" aria-label="${esc(p.name)}: arrow right to recommend, arrow left to skip">
-        <div class="sw-ph${kind ? ' sw-kind' : ''}" style="${p.photo ? `background-image:url('${esc(p.photo)}')` : kind ? `--kc:${esc(swKindColour())}` : ''}">${p.photo ? '' : kind ? `<div class="sw-icw"><span class="sw-ic" data-kind="${esc(p.icon && ENG_ICON[p.icon] ? p.icon : 'todo')}" aria-hidden="true">${(p.icon && ENG_ICON[p.icon]) || ENG_TODO}</span></div>` : `<span>${esc((p.type || '').slice(0, 1))}</span>`}
+        <div class="sw-ph${kind ? ' sw-kind' : ''}" style="${p.photo ? `background-image:url('${esc(p.photo)}')` : kind ? `--kc:${eat ? 'var(--tomato)' : esc(swKindColour())}` : ''}">${p.photo ? '' : kind ? `<div class="sw-icw"><span class="sw-ic" data-kind="${esc(kic)}" aria-hidden="true">${ENG_ICON[kic] || ENG_TODO}</span></div>` : `<span>${esc((p.type || '').slice(0, 1))}</span>`}
           <span class="sw-stamp yes" aria-hidden="true">Recommend</span><span class="sw-stamp no" aria-hidden="true">Not for us</span>
           <div class="sw-on"><small>${esc([p.type, p.km != null ? numUI(p.km) + ' km' : ''].filter(Boolean).join(' · '))}</small><h3>${esc(p.name)}</h3>
             <p>${closed ? `<b class="sw-closed ${closed}">${closed === 'permanent' ? 'Permanently closed' : 'Temporarily closed'}</b> · ` : ''}${p.rating ? `<span class="sw-rt" translate="no"><b>★ ${numUI(p.rating, 1, 1)}</b> ${p.reviews ? esc(swReviews(p.reviews)) : ''}</span> · ` : ''}<a href="${esc(swMaps(p) || gmLink(p.name, p.id))}" target="_blank" rel="noopener" translate="no">Google Maps</a></p>${swBy(p)}</div></div>
@@ -579,7 +599,7 @@ function swipeInner(){
     : swWaiting() ? `<div class="sw-empty sw-slot sw-end sw-more" role="status"><span class="sw-endic" aria-hidden="true"><span class="spin dark"></span></span><b>More places are on their way.</b><span class="sw-left" translate="no">${esc(tr(swLeftWords()))}</span><span>You can go on to the next step: they will wait for you here.</span></div>`
     : `<div class="sw-empty sw-slot sw-end"><span class="sw-endic" aria-hidden="true">${CHECK}</span><b>That’s all for ${esc(SW_CATS.find(c => c[0] === SW.cat)[1].toLowerCase())}.</b><span>Missing one? Add it below.</span></div>`;
   swFitSoon();
-  const picks = CM.fd ? [] : swOnce(Object.values(S).filter(x => x.d === 'yes' && x.cat === SW.cat).map(swShown));   // on a first draft the kept places are the step's own list, under the deck (editor.js)
+  const picks = CM.fd || eat ? [] : swOnce(Object.values(S).filter(x => x.d === 'yes' && x.cat === SW.cat).map(swShown));   // on a first draft the kept places are the step's own list, under the deck (editor.js)
   return `${tabs}${count}${card}
     ${picks.length ? `<div class="sw-picks"><b>Your picks</b>${picks.map(x => { const nm = x.gone ? 'A place you kept' : x.name, link = swMaps(x);
       return `<div class="sw-pick"><span>${esc(nm)}${link ? ` <small><a href="${esc(link)}" target="_blank" rel="noopener" translate="no">Google Maps</a></small>` : ''}</span>
@@ -629,18 +649,25 @@ function swDecide(d, c, asked){
   c.dataset.gone = '1';
   // Google's card: its id and the host's decision, nothing of Google's. A researched card is ours: it keeps its name and
   // where it is (the build finds it among the research by that name), not the rating or photo Google gave it.
-  swipes()[id] = { id, d, cat: SW.cat, ...(isOurs(id) ? { name: p.key || p.name, type: p.type, maps: p.maps, lat: p.lat, lng: p.lng, km: p.km, ...(p.gid ? { gid: p.gid } : {}) } : {}) };   // gid: the id Google located it by (ours to keep), so the build and the deck know it from Google's own card
-  SW.last = id; log('swipe', d); queueSave();
-  if (CM.fd) fdDeckPut(id, d);   // a first draft: a yes goes into the guide's draft at once too (editor.js)
+  // The editor's restaurants: nothing in the answers; a yes is a place in the guide's list, a no stays on this device (editor.js eatDecide).
+  const eat = SW.cat === 'eat';
+  if (eat) eatDecide(id, d, p);
+  else {
+    swipes()[id] = { id, d, cat: SW.cat, ...(isOurs(id) ? { name: p.key || p.name, type: p.type, maps: p.maps, lat: p.lat, lng: p.lng, km: p.km, ...(p.gid ? { gid: p.gid } : {}) } : {}) };   // gid: the id Google located it by (ours to keep), so the build and the deck know it from Google's own card
+    SW.last = id; log('swipe', d); queueSave();
+    if (CM.fd) fdDeckPut(id, d);   // a first draft: a yes goes into the guide's draft at once too (editor.js)
+  }
   const dir = d === 'yes' ? 1 : -1, keys = document.activeElement === c;
   c.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : ''; c.style.setProperty('--' + d, 1);
   c.style.transform = `translateX(${dir * 130}%) rotate(${dir * 14}deg)`; c.style.opacity = '0';
-  setTimeout(() => { if (CM.fd && d === 'yes') render(); else refreshSwipe(); if (keys) { const n = document.querySelector('.sw-card'); if (n) n.focus({ preventScroll: true }); } }, 240);
+  // A yes the list below shows, or the last restaurant (the deck closes): the step drawn again; else the deck alone.
+  setTimeout(() => { if ((CM.fd || eat) && d === 'yes' || (eat && !(swList() || []).some(x => !eatDecided()[x.id]))) render(); else refreshSwipe(); if (keys) { const n = document.querySelector('.sw-card'); if (n) n.focus({ preventScroll: true }); } }, 240);
   softRefresh(); phoneSoon();
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-swcat]'); if (t) { SW.cat = t.dataset.swcat; refreshSwipe(); loadPlaces(SW.cat); return; }
   const b = e.target.closest('[data-sw]'); if (b) return swDecide(b.dataset.sw, document.querySelector('.sw-card'));
+  if (e.target.closest('[data-swlast]') && SW.cat === 'eat') return eatUndo();   // the editor's restaurants (editor.js)
   if (e.target.closest('[data-swlast]')) { const was = swipes()[SW.last]; if (CM.fd && was && was.d === 'yes') fdDeckDrop(SW.last); delete swipes()[SW.last]; SW.last = null; queueSave(); if (CM.fd && was && was.d === 'yes') render(); else refreshSwipe(); softRefresh(); phoneSoon(); return; }
   const u = e.target.closest('[data-swundo]'); if (u) { const s = swipes(); delete s[u.dataset.swundo]; queueSave(); refreshSwipe(); softRefresh(); phoneSoon(); }
 });

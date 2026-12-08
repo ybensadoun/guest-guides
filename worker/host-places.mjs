@@ -15,7 +15,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hav, locateById, locateByWords, nameById, sameSort } from './places.mjs';
-import { nearby, gazetteer, featureFor, placeFacts } from './place-facts.mjs';
+import { nearby, gazetteer, featureFor, placeFacts, cleanWhy } from './place-facts.mjs';
 import { tidyName, due, lookedFor, mergeFacts, makeStore } from './place-store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
@@ -124,11 +124,11 @@ export async function fillPlaces(found, kept, ov, feats, { store, ask = null, ag
 }
 
 // Where the facts handed to the guide came from, for the editor's line under "Filled in for you" (Piece B of the places
-// work): from maps the item's own fields (kind, phone, url, schedule, price, book) to the source the kept row says, for
+// work): from maps the item's own fields (kind, phone, url, schedule, price, book, description) to the source the kept row says, for
 // the fields given only; at is the latest date among them; page is the page the hours or the price were read on (a site or
 // a search), else the page any other fact was read on. Google is never a source here: its facts are not kept. GeoNames
 // (a beach's kind) is not one of the editor's words yet, so a kind from it is left out. null when nothing was filled.
-const FILLED = { phone: 'phone', url: 'website', schedule: 'hours', price: 'price', book: 'book', season: 'season' }, SAID = new Set(['overture', 'site', 'search', 'claude']);
+const FILLED = { phone: 'phone', url: 'website', schedule: 'hours', price: 'price', book: 'book', season: 'season', description: 'why' }, SAID = new Set(['overture', 'site', 'search', 'claude']);
 export function filledOf(fields, sources, list) {
   const from = {}, ats = [], pages = {};
   for (const k of fields) {
@@ -236,8 +236,14 @@ export async function hostPlaces({ rows = [], cards = [], own = [], house, town 
     else if (f.season && f.season.from && f.season.to) e.season = { from: f.season.from, to: f.season.to };
     if (f.price) e.price = f.price;
     if (f.book === true) e.book = true;
+    // Its one line from its own site (8 Dec 2026), in six languages: the generator makes it the place's description when the
+    // host wrote no comment (and, for Things to do, the research has no description of its own). Only a place whose site was
+    // read has one; nothing is ever made up from its kind or its distance.
+    const why = cleanWhy(f.why);
+    if (why) e.why = why;
     if (!ours) e.pos = { from: 'google', at: today() };
-    const filled = filledOf(['kind', 'phone', 'url', 'schedule', 'season', 'price', 'book'].filter(k => k in e), (kept[p.gid] || {}).sources, p.list);
+    // description: named as filled only when it will be used, that is when the host wrote no comment.
+    const filled = filledOf(['kind', 'phone', 'url', 'schedule', 'season', 'price', 'book', ...(why && !String(p.about || '').trim() ? ['description'] : [])].filter(k => k in e || k === 'description'), (kept[p.gid] || {}).sources, p.list);
     if (filled) e.filled = filled;
     geo[p.key] = e;
   }

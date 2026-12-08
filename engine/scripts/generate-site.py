@@ -843,7 +843,13 @@ def host_items(rows, filters=False, unnamed=None):   # filters: Things to do (ki
               **({'gid': gid} if gid else {}), **({'pos': g['pos']} if g.get('pos') else {}), **({'always': True} if g.get('always') else {}), **({} if g.get('lat') else {'nomap': True}),
               'gmaps': g.get('gmaps') or (key if ismaps else 'https://www.google.com/maps/search/?api=1&query=' + __import__('urllib.parse').parse.quote_plus(nm or f"{args.lat},{args.lng}")
                                           + ('&query_place_id=' + __import__('urllib.parse').parse.quote_plus(gid) if gid else ''))}
-        if (r.get('c') or '').strip(): it['description'] = L(r['c'].strip())   # the host's own words; no comment, no description
+        if (r.get('c') or '').strip(): it['description'] = L(r['c'].strip())   # the host's own words, always first and never marked
+        # No comment: the place's one line from its own site (the worker's why, 8 Dec 2026: in the six languages already,
+        # never sent to translation), marked in filled below so the editor says "Suggested for you: please check". Only when
+        # it has every language of the guide; no line, no description.
+        why = g.get('why')
+        ours = not it.get('description') and isinstance(why, dict) and all(isinstance(why.get(l), str) and why[l].strip() for l in LANGS)
+        if ours: it['description'] = {l: why[l].strip() for l in LANGS}
         if isurl and not ismaps: it['url'] = key
         elif g.get('url'): it['url'] = g['url']   # its own website, from our sources
         for k2 in ('phone', 'hours', 'schedule', 'price', 'priceNote', 'wiki'):
@@ -859,17 +865,36 @@ def host_items(rows, filters=False, unnamed=None):   # filters: Things to do (ki
             fl = json.loads(json.dumps(g['filled']))
             if isurl and not ismaps: (fl.get('from') or {}).pop('url', None)
             if 'season' not in it: (fl.get('from') or {}).pop('season', None)
+            if not ours: (fl.get('from') or {}).pop('description', None)
             if fl.get('from'): it['filled'] = fl
+        if ours:   # the line is from the place's own site, as the worker read it
+            fl = it.setdefault('filled', {'at': (g.get('filled') or {}).get('at') or __import__('datetime').date.today().isoformat(), 'from': {}})
+            fl.setdefault('from', {})['description'] = 'site'
         if waits:
             no_name.append(key)
             if unnamed is not None: unnamed.append(it)
             continue
         items.append(it)
     return items
+# A description the generator suggested (the place's own line, filled.from.description), not the host's own words.
+suggested = lambda it: bool(((it.get('filled') or {}).get('from') or {}).get('description'))
+# A host's pick that the research found too: the research's item, with the host's comment when they wrote one; else the
+# research's own description; else the place's line from its own site, marked as suggested.
+def with_pick(twin, it):
+    out = {**twin, 'hostPick': True}
+    if it.get('description') and not suggested(it): out['description'] = it['description']
+    elif it.get('description') and not twin.get('description'):
+        out['description'] = it['description']
+        fl = json.loads(json.dumps(twin.get('filled') or {'at': it['filled'].get('at')}))
+        fl.setdefault('from', {})['description'] = 'site'
+        if not fl.get('page') and it['filled'].get('page'): fl['page'] = it['filled']['page']
+        out['filled'] = fl
+    return out
+DESC_DOC = ' description: the host\'s comment, else (no comment, and for Things to do no description of the research) the place\'s one line from its own site, in the guide\'s languages, with filled.from.description = "site" (the editor shows it as a suggestion to check).'
 UNNAMED_DOC = ' unnamed: places the host picked or kept whose name nobody has given yet (no words of theirs, none in our directory): never shown to guests; the editor asks the host to name each one, which moves it into items.'
 def write_host_places(rows, file):
     waiting = []
-    doc = {'_doc': "The host's own list, written by generate-site.py. No researched places are added here. season: {from, to} as MM-DD, a place open only part of the year with no hours of ours (no schedule)." + UNNAMED_DOC + LOOK_DOC, 'items': host_items(rows, unnamed=waiting)}
+    doc = {'_doc': "The host's own list, written by generate-site.py. No researched places are added here. season: {from, to} as MM-DD, a place open only part of the year with no hours of ours (no schedule)." + DESC_DOC + UNNAMED_DOC + LOOK_DOC, 'items': host_items(rows, unnamed=waiting)}
     if waiting: doc['unnamed'] = waiting
     (SITE / f'content/{file}.json').write_text(json.dumps(doc, ensure_ascii=False, indent=1))
 fav, night = host_list('favEat'), host_list('favNight')
@@ -907,14 +932,14 @@ if todo_file.exists() or kept or added:
         key = plain(en_name(it))
         twin = next((x for x in found if gid_of(it) and gid_of(x) == gid_of(it)), None) or next((x for x in found if len(key) >= 5 and (key in plain(en_name(x)) or plain(en_name(x)) in key)), None)
         if twin:
-            found.remove(twin); it = {**twin, 'hostPick': True, **({'description': it['description']} if it.get('description') else {})}
+            found.remove(twin); it = with_pick(twin, it)
         if not listed(it): picks.append(it)
     # A kept card nobody could name that the research also found: the research's own name and words are its own, so it
     # does not wait for the host to name it. One already listed (kept twice, as Google's card and the research's) is dropped.
     for it in list(waiting):
         twin = next((x for x in found if gid_of(it) and gid_of(x) == gid_of(it)), None)
         if twin:
-            found.remove(twin); it2 = {**twin, 'hostPick': True, **({'description': it['description']} if it.get('description') else {})}
+            found.remove(twin); it2 = with_pick(twin, it)
             if not listed(it2): picks.append(it2)
         if twin or (gid_of(it) and any(gid_of(x) == gid_of(it) for x in picks)):
             waiting.remove(it)
@@ -927,6 +952,7 @@ if todo_file.exists() or kept or added:
         return y
     todo_doc['items'] = [ours(x) for x in picks]
     todo_doc['_doc'] = with_look(todo_doc.get('_doc'))
+    if DESC_DOC not in todo_doc['_doc']: todo_doc['_doc'] += DESC_DOC
     if waiting: todo_doc['unnamed'] = waiting; todo_doc['_doc'] = (todo_doc.get('_doc') or '') + ('' if UNNAMED_DOC in (todo_doc.get('_doc') or '') else UNNAMED_DOC)
     else: todo_doc.pop('unnamed', None)
     todo_file.write_text(json.dumps(todo_doc, ensure_ascii=False, indent=1))
