@@ -20,6 +20,7 @@ export const WORDS = {
   build_failed: 'A guide did not build',
   job_failed: 'A job from the editor failed',
   build_thin: 'A guide was built with parts missing',
+  languages_left: 'A guide is still missing texts in some of its languages',
   photos_missing: 'Listing photos did not download',
   build_loop: 'A build stopped three times and was given up',
   requeued: 'A build was put back in the queue',

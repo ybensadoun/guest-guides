@@ -10517,5 +10517,40 @@
 "ca": "No hem trobat res més d’aquest lloc. Els hostes tenen igualment el punt al mapa i el botó de Google Maps.",
 "es": "No hemos encontrado nada más de este sitio. Los huéspedes tienen igualmente el punto en el mapa y el botón de Google Maps.",
 "fr": "Rien d’autre trouvé pour ce lieu. Les voyageurs ont quand même le repère sur la carte et le bouton Google Maps."
+},
+"Writing your guide in {x}.": {
+"ca": "Escrivint la teva guia en {x}.",
+"es": "Escribiendo tu guía en {x}.",
+"fr": "Rédaction de votre guide en {x}."
+},
+"Your other languages follow a few minutes after it is ready.": {
+"ca": "Els altres idiomes arriben uns minuts després que estigui llesta.",
+"es": "Tus otros idiomas llegan unos minutos después de que esté lista.",
+"fr": "Vos autres langues suivent quelques minutes après."
+},
+"Ready in {x} first, your other languages a few minutes later.": {
+"ca": "Llesta primer en {x}, els altres idiomes uns minuts després.",
+"es": "Lista primero en {x}, tus otros idiomas unos minutos después.",
+"fr": "Prêt d’abord en {x}, vos autres langues quelques minutes plus tard."
+},
+"Your language first, then {n} more": {
+"ca": "Primer el teu idioma, després {n} més",
+"es": "Primero tu idioma, luego {n} más",
+"fr": "Votre langue d’abord, puis {n} de plus"
+},
+"Writing it in your language": {
+"ca": "Escrivint-la en el teu idioma",
+"es": "Escribiéndola en tu idioma",
+"fr": "Rédaction dans votre langue"
+},
+"Adding your other languages: {x}. A few minutes.": {
+"ca": "Afegint els altres idiomes: {x}. Uns minuts.",
+"es": "Añadiendo tus otros idiomas: {x}. Unos minutos.",
+"fr": "Ajout de vos autres langues : {x}. Quelques minutes."
+},
+"Your other languages are being added.": {
+"ca": "S’estan afegint els altres idiomes.",
+"es": "Se están añadiendo tus otros idiomas.",
+"fr": "Vos autres langues sont en cours d’ajout."
 }
 }

@@ -824,7 +824,7 @@ function cmGuide(c) {
     ${'listing' in h || !(c.files || {})['house-page'] ? cf('Your listing link', 'files/house/listing', h.listing || '', { type: 'url' }) : ''}</div>
     <div class="f full"><span class="lab">Languages</span><p class="hint">The guide opens in the guest’s phone language when it can. The first one is the main language.</p>
     <div class="chips">${Object.entries(ED_LANGS).map(([k, n]) => { const on = langs.includes(k), miss = on ? edMissing(k) : 0; return `<label class="chip"><input type="checkbox" data-clang="${k}"${on ? ' checked' : ''}${k === langs[0] ? ' disabled' : ''}><span>${n}${k === langs[0] ? ' (main)' : ''}${miss ? ` · ${miss} to translate` : ''}</span></label>`; }).join('')}</div>
-    ${CM.fd ? '<p class="hint">Finishing your guide translates it into the languages you tick.</p></div>' : `<div class="cm-row"><button class="btn small" type="button" data-translate${CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? ' disabled' : ''}>Translate missing texts</button><span class="hint" id="edJob">${esc(CM.trDone || '')}</span></div>
+    ${CM.fd ? '<p class="hint">Finishing your guide translates it into the languages you tick.</p></div>' : `${laBusy() ? `<p class="hint" id="laLine" role="status">${esc(laLine())}</p>` : ''}<div class="cm-row"><button class="btn small" type="button" data-translate${laBusy() || CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? ' disabled' : ''}>Translate missing texts</button><span class="hint" id="edJob">${esc(CM.trDone || '')}</span></div>
     ${CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? progBar('tr', 'Translation') : ''}
     <p class="hint">Usually takes a few minutes. Until a text is translated, guests see it in the main language. The translations arrive as changes you preview and publish.</p></div>`}`;
 }
@@ -2591,7 +2591,10 @@ const PROG_STEPS = {
   // facts were already kept); a place never seen is read from its website in about 15 s (the editor's lookup, 11 Nov). The research runs at the build only when it was not done while the host answered.
   build: [[/Reading your answers/, 5], [/Finding your favourite places/, () => Math.min(180, 15 * buildPlaces()), () => buildPlaces() > 0], [/Finishing the research/, 120, () => false],
     [/Researching: markets/, 180, () => !(AREA.full || {}).markets], [/Researching: todo/, 180, () => !(AREA.full || {}).todo], [/Researching: emergency/, 85, () => !(AREA.quick || {}).emergency],
-    [/Building the guide/, 10], [/Translating/, () => 120 * Math.max(1, buildLangs().length), () => buildLangs().length > 0], [/Saving the guide/, 15]]
+    // Translating (8 Dec 2026): the host's language only (Yohann, 7 Dec 2026: the other languages come after the build,
+    // worker/translate-after.mjs), 90 s whatever the guide's languages; a guess, to be measured on the first real build. A
+    // first draft being finished (A._fd) still translates every language in its build: 120 s a language as measured.
+    [/Building the guide/, 10], [/Translating/, () => A._fd ? 120 * Math.max(1, buildLangs().length) : 90, () => !A._fd || buildLangs().length > 0], [/Saving the guide/, 15]]
 };
 // What the build works from: the languages beyond the guide's own (the worker translates into those, and into its own for
 // texts in another language), and the host's places it looks up (worker placesOf: their lists and the cards they kept).
@@ -2627,7 +2630,7 @@ function progBuild(j) {
     return { pct: Math.max(j.shown || 0, 2), left: null, k: -1, words: 'Waiting for its turn',
       text: wait > 120000 ? 'Still waiting to start. Our service may be busy or paused: it starts by itself as soon as it can.' : `Waiting for its turn · then about ${Math.max(1, Math.round(total / 60))}\u00a0min` };
   }
-  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Researching: events': 'Finding events', 'Translating': 'Translating into your languages', 'Finding your favourite places': 'Looking up the places you recommend' })[j.message] || String(j.message || '').replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
+  const words = ({ 'Researching: markets': 'Looking for markets', 'Researching: todo': 'Looking for things to do', 'Researching: emergency': 'Finding emergency numbers', 'Researching: events': 'Finding events', 'Translating': A._fd ? 'Translating into your languages' : 'Writing it in your language', 'Finding your favourite places': 'Looking up the places you recommend' })[j.message] || String(j.message || '').replace(/ · .*$/, '').replace(/^Starting again$/, 'Starting');
   if (k < 0) return { pct: Math.max(j.shown || 0, 3), text: words, left: null, k, words };
   if (j.startAt == null) j.startAt = j.phaseAt || now;
   const u = progSecs(S[k]), t = (now - (j.phaseAt || now)) / 1000, over = t - u, later = S.slice(k + 1).filter(progRuns).reduce((a, x) => a + progSecs(x), 0);
@@ -3434,6 +3437,7 @@ function cmApplyTranslations(map) {
 async function cmTranslate() {
   const langs = edLangs().filter(l => edMissing(l) > 0);
   const end = msg => { CM.trJob = null; CM.trDone = msg; render(); };
+  if (laBusy()) return end('Your other languages are being added.');   // the build's own job: never a second one beside it
   if (!langs.length) return end('Everything is already translated.');
   if (CM.trJob) return;
   CM.trDone = ''; CM.trJob = { status: 'queued', since: Date.now() }; render();
@@ -3453,6 +3457,87 @@ async function cmTranslate() {
     }
     end('Still waiting. Check again in a while.');
   } catch (e) { end('Did not work: ' + niceError(e)); }
+}
+/* --- The other languages after a build (Yohann, 7 Dec 2026: the guide is built in the host's language, "then we are going
+   to go and fix it and add the other languages"; 8 Dec 2026). The worker publishes the guide in the host's language, every
+   other language showing the host's words, then its translate job (params.from 'build', worker/translate-after.mjs) fills
+   them into the live guide and the draft. This editor may hold a copy loaded before that: it asks for the job (only for a
+   guide built in the last 3 days), watches it every 10 s while it is queued or running, and once done fills its result into
+   its own copies with the worker's rule (laFill), so a later save or Publish never takes the translations back. If its
+   live copy changed by that, the editor had written the old one over the worker's (a Publish meanwhile): it writes the
+   guide back once, saying nothing. While the job runs, one quiet line (Name and languages, the ready screen) and no second
+   translation of its own. --- */
+const LA = { id: '', st: '', langs: [], done: new Set(), timer: 0 };
+const LA_DAYS = 3, LA_EVERY = 10000, LA_FIXED = new Set(['appName', 'houseName', 'brandSub']);   // the generator's own words, never translated (translate-after.mjs I18N_FIXED)
+// The worker's fill rule (worker/translate-after.mjs fillContent; keep both the same): a text whose source words are a key of
+// the map takes the translation in each language where it is missing, empty or still those source words; the source
+// language, a real translation and a text the host changed are left alone. content.i18n: per language, key by key.
+function laFill(c, map, src, langs) {
+  if (!c || !map || typeof map !== 'object') return 0;
+  const want = (langs || []).filter(l => l !== src && l in ED_LANGS), D = c.i18n, S = D && D[src]; let n = 0;
+  // The same words: letters and digits (the build repairs punctuation after the generator, each copy by its own language's rules: translate-after.mjs sameWords).
+  const W = x => String(x ?? '').normalize('NFC').toLowerCase().replace(/ŀ/g, 'l').replace(/[^\p{L}\p{N}]+/gu, ''), by = new Map();
+  for (const [k, v] of Object.entries(map)) { const w = W(k); if (w && !by.has(w)) by.set(w, v); }
+  const of = x => typeof x === 'string' && by.get(W(x));
+  const put = (o, k, s, t) => { if (typeof t === 'string' && t.trim() && t !== o[k] && (o[k] == null || o[k] === '' || W(o[k]) === W(s))) { o[k] = t; n++; } };
+  const walk = x => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') { if (edIs18(x)) { const s = x[src], t = of(s); if (t) for (const l of want) put(x, l, s, t[l]); } else Object.values(x).forEach(walk); } };
+  walk(c.files || {});
+  if (S && typeof S === 'object') for (const [k, s] of Object.entries(S)) { const t = !LA_FIXED.has(k) && of(s); if (t) for (const l of want) if (D[l] && typeof D[l] === 'object') put(D[l], k, s, t[l]); }
+  return n;
+}
+const laHas = (c, langs) => { const have = ((c || {}).site || {}).languages; return Array.isArray(have) ? (langs || []).filter(l => have.includes(l)) : (langs || []); };
+const laBusy = () => CM.on && !!CM.g && LA.id === CM.g.id && (LA.st === 'queued' || LA.st === 'running');
+const laLine = () => laBusy() && LA.langs.length ? `Adding your other languages: ${blList(LA.langs.map(blLang))}. A few minutes.` : '';
+async function laLook() {
+  clearTimeout(LA.timer);
+  const g = CM.g, fin = Date.parse((GUIDE || {}).finished_at || '');
+  if (!CM.on || CM.fd || !g || !fin || Date.now() - fin > LA_DAYS * 864e5) { if (LA.st) { LA.st = ''; laDraw(); } return; }
+  if (LA.id !== g.id) Object.assign(LA, { id: g.id, st: '', langs: [], done: new Set() });
+  let rows = null;
+  try { await ensureFresh(); rows = await sb(`/rest/v1/guide_jobs?select=id,kind,status,langs,params,result,created_at&guide_id=eq.${g.id}&kind=eq.translate&params->>from=eq.build&created_at=gte.${encodeURIComponent(new Date(fin - 6e4).toISOString())}&order=created_at.desc&limit=5`); }
+  catch (e) { rows = null; }
+  if (!CM.on || !CM.g || LA.id !== CM.g.id) return;   // another house meanwhile: its own look
+  if (!Array.isArray(rows)) { if (laBusy()) LA.timer = setTimeout(laLook, LA_EVERY); return; }   // not read: asked again only while watching
+  rows = rows.filter(j => j && j.kind === 'translate' && (j.params || {}).from === 'build');
+  const top = rows[0], was = LA.st, wait = top && Date.parse((top.params || {}).wait || '') > Date.now();
+  LA.st = !top ? '' : top.status === 'queued' && wait ? 'wait' : top.status; LA.langs = top && Array.isArray(top.langs) ? top.langs : [];   // a retry told to wait hours is not "a few minutes"
+  const fresh = rows.filter(j => j.status === 'done' && j.result && typeof j.result === 'object' && !LA.done.has(j.id)).reverse();
+  fresh.forEach(j => LA.done.add(j.id));
+  const n = fresh.length ? laApply(fresh) : 0;
+  if (laBusy() || (!top && Date.now() - fin < 12e4)) LA.timer = setTimeout(laLook, LA_EVERY);   // just built: the worker queues its job a moment after the save
+  if (LA.st !== was || n) laDraw(n > 0);
+}
+// The jobs' maps into both loaded copies, oldest first; the guide written back once when its live copy changed.
+function laApply(jobs) {
+  let a = 0, b = 0;
+  for (const j of jobs) { const src = (j.params || {}).src || edLangs()[0], langs = j.langs || [];
+    a += laFill(CM.g.content, j.result, src, laHas(CM.g.content, langs)); b += laFill(CM.live.content, j.result, src, laHas(CM.live.content, langs)); }
+  if (b) laHeal();
+  return a + b;
+}
+// The one write, taken in turn with the editor's saves (CM.saving) as heldWrite does: the live guide, and the draft as cmSave
+// decides it (none when nothing differs). Not written: the next look (a reload) heals it, nothing said.
+async function laHeal() {
+  if (CM.fd) return;
+  while (CM.saving) await CM.saving;
+  CM.saving = (async () => {
+    const dirty = !cmSame(cmW(), CM.live);
+    try { await ensureFresh(); await sb('/rest/v1/guides?id=eq.' + CM.g.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { content: CM.live.content, draft: dirty ? { content: CM.g.content, theme: CM.g.theme, savedAt: new Date().toISOString() } : null } }); GUIDE.content = CM.live.content; }
+    catch (e) { /* below: nothing said */ }
+  })();
+  try { await CM.saving; } finally { CM.saving = null; }
+  if (CM.again) { CM.again = false; cmSave(); }
+  if (typeof cmPhoneRefresh === 'function') cmPhoneRefresh();
+}
+// The ready screen (runtime.js readyHTML, #blang) and Name and languages: drawn where they show, never while the host types.
+const laReadyHTML = () => { const s = laLine(); return s ? `<p class="hd-n">${esc(s)}</p>` : ''; };
+function laDraw(filled = false) {
+  const b = document.getElementById('blang'); if (b) b.innerHTML = laReadyHTML();
+  if (!laBusy() && CM.trDone === 'Your other languages are being added.') CM.trDone = '';   // said while it ran (cmTranslate): no longer true
+  if (!CM.on || !document.querySelector('.edz')) return;
+  const a = document.activeElement, typing = a && a.closest && a.closest('.edz input, .edz textarea, .edz select');
+  if (route() === 'guide' && !typing) render(); else cmMarks();
+  if (filled && typeof cmPhoneRefresh === 'function') cmPhoneRefresh();
 }
 
 /* --- Typing, ticking, adding, removing --- */
@@ -3737,6 +3822,7 @@ function cmInit() {
   const step = new URLSearchParams(location.search).get('step') || CM_OPENED_ON;   // the page's first draw is the builder's, which may send an address it does not know elsewhere
   if (step && cmIsPage(step)) history.replaceState(null, '', location.pathname + '#' + step);
   cmHeld();   // markets the build held back: asked and added by themselves, the editor never waits for them
+  setTimeout(laLook);   // the build's other languages (laLook): after the first paint, never waited for
   if (fd && A._researchJob) setTimeout(areaWatch);   // a first draft: the research's cards for the Attractions deck (fdDeckHTML)
 }
 (function () {
@@ -4136,10 +4222,11 @@ function cmInit() {
    lines of the dark card's own family */
 .cm-held{display:flex;flex-direction:column;gap:4px;margin:0;padding:2px 0 2px 12px;box-shadow:inset 3px 0 0 var(--line);font-size:15px;line-height:1.5}
 .cm-held p{margin:0}.cm-held .hd-n{font-weight:700}
-#bheld{display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:620px}
-#bheld:empty{display:none}
-.hero #bheld p{margin:0;font-size:15.5px;line-height:1.5}
+#bheld,#blang{display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:620px}
+#bheld:empty,#blang:empty{display:none}
+.hero #bheld p,.hero #blang p{margin:0;font-size:15.5px;line-height:1.5}
 .hero #bheld .hd-n{font-weight:600}
+.hero #blang .hd-n{opacity:.85}
 .hero #bheld .hd-g{opacity:.85}
 .cm-fdl{margin:0;padding:2px 0 2px 12px;box-shadow:inset 3px 0 0 var(--line);font-size:15px;line-height:1.5;color:var(--muted)}   /* a first draft: what finishing adds there (cmFdLine) */
 #cmSlugNote{display:flex;flex-direction:column;gap:8px}#cmSlugNote p{overflow-wrap:anywhere}

@@ -31,6 +31,7 @@ import { makeTranslate } from './translate.mjs';   // the translation's parts, a
 import { makeDraftLane, firstDraftJob, storageFor } from './first-draft.mjs';   // job first-draft: a guide from the answers, nothing paid, in a lane of its own
 import { finishOf, finishMerge, finishSave, FINISH_FAILED } from './finish-merge.mjs';   // "Finish my guide" on a first draft: the build merged with the host's draft
 import { gainTags } from './event-tags.mjs';   // an automatic event found again gains "for kids" or "dogs" when a source now says so
+import { pairsOf, laterRow, mapOf, leftOver, fillContent, langsOf, retryOf, waiting } from './translate-after.mjs';   // the host's language first, the other languages after the build (8 Dec 2026)
 import { makeAlert } from './alert.mjs';   // a problem recorded and, within limits, emailed to the owner (we are told when something breaks)
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
@@ -272,7 +273,7 @@ async function build(g) {
   // What this build had to do without (a research part, translations): told once at its end (build_thin), never to the
   // host, and the build's result stays the same.
   const thin = [], who = { guide: id, owner: g.owner, slug: g.slug };
-  let researchDir = null;
+  let researchDir = null, later = null;   // later: the other languages, for the translate job after the save
   if (RESEARCHING) { researchDir = join(job, 'research'); const quick = await areaResearch(A, researchDir, id); await research(A, researchDir, id, { thin });
     // No events from a research before the build (a guide queued without the maker's page, or its search never came): the
     // first events are found here, once. Never on a rebuild: the monthly run keeps a built guide's events (8 Dec 2026).
@@ -288,7 +289,11 @@ async function build(g) {
     // No language ticked (an answer set from before 22 Nov 2026): the generator's six, so they are translated too.
     const langs = ((A.languages || []).filter(l => ['en', 'es', 'fr', 'ca', 'de', 'nl'].includes(l)).length ? A.languages : ['en', 'es', 'fr', 'ca', 'de', 'nl']).filter(l => l !== srcLang && ['en', 'es', 'fr', 'ca', 'de', 'nl'].includes(l));
     // Into the guide's own language too: a listing read from airbnb.es is in Spanish, whatever language the guide is in.
-    if (need.length) { say(id, 'Translating'); const map = await translate(need, [srcLang, ...langs], srcLang);
+    // The host's language first (Yohann, 7 Dec 2026): a guide is built and published in it alone, the other languages are
+    // added after it by a translate job (worker/translate-after.mjs, queued once the guide is saved; 8 Dec 2026). A first
+    // draft being finished (FD) still translates every language here: its merge needs every changed text in every one.
+    if (need.length) { say(id, 'Translating'); const map = await translate(need, FD ? [srcLang, ...langs] : [srcLang], srcLang);
+      if (!FD) later = { src: srcLang, langs, texts: pairsOf(need, map, srcLang) };
       // A text that did not come back (Claude down, the day's budget spent, a cut answer) stays as it is: worker/translate.mjs.
       const asked = [...new Set(need)], left = asked.filter(t => !map[t]).length;
       if (left) thin.push(`translation: ${left} of ${asked.length} text(s) left untranslated${left === asked.length ? ' (none came back: skipped)' : ''}`);
@@ -325,6 +330,8 @@ async function build(g) {
   await lastSay;
   const body = { content: row.content, theme: row.theme, draft: null, status, message: null, finished_at: new Date().toISOString() };   // a new build replaces any unpublished editor changes
   if (FD) await finishSave(FD, body, { rest }); else await patch(id, body);   // a first draft: the merge holds them, saved only if its draft did not change meanwhile
+  const lr = later && laterRow(id, later);   // only once saved (a failed save threw above); not queued: told with build_thin, the guide stays in the host's words
+  if (lr) await rest('/rest/v1/guide_jobs', { method: 'POST', body: lr, headers: { Prefer: 'return=minimal' } }).then(() => log(`  other languages (${lr.langs.join(', ')}): ${lr.params.texts.length} texts queued`), e => thin.push(`other languages not queued (${lr.langs.join(', ')}): ${e.message}`));
   rest('/rest/v1/events', { method: 'POST', body: { user_id: g.owner, guide_id: id, kind: 'guide_built', data: { slug: g.slug, images: n, status } }, headers: { Prefer: 'return=minimal' } }).catch(() => {});
   rmSync(siteDir, { recursive: true, force: true });
   log(`  built ${g.slug}: ${n} images, status ${status}`);
@@ -407,6 +414,7 @@ async function requeue(g, message, also = '') {
    live guide: new translations are previewed and published like any change. The texts also go back in the job's result,
    for the editor that is still open (it fills them into its own copy, so nothing it saved meanwhile is lost). */
 async function translateJob(j, jp) {
+  if ((j.params || {}).from === 'build') return laterJob(j, jp);
   const g = (await rest('/rest/v1/guides?select=content,draft&id=eq.' + j.guide_id))[0];
   const c = g.draft && g.draft.content ? g.draft.content : g.content, main = ((c.site || {}).languages || ['en'])[0] || 'en';
   const todo = i18nOf(c.files || {}).filter(o => o[main] && j.langs.some(l => !o[l]));
@@ -421,6 +429,35 @@ async function translateJob(j, jp) {
   await rest('/rest/v1/guides?id=eq.' + j.guide_id, { method: 'PATCH', body: { draft: { ...draft, savedAt: new Date().toISOString() } }, headers: { Prefer: 'return=minimal' } });
   const result = Object.fromEntries(Object.entries(map).map(([k, t]) => [k, Object.fromEntries(j.langs.filter(l => t[l]).map(l => [l, t[l]]))]));
   await jp({ status: 'done', message: n + ' texts translated', result, finished_at: new Date().toISOString() });
+}
+// The other languages of a guide just built in the host's language (params.from 'build', queued by build(); the rule in
+// worker/translate-after.mjs): the original texts translated, filled into the newest content and draft where a language
+// still shows the host's words, saved only if nobody saved meanwhile (read again and filled again, 5 tries, as
+// refreshEvents). Never makes a draft. The map goes back in the job (result) for the editor that is open. What did not
+// come back is asked again 30 minutes later, then 24 hours later (params.wait); after that we are told (languages_left).
+async function laterJob(j, jp) {
+  const P = j.params || {}, src = P.src || 'en', pairs = (P.texts || []).filter(p => Array.isArray(p) && p[0] && p[1]), langs = j.langs || [];
+  const originals = [...new Set(pairs.map(p => p[1]))];
+  const tr = originals.length && langs.length ? await translate(originals, langs, src, (done, all) => jp({ message: `Translating ${done} of ${all}` })) : {};
+  const map = mapOf(pairs, tr, langs), left = leftOver(pairs, tr, langs);
+  let n = 0;
+  for (let tries = 1; Object.keys(map).length; tries++) {
+    const now = (await rest(`/rest/v1/guides?select=updated_at,content,draft&id=eq.${j.guide_id}`))[0];
+    if (!now || !now.content) break;   // the guide is gone or empty: nothing to fill
+    const live = now.content, draft = now.draft && now.draft.content ? now.draft : null;
+    const a = fillContent(live, map, src, langsOf(live, langs)), b = draft ? fillContent(draft.content, map, src, langsOf(draft.content, langs)) : 0;
+    n = a + b; if (!n) break;
+    const body = { ...(a ? { content: live } : {}), ...(b ? { draft: { ...draft, savedAt: new Date().toISOString() } } : {}) };
+    const saved = await rest(`/rest/v1/guides?id=eq.${j.guide_id}&updated_at=eq.${encodeURIComponent(now.updated_at)}`, { method: 'PATCH', body, headers: { Prefer: 'return=representation' } });
+    if (saved && saved.length) break;
+    if (tries >= 5) throw new Error('The guide kept changing while we saved: try again in a moment.');
+    await new Promise(r => setTimeout(r, 1500 * tries));
+  }
+  const next = retryOf(j, left);
+  if (next) await rest('/rest/v1/guide_jobs', { method: 'POST', body: next, headers: { Prefer: 'return=minimal' } }).catch(e => problem('languages_left', `${left.length} text(s) not translated into ${langs.join(', ')} and not queued again: ${e.message}`, { guide: j.guide_id, more: { job: j.id } }));
+  else if (left.length) problem('languages_left', `${left.length} of ${pairs.length} text(s) still not translated into ${langs.join(', ')} after ${(+P.tries || 0) + 1} tries; guests see the host's words there. First: ${left.slice(0, 5).map(p => p[0].slice(0, 60)).join(' | ')}`, { guide: j.guide_id, more: { job: j.id } });
+  log(`  other languages: ${n} value(s) filled, ${left.length} text(s) left${next ? ', asked again at ' + next.params.wait : ''}`);
+  await jp({ status: 'done', message: `${n} texts filled${left.length ? `, ${left.length} left${next ? ' (asked again later)' : ''}` : ''}`, result: map, finished_at: new Date().toISOString() });
 }
 
 /* ---------- Find more: web research for new things to do, markets or events, returned as suggestions ----------
@@ -972,9 +1009,12 @@ const DRAFTS = makeDraftLane({ rest, max: Math.max(1, +env.FIRST_DRAFT_AT_ONCE |
 async function runJobs() {
   await DRAFTS.tick().catch(e => log('first drafts:', e.message));   // their own slots, never one of the three below
   if (STOPPING || RUNNING.size >= MAX_JOBS) return;
-  const jobs = await rest('/rest/v1/guide_jobs?select=id,guide_id,kind,langs,params&status=eq.queued&kind=neq.first-draft&order=created_at.asc&limit=10');
+  // 25 read (10 before 8 Dec 2026): a translate job told to wait (params.wait, a retry of the other languages) is passed
+  // over until its time, and the jobs behind it still run.
+  const jobs = await rest('/rest/v1/guide_jobs?select=id,guide_id,kind,langs,params&status=eq.queued&kind=neq.first-draft&order=created_at.asc&limit=25');
   for (const j of jobs || []) {
     if (RUNNING.size >= MAX_JOBS) break;
+    if (waiting(j)) continue;
     if (WRITES(j.kind) && [...RUNNING.values()].some(r => r.guide === j.guide_id && WRITES(r.kind))) continue;
     const jp = b => rest('/rest/v1/guide_jobs?id=eq.' + j.id, { method: 'PATCH', body: b, headers: { Prefer: 'return=minimal' } }).catch(e => log('  job', j.id.slice(0, 8), 'status not written:', e.message));
     const won = await rest('/rest/v1/guide_jobs?id=eq.' + j.id + '&status=eq.queued', { method: 'PATCH', body: { status: 'running', message: j.kind === 'translate' ? 'Translating' : j.kind === 'cover-art' ? 'Starting the drawing' : j.kind === 'place-facts' ? 'Starting to look' : 'Starting the search' }, headers: { Prefer: 'return=representation' } });

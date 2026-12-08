@@ -284,7 +284,10 @@ function blStepLines(k){
     case 4: return town ? [`Looking for things to do around ${town}.`] : ['Looking for things to do around the house.'];
     case 5: return ['Looking for the nearest pharmacy and hospital.', 'Looking for the pharmacy on duty nearest to the house.'];
     case 6: return ['Laying out the pages of your guide.', ...(photos ? ['Putting your photos in their rooms.'] : [])];
-    case 7: { const L = buildLangs().map(blLang); return L.length ? [`Translating into ${blList(L)}.`, ...L.map(x => `Your welcome, rooms and rules, going into ${x}.`)] : []; }
+    // The host's language first (Yohann, 7 Dec 2026): the build writes the guide in it, the other languages come after it
+    // (worker/translate-after.mjs). A first draft being finished still translates them all here.
+    case 7: { const L = buildLangs().map(blLang); if (!A._fd) return [`Writing your guide in ${blLang(buildSrc())}.`, ...(L.length ? ['Your other languages follow a few minutes after it is ready.'] : [])];
+      return L.length ? [`Translating into ${blList(L)}.`, ...L.map(x => `Your welcome, rooms and rules, going into ${x}.`)] : []; }
     case 8: return ['Saving your guide and its photos.'];
   }
   return [];
@@ -313,12 +316,13 @@ function blLines(){
   add(help.length, 'Emergency numbers, the nearest pharmacy and hospital.');
   const ph = help.find(x => /farm[aà]c|pharm|apothe/i.test(x) && x.length <= 40); add(ph, ph && `For a pharmacy, guests find ${ph}.`);
   const ho = help.find(x => /hospital|h[oô]pital|cl[ií]nic/i.test(x) && x.length <= 40); add(ho, ho && `The nearest hospital, ${ho}, with directions.`);
-  const L = buildLangs().length + 1;
+  const L = buildLangs().length + 1, all = L > 1 && !!A._fd;   // all: every language in the build itself (a first draft being finished); else they come after it
+  add(L > 1 && !A._fd, `Ready in ${blLang(buildSrc())} first, your other languages a few minutes later.`);
   add(L > 1, `Guests will read it in ${L} languages.`);
   add(L > 1, `Each phone opens it in its own language, when it is one of your ${L}.`);
   const am = (A.amenities || []).length; add(am > 2, `${am} things your place offers, the most asked for first.`);
   add(v('checkIn') && v('checkOut'), `Check-in from ${v('checkIn')} and check-out by ${v('checkOut')}, always at hand.`);
-  const rules = lines('houseRules').length; add(rules, rules === 1 ? (L > 1 ? 'Your house rule, in every language of the guide.' : 'Your house rule, where guests look for it.') : L > 1 ? `Your ${rules} house rules, in every language of the guide.` : `Your ${rules} house rules, where guests look for them.`);
+  const rules = lines('houseRules').length; add(rules, rules === 1 ? (all ? 'Your house rule, in every language of the guide.' : 'Your house rule, where guests look for it.') : all ? `Your ${rules} house rules, in every language of the guide.` : `Your ${rules} house rules, where guests look for them.`);
   add(+v('sleeps') > 0 && +v('bedrooms') > 0, +v('bedrooms') === 1 ? `Sleeps ${v('sleeps')}, with 1 bedroom, on the house page.` : `Sleeps ${v('sleeps')}, with ${v('bedrooms')} bedrooms, on the house page.`);
   add(v('wifiName') && v('wifiPassword'), 'The Wi-Fi password, with a copy button and a QR code.');
   add(v('arrival'), 'How to get in, in your own words.');
@@ -340,7 +344,7 @@ function blNext(){
 function blRows(){
   const n = buildPlaces(), L = buildLangs().length + 1;
   return [[0, 'Your answers and photos'], ...(n ? [[1, n === 1 ? 'The place you recommend' : `The ${n} places you recommend`]] : []), [2, 'Local events, markets with their hours'],
-    [6, 'Trains and stops, the map, every page'], ...(L > 1 ? [[7, `Your guests’ ${L} languages`]] : []), [8, 'Saving it']];
+    [6, 'Trains and stops, the map, every page'], ...(L > 1 ? [[7, A._fd ? `Your guests’ ${L} languages` : `Your language first, then ${L - 1} more`]] : []), [8, 'Saving it']];
 }
 function blSteps(k){
   const R = blRows(), cur = k < 0 ? -1 : R.reduce((c, r, i) => r[0] <= k ? i : c, 0);
@@ -427,7 +431,8 @@ function readyHTML(g){
   const url = `<div class="burlrow"><p class="burl" translate="no">${esc(location.host)}/<wbr>${esc(slug)}</p>${copyBtn(location.origin + '/' + slug, 'bcopy')}</div>`;
   const open = `<a class="go-next" href="${link}" target="_blank" rel="noopener"><span>Open my guide</span><span class="ar">${ARROW}</span></a>
     ${url}`, quiet = `<a class="btn small bopen" href="${link}" target="_blank" rel="noopener">Open my guide now</a>`;
-  const held = `<div id="bheld" role="status">${heldReadyHTML()}</div>`;   // the markets the build held back (editor.js cmHeld): never waited for
+  // The markets the build held back (editor.js cmHeld) and the other languages being added (editor.js laLook): never waited for.
+  const held = `<div id="bheld" role="status">${heldReadyHTML()}</div><div id="blang" role="status">${laReadyHTML()}</div>`;
   if (RD.st === 'load') return `<h1>Your guide is ready.</h1>${held}<p>${say}</p>`;
   if (RD.st === 'cards') return `<h1>Your guide is ready.</h1>${held}<p class="bmore">${say}</p>${url.replace('burlrow', 'burlrow bmore')}<p class="bmore">One last thing before you open it.</p>${quiet}`;   // on a phone the card's question is enough: the card starts higher
   if (RD.st === 'pub') { const n = rdMem().kept.length;
