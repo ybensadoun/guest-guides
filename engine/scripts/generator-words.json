@@ -27,7 +27,27 @@
   "All photos": {"en": "All photos", "es": "Todas las fotos", "fr": "Toutes les photos", "ca": "Totes les fotos", "de": "Alle Fotos", "nl": "Alle foto's"}
  },
  "numbered": ["Living room", "Kitchen", "Bedroom", "Bathroom", "Pool", "Garden", "Terrace", "Office", "Laundry", "Outside"],
+ "everywhere": ["all rooms", "all the rooms", "every room", "each room", "everywhere", "all over", "whole house", "all over the house", "throughout the house", "entire house", "whole flat", "whole apartment",
+  "todas las habitaciones", "todas las estancias", "cada habitación", "toda la casa", "todo el piso", "todo el apartamento", "por toda la casa", "todas partes", "por todas partes",
+  "toutes les pièces", "chaque pièce", "partout", "toute la maison", "tout l'appartement",
+  "totes les habitacions", "totes les estances", "cada habitació", "tota la casa", "tot el pis", "arreu", "per tot arreu", "tot arreu", "pertot",
+  "alle Zimmer", "allen Zimmern", "alle Räume", "allen Räumen", "jedes Zimmer", "jedem Zimmer", "überall", "ganzes Haus", "ganze Haus", "ganzen Haus", "ganze Wohnung", "ganzen Wohnung",
+  "alle kamers", "alle ruimtes", "elke kamer", "overal", "hele huis", "heel het huis", "hele appartement"],
+ "roomWords": {
+  "living": ["living room", "living", "lounge", "sitting room", "family room", "dining room", "salón", "salon", "sala de estar", "comedor", "séjour", "salle à manger", "sala d'estar", "menjador", "Wohnzimmer", "Esszimmer", "woonkamer", "zitkamer", "eetkamer"],
+  "kitchen": ["kitchen", "cocina", "cuisine", "cuina", "Küche", "keuken"],
+  "bedrooms": ["bedroom", "bedrooms", "dormitorio", "dormitorios", "habitación", "chambre", "chambres", "habitació", "Schlafzimmer", "slaapkamer", "slaapkamers"],
+  "bathrooms": ["bathroom", "bathrooms", "baño", "baños", "cuarto de baño", "aseo", "salle de bain", "salle de bains", "salles de bain", "salle d'eau", "bany", "banys", "Bad", "Badezimmer", "badkamer", "badkamers"],
+  "pool": ["pool", "piscina", "piscine", "Schwimmbad", "zwembad"],
+  "outside": ["garden", "terrace", "patio", "balcony", "outside", "jardín", "terraza", "balcón", "exterior", "jardin", "terrasse", "balcon", "extérieur", "jardí", "terrassa", "balcó", "Garten", "Balkon", "draußen", "tuin", "terras", "balkon", "buiten"],
+  "laundry": ["laundry", "laundry room", "lavadero", "lavandería", "buanderie", "safareig", "bugaderia", "Waschküche", "Waschraum", "wasruimte", "washok"],
+  "office": ["office", "study", "despacho", "bureau", "despatx", "Büro", "Arbeitszimmer", "kantoor", "werkkamer"]
+ },
+ "roomQualifiers": ["main", "master", "big", "large", "small", "little", "guest", "kids", "children's", "double", "single", "first", "second", "third", "upstairs", "downstairs", "top", "bottom", "back", "front", "en suite", "ensuite",
+  "principal", "grande", "gran", "pequeño", "pequeña", "de invitados", "doble", "individual", "de arriba", "de abajo", "petit", "petita", "petite", "parentale", "d'amis", "du haut", "du bas", "de dalt", "de baix",
+  "Haupt", "großes", "große", "kleines", "kleine", "Gäste", "Kinder", "oben", "unten", "grote", "logeer", "boven", "beneden"],
  "templates": {
+  "{thing} in every room": {"en": "{thing} in every room", "es": "{thing} en todas las habitaciones", "fr": "{thing} dans toutes les pièces", "ca": "{thing} a totes les habitacions", "de": "{thing} in allen Zimmern", "nl": "{thing} in alle kamers"},
   "All photos on {src}": {"en": "All photos on {src}", "es": "Todas las fotos en {src}", "fr": "Toutes les photos sur {src}", "ca": "Totes les fotos a {src}", "de": "Alle Fotos auf {src}", "nl": "Alle foto's op {src}"},
   "{name}, guest guide for {place}{town}: house guide, places nearby, map and directions.": {"en": "{name}, guest guide for {place}{town}: house guide, places nearby, map and directions.", "es": "{name}, guía para huéspedes de {place}{town}: guía de la casa, sitios cercanos, mapa y cómo llegar.", "fr": "{name}, guide pour les voyageurs de {place}{town} : guide de la maison, lieux à proximité, carte et itinéraire.", "ca": "{name}, guia per als hostes de {place}{town}: guia de la casa, llocs a prop, mapa i com arribar-hi.", "de": "{name}, Gästeguide für {place}{town}: Hausinfos, Orte in der Nähe, Karte und Route.", "nl": "{name}, gastengids voor {place}{town}: huisgids, plekken in de buurt, kaart en route."}
  }

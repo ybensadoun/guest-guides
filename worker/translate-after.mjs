@@ -4,8 +4,10 @@
 //   (docs/untranslated.json) are translated into the guide's own language only (a listing's words can be in another one),
 //   the guide is generated with that map and published: every other language shows the host's words (the generator's
 //   copy of the source text) until stage 2.
-//   Stage 2, a translate job { from: 'build' } queued right after the save: the ORIGINAL texts translated into the other
-//   languages, then filled into the newest content and draft where a language still holds that copy.
+//   Stage 2, a translate job { from: 'build' } queued right after the save: the texts as the guide shows them in its own
+//   language (stage 1 tidies the host's words there, worker/translate.mjs) translated into the other languages, then
+//   filled into the newest content and draft where a language still holds that copy. Until 8 Dec 2026 the ORIGINAL texts
+//   were translated: a text the host shouted in capitals was tidied in their language and not in the others.
 // Only the pure parts are here (no network, no database): the worker and its tests use them; the editor has the same fill
 // rule (onboarding-site/src/editor.js laFill) for its loaded copies. Tests: worker/test/translate-after.test.mjs.
 export const LANGS = ['en', 'es', 'fr', 'ca', 'de', 'nl'];
@@ -32,18 +34,22 @@ export function laterRow(guideId, { src, langs, texts }) {
   if (!guideId || !other.length || !(texts || []).length) return null;
   return { guide_id: guideId, kind: 'translate', langs: other, params: { from: 'build', src, texts, tries: 0 } };
 }
-// The translator's answer (by original) turned into the fill's map (by shown): shown -> { lang: translation }.
+// The texts stage 2 asks: what the guide shows in its own language (the tidied words), each once (8 Dec 2026).
+export const askedOf = pairs => [...new Set((pairs || []).filter(p => Array.isArray(p) && p[0] && p[1]).map(p => p[0]))];
+// A pair's translation in the answer: asked by what is shown (8 Dec 2026), else by the original (a job asked before).
+const trOf = (tr, [shown, original]) => (tr || {})[shown] || (tr || {})[original];
+// The translator's answer turned into the fill's map (by shown): shown -> { lang: translation }.
 export function mapOf(pairs, tr, langs) {
   const out = {};
   for (const [shown, original] of pairs || []) {
-    const t = (tr || {})[original]; if (!t) continue;
+    const t = trOf(tr, [shown, original]); if (!t) continue;
     const o = {}; for (const l of langs || []) if (typeof t[l] === 'string' && t[l].trim()) o[l] = t[l];
     if (Object.keys(o).length) out[shown] = { ...(out[shown] || {}), ...o };
   }
   return out;
 }
 // The pairs that did not come back in every language asked.
-export const leftOver = (pairs, tr, langs) => (pairs || []).filter(([, original]) => { const t = (tr || {})[original]; return !t || (langs || []).some(l => !(typeof t[l] === 'string' && t[l].trim())); });
+export const leftOver = (pairs, tr, langs) => (pairs || []).filter(p => { const t = trOf(tr, p); return !t || (langs || []).some(l => !(typeof t[l] === 'string' && t[l].trim())); });
 
 const isI18 = o => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length > 0 && Object.keys(o).every(k => LANGS.includes(k));
 // The fill rule (one rule, the editor's laFill the same): for every text in several languages whose source-language words

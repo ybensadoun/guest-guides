@@ -36,12 +36,12 @@ test('the line under a title is in our own names, in every language, with no das
   for (const b of g.blocks) for (const s of Object.values(b.sub || {})) assert.ok(!/[–—]| - |In unit|\(|Free /.test(s), s);
 });
 
-test('more than three things: the first three under the title, all of them in "Also in ...", French with its space before the colon', () => {
+test('more than three things: the first three under the title, only the others in "Also in ...", French with its space before the colon', () => {
   const k = generate({ listingAmenities: LISTING })('kitchen');
   assert.equal(k.sub.en, 'Fridge, microwave, dishwasher');   // in the listing's order
-  assert.equal(k.body.en, 'Also in the kitchen: fridge, microwave, dishwasher, coffee maker.');
-  assert.match(k.body.de, /^Außerdem in der Küche: Kühlschrank, /);
-  assert.match(k.body.fr, /^Dans la cuisine, il y a aussi : réfrigérateur, /);
+  assert.equal(k.body.en, 'Also in the kitchen: coffee maker.');   // only what the line under the title does not say (rule 25, 8 Dec 2026; before, all of them again)
+  assert.equal(k.body.de, 'Außerdem in der Küche: Kaffeemaschine.');
+  assert.equal(k.body.fr, 'Dans la cuisine, il y a aussi : cafetière.');
 });
 
 test('left out: the room\'s own name, Wi-Fi, parking, a view, a thing our list does not know; what is outdoors goes outside', () => {

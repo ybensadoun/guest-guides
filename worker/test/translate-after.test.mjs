@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pairsOf, laterRow, mapOf, leftOver, fillContent, langsOf, retryOf, waiting, WAITS } from '../translate-after.mjs';
+import { pairsOf, laterRow, askedOf, mapOf, leftOver, fillContent, langsOf, retryOf, waiting, WAITS } from '../translate-after.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -123,4 +123,31 @@ test('a copy whose punctuation the build repaired is still a copy, and still fil
   assert.equal(fillContent(c, map, 'es', ['de', 'fr']), 1);
   assert.equal(c.files.a.t.de, 'Wo ist der Schlüssel? Im Kasten neben der Tür');
   assert.equal(c.files.a.t.fr, 'Où est la clé ?');   // a real translation stays
+});
+
+// The source language is tidied at the build (worker/translate.mjs, 8 Dec 2026: Yohann's "SLOW, BUT RELIABLE and with 5G
+// all along"): stage 2 translates the tidied words the guide shows, and they still find every copy, the shouted one too.
+test('stage 2 asks the tidied words; the fill finds a copy whether it holds the tidied text or the shouted original', () => {
+  const shout = 'SLOW, BUT RELIABLE and with 5G all along', tidy = 'Slow, but reliable and with 5G all along';
+  const need = [shout, 'fastest and most comfortable, but can be pricey'];
+  const stage1 = { [shout]: { es: tidy }, 'fastest and most comfortable, but can be pricey': { es: 'Fastest and most comfortable, but can be pricey' } };
+  const pairs = pairsOf(need, stage1, 'es');
+  assert.deepEqual(pairs, [[tidy, shout], ['Fastest and most comfortable, but can be pricey', 'fastest and most comfortable, but can be pricey']]);
+  assert.deepEqual(askedOf(pairs), [tidy, 'Fastest and most comfortable, but can be pricey']);
+  assert.deepEqual(askedOf([[tidy, shout], [tidy, 'other'], ['', 'x'], 'broken']), [tidy]);
+  const tr = { [tidy]: { en: 'Slow but reliable, with 5G all the way', de: 'Langsam, aber zuverlässig, mit 5G auf der ganzen Strecke' } };
+  const map = mapOf(pairs, tr, ['en', 'de']);
+  assert.deepEqual(map[tidy], tr[tidy]);
+  assert.deepEqual(leftOver(pairs, tr, ['en', 'de']).map(p => p[0]), ['Fastest and most comfortable, but can be pricey']);
+  // The guide as stage 1 left it (every language a copy of the tidied words), and one copy still shouted (a guide built before).
+  const c = { site: { languages: ['es', 'en', 'de'] }, files: { t: { a: { es: tidy, en: tidy, de: shout } } }, i18n: {} };
+  assert.equal(fillContent(c, map, 'es', ['en', 'de']), 2);
+  assert.deepEqual(c.files.t.a, { es: tidy, en: tr[tidy].en, de: tr[tidy].de });
+  // A job queued before 8 Dec 2026 whose answer comes back by the original: still read.
+  assert.deepEqual(mapOf(pairs, { [shout]: { en: 'X' } }, ['en']), { [tidy]: { en: 'X' } });
+});
+
+test('the worker: stage 2 translates what the guide shows (the tidied words), not the originals', () => {
+  const src = readFileSync(join(ROOT, 'worker/guide-worker.mjs'), 'utf8');
+  assert.match(src, /const shown = askedOf\(pairs\);\n\s*const tr = shown\.length && langs\.length \? await translate\(shown, langs, src,/);
 });

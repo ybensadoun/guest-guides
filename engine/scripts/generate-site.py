@@ -466,24 +466,84 @@ def thing_room(words):
     if re.search(r'outdoor|outside', words, re.I) and not re.search(AM_KW['pool'], words, re.I): return 'outside'
     return next((r for r, rx in AM_KW.items() if re.search(rx, words, re.I)), 'other' if re.search(SAFE, words, re.I) else None)
 items = {k: [] for k in ROOM}
+# The words after a thing's colon, read by rules in the six languages (engine/src/modules/info/README.md, rule 25; Yohann,
+# 8 Dec 2026: "I would have expected you to interpret it"). flat: a text as small words, no accents, no punctuation.
+# ART: the small words before a room's name ("in the", "en el", "dans la") that say nothing about which room.
+flat = lambda s: re.sub(r'[\W_]+', ' ', am_fold(s)).strip()
+ART = {'the', 'a', 'an', 'our', 'my', 'in', 'at', 'on', 'el', 'la', 'los', 'las', 'l', 'els', 'les', 'le', 'un', 'una', 'une', 'en', 'dans', 'al', 'au', 'aux', 'del', 'du', 'des',
+       'der', 'die', 'das', 'den', 'dem', 'im', 'ins', 'de', 'het', 'nuestro', 'nuestra', 'notre', 'nostra', 'nostre', 'unser', 'unserem', 'onze'}
+def bare(s):   # a flat text without the small words in front
+    ws = flat(s).split()
+    while ws and ws[0] in ART: ws = ws[1:]
+    return ' '.join(ws)
+EVERYWHERE = {bare(x) for x in GW['everywhere']} - {''}
+ROOM_WORDS = {bare(w): k for k, ws in GW['roomWords'].items() for w in ws if bare(w)}
+QUAL = '|'.join(re.escape(flat(q)) for q in sorted(GW['roomQualifiers'], key=len, reverse=True) if flat(q))
+HOUSE_ROOMS = {}   # the house's own rooms by their name ("main bedroom", "attic"): the card each is filed in
+for r in rooms: HOUSE_ROOMS.setdefault(bare(r['n']), room_kind(r))
+def room_of(part):   # one piece of the words: the card of the room it names, else None
+    s = re.sub(r' \d+$', '', bare(part))   # "bedroom 2"
+    if not s: return None
+    if s in HOUSE_ROOMS: return HOUSE_ROOMS[s]
+    # A kind of room, alone or with one word that only tells which ("main bedroom", "dormitorio principal"): never a room
+    # inside a longer phrase ("kitchen drawer", "the remote is in the living room"), which is a tip.
+    s = re.sub(rf'^({QUAL}) | ({QUAL})$', '', s) if QUAL else s
+    return ROOM_WORDS.get(s)
+AND = {'and', 'y', 'e', 'et', 'i', 'und', 'en'}
+def parts_of_words(t):   # "Main bedroom, Living room and attic": ["main bedroom", "living room", "attic"]
+    out = []
+    for chunk in re.split(r'[,;/&+]', t):
+        cur = []
+        for w in flat(chunk).split():
+            if w in AND:
+                if cur: out.append(' '.join(cur))
+                cur = []
+            else: cur.append(w)
+        if cur: out.append(' '.join(cur))
+    return out
+base_of = lambda it: it.get('of') or it['id']   # a gas hob is a hob: one thing
+host_things = {k: [] for k in ROOM}   # things the host filed in rooms ("TV: Main bedroom, Living room and attic"): said as the room's things
+host_said = {k: set() for k in ROOM}  # things the host wrote a tip about in a room: not listed again there from the listing
+said_all = set()                      # things the host placed (rooms or the whole house): not listed anywhere from the listing
+EVERY_ROOM = GW['templates']['{thing} in every room']
 # How things work, one tip a line. A tip that starts with a thing of the house, as the builder offers them ("Heating: ...",
-# "Chauffage : ...", in any of the six languages), goes to that thing's room; any other by its own words. A line start
-# nobody finished ("Heating:") says nothing and is left out (engine/src/modules/info/README.md, rule 17).
+# "Chauffage : ...", in any of the six languages), is read by the words after its colon: only rooms of the house ("TV:
+# Main bedroom, Living room and attic"): the thing is one of each room's things, no line; only the whole house ("Heating:
+# all rooms", "partout"): one line in our words, in "Good to know"; anything else is a tip, in the room its words name
+# ("TV: attic, remote in the drawer"), else in the thing's room. A tip with no such start is filed by its own words. A line
+# start nobody finished ("Heating:") says nothing and is left out (engine/src/modules/info/README.md, rules 17 and 25).
 for ln in lines('howTos'):
     if re.search(r':\s*$', ln): continue
-    head = AM_BY.get(am_match(ln.split(':', 1)[0])) if ':' in ln else None
-    k = (head and thing_room(head['t']['en'])) or next((r for r, rx in KW.items() if re.search(rx, ln, re.I)), 'other')
+    head, tail = (ln.split(':', 1) + [''])[:2] if ':' in ln else (ln, '')
+    it = AM_BY.get(am_match(head)) if ':' in ln else None
+    parts = parts_of_words(tail) if ':' in ln else []
+    named = [room_of(p) for p in parts]
+    if it and args.src in ENGINE_LANGS:
+        if bare(tail) in EVERYWHERE:
+            items['other'].append({l: (EVERY_ROOM.get(l) or EVERY_ROOM['en']).format(thing=it['t'].get(l) or it['t']['en']) for l in LANGS})
+            said_all.add(base_of(it)); continue
+        if named and all(named):
+            for k in dict.fromkeys(named):
+                if all(base_of(x) != base_of(it) for x in host_things[k]): host_things[k].append(it)
+            said_all.add(base_of(it)); continue
+    k = next((x for x in named if x), None) or (it and thing_room(it['t']['en'])) or next((r for r, rx in KW.items() if re.search(rx, ln, re.I)), 'other')
     items[k].append(ln)
+    if it: host_said[k].add(base_of(it))
 # What the host wrote in a room's own card goes with that room; a kitchen has one card, bedrooms may have several.
 # Several rooms of a kind: the room's name before the line, the name said in our words when the builder gave it ("Bedroom 2",
-# generator-words.json) and the line as the host wrote it, each translated on its own (rule 19).
+# generator-words.json) and the line as the host wrote it, each translated on its own (rule 19). Never the card's own title
+# in front of a line ("Living room: spacious" in the card Living room; rule 25).
 def named_line(n, ln):
     if args.src not in ENGINE_LANGS: return f"{n}: {ln}"   # as before
     rn, tx = L(n), L(ln)
     return {l: f"{rn[l]}: {tx[l]}" for l in LANGS}
+def is_title(r):   # the room's name is its card's title, in one of the six languages
+    t = ROOM[room_kind(r)][2]
+    return flat(r['n']) in {flat(x) for x in [t, *(GW['lines'].get(t) or {}).values()]}
 for r in rooms:
+    shared = sum(room_kind(x) == room_kind(r) for x in rooms) > 1
     for ln in text_lines(r.get('t')):
-        items[room_kind(r)].append(named_line(r['n'].strip(), ln) if sum(room_kind(x) == room_kind(r) for x in rooms) > 1 else ln)
+        items[room_kind(r)].append(named_line(r['n'].strip(), ln) if shared and not is_title(r) else ln)
 if not HOUSE_PAGE: items['bedrooms'] = lines('sleeping') + items['bedrooms']   # sleeping arrangements as the listing states them; the house page has them otherwise
 # The ready-made tips the host ticked in the builder (answers.howTips: ids of engine/src/modules/info/tips.json; rule 18):
 # each into its room, after the host's own lines, in every language of the guide as the file holds it, so nothing waits
@@ -510,6 +570,11 @@ for x in [str(v).strip() for v in (A.get('listingAmenities') or []) if str(v).st
     if re.fullmatch(JUST_ROOM, x, re.I) or re.fullmatch(JUST_ROOM, ours, re.I): continue
     k = thing_room(x + ' | ' + ours)
     if k and it not in am_room[k]: am_room[k].append(it)
+# What the host said about a thing wins over the listing (rule 25): a thing the host placed in rooms or in the whole house
+# is not listed from the listing anywhere, a thing the host wrote a tip about is not listed again in that tip's room; the
+# things the host placed in a room come first among its things (they named them on purpose), then the listing's.
+for k in am_room:
+    am_room[k] = [x for x in host_things[k]] + [x for x in am_room[k] if base_of(x) not in said_all and base_of(x) not in host_said[k] and all(base_of(y) != base_of(x) for y in host_things[k])]
 low = lambda x: x[:1].lower() + x[1:] if x[1:2].islower() else x
 # Several things said in one line, in each language of the guide: the first as it is named, the next ones in small
 # letters, except in German, whose nouns keep their capital.
@@ -523,8 +588,8 @@ ALSO = {'living': {'en': 'Also in the living room', 'es': 'En el salón también
         'laundry': {'en': 'Also in the laundry', 'es': 'En la lavandería también hay', 'fr': 'Dans la buanderie, il y a aussi', 'ca': 'A la bugaderia també hi ha', 'de': 'Außerdem in der Waschküche', 'nl': 'Verder in de wasruimte'},
         'office': {'en': 'Also in the office', 'es': 'En el despacho también hay', 'fr': 'Dans le bureau, il y a aussi', 'ca': 'Al despatx també hi ha', 'de': 'Außerdem im Büro', 'nl': 'Verder in het kantoor'},
         'other': {'en': 'Also in the house', 'es': 'En la casa también hay', 'fr': 'Dans la maison, il y a aussi', 'ca': 'A la casa també hi ha', 'de': 'Außerdem im Haus', 'nl': 'Verder in huis'}}
-def am_also(k, l):   # "Also in the kitchen: fridge, microwave, kettle, toaster."
-    said = am_say(am_room[k], l)
+def am_also(k, l):   # "Also in the kitchen: kettle, toaster.": only what the line under the title does not say (rule 25)
+    said = am_say(am_room[k][3:], l)
     return f"{ALSO[k].get(l) or ALSO[k]['en']}{chr(160) if l == 'fr' else ''}: {said if l == 'de' else low(said)}."
 blocks = []
 first = [k for k in dict.fromkeys(room_kind(r) for r in rooms) if k != 'other']   # "Good to know" stays last
@@ -534,7 +599,7 @@ for k in first + [k for k in ROOM if k not in first]:
     b = {'id': k, 'icon': icon, 'tone': tone, 'title': L(title)}
     if am_room[k]:
         b['sub'] = {l: am_say(am_room[k][:3], l) for l in LANGS}
-        if len(am_room[k]) > 3: b['body'] = {l: am_also(k, l) for l in LANGS}   # up to three are all in the line under the title
+        if len(am_room[k]) > 3: b['body'] = {l: am_also(k, l) for l in LANGS}   # up to three are all in the line under the title, the rest in "Also in ..."
     if room_photos.get(k): b['photos'] = room_photos[k]
     if items[k]: b['items'] = [x if isinstance(x, dict) else L(x) for x in items[k]]   # a ready-made tip comes written in every language
     blocks.append(b)
@@ -897,17 +962,44 @@ def with_pick(twin, it):
 DESC_DOC = ' description: the host\'s comment, else (no comment, and for Things to do no description of the research) the place\'s one line from its own site, in the guide\'s languages, with filled.from.description = "site" (the editor shows it as a suggestion to check).'
 UNNAMED_DOC = ' unnamed: places the host picked or kept whose name nobody has given yet (no words of theirs, none in our directory): never shown to guests; the editor asks the host to name each one, which moves it into items.'
 DELIVERY_DOC = ' delivery (Eat and drink only, optional): [{id, name, link, src: {from: search, at}}] the food delivery apps the host approved (answers.delivery) or, when the host never chose, those found delivering near the house (answers._deliveryFound), only where the launch desk\'s part restaurants/delivery is on; the guide shows them at the head of the page (engine/src/modules/places/delivery.js).'
-def write_host_places(rows, file, delivery=None):
+# One place once per list (Yohann, 8 Dec 2026, after adding L'Obrador twice: "If it's the same place, it should not be
+# allowed"; engine/src/modules/places/README.md, rule 38): two items are the same place when they have the same Google id,
+# or, when one of them has none, the same name in plain letters. The first stays where it is, with the first comment of
+# the host's that is not empty (a comment of the host's wins over a line from the place's own site). before: items of an
+# earlier list (Eat and drink before Nightlife): a place already there is left out of this one.
+_plain_name = lambda it: (lambda n: re.sub(r'[^a-z0-9]+', '', unicodedata.normalize('NFD', str(n.get('en') or next(iter(n.values()), '') if isinstance(n, dict) else n or '').lower()).encode('ascii', 'ignore').decode()))(it.get('name') or '')
+def same_place(a, b):
+    ga, gb = str(a.get('gid') or ''), str(b.get('gid') or '')
+    if ga and gb: return ga == gb
+    na = _plain_name(a); return bool(na) and na == _plain_name(b)
+def take_comment(keep, other):   # the first comment of the host's that is not empty
+    if other.get('description') and not suggested(other) and (not keep.get('description') or suggested(keep)):
+        keep['description'] = other['description']
+        fl = keep.get('filled')
+        if isinstance(fl, dict) and isinstance(fl.get('from'), dict):
+            fl['from'].pop('description', None)
+            if not fl['from']: keep.pop('filled', None)
+def once(items, before=()):
+    out = []
+    for it in items:
+        m = next((x for x in out if same_place(x, it)), None)
+        if m is not None: take_comment(m, it)
+        elif not any(same_place(x, it) for x in before): out.append(it)
+    return out
+def write_host_places(rows, file, delivery=None, before=()):
     waiting = []
-    doc = {'_doc': "The host's own list, written by generate-site.py. No researched places are added here. season: {from, to} as MM-DD, a place open only part of the year with no hours of ours (no schedule)." + DESC_DOC + UNNAMED_DOC + LOOK_DOC + (DELIVERY_DOC if delivery else ''), 'items': host_items(rows, unnamed=waiting)}
+    items = once(host_items(rows, unnamed=waiting), before)
+    waiting = [x for x in once(waiting, before) if not any(same_place(y, x) for y in items)]
+    doc = {'_doc': "The host's own list, written by generate-site.py. No researched places are added here. One place is listed once (rule 38 of engine/src/modules/places/README.md). season: {from, to} as MM-DD, a place open only part of the year with no hours of ours (no schedule)." + DESC_DOC + UNNAMED_DOC + LOOK_DOC + (DELIVERY_DOC if delivery else ''), 'items': items}
     if waiting: doc['unnamed'] = waiting
     if delivery: doc['delivery'] = delivery
     (SITE / f'content/{file}.json').write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+    return items + waiting
 fav, night = host_list('favEat'), host_list('favNight')
 # The food delivery apps go with the host's list into its file (a guide with no place of the host's has no Eat and drink:
 # none written, the editor's switches add them). On in no country today (available.json): nothing written.
 if fav: write_host_places(fav, 'restaurants', found_apps('delivery') if part_on('restaurants/delivery') else None)
-if night: write_host_places(night, 'nightlife')
+if night: write_host_places(night, 'nightlife')   # a place the host put in both lists stays in both: a bar for dinner and for late drinks
 # Things to do: only what the host chose, the cards they kept in the swipe game and the places they added (Yohann, 30 Oct
 # 2026: nothing goes in that the host has not seen). A place the research found too keeps its description, with the host's
 # comment if any. The rest of the research goes to docs/more-places.json, without the cards they turned down: the worker
@@ -941,7 +1033,9 @@ if todo_file.exists() or kept or added:
         twin = next((x for x in found if gid_of(it) and gid_of(x) == gid_of(it)), None) or next((x for x in found if len(key) >= 5 and (key in plain(en_name(x)) or plain(en_name(x)) in key)), None)
         if twin:
             found.remove(twin); it = with_pick(twin, it)
-        if not listed(it): picks.append(it)
+        m = next((x for x in picks if plain(en_name(x)) == plain(en_name(it)) or (gid_of(it) and gid_of(x) == gid_of(it))), None)
+        if m is None: picks.append(it)
+        else: take_comment(m, it)   # the same place twice (rule 38): once, with the first comment of the host's
     # A kept card nobody could name that the research also found: the research's own name and words are its own, so it
     # does not wait for the host to name it. One already listed (kept twice, as Google's card and the research's) is dropped.
     for it in list(waiting):

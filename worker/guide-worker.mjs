@@ -31,7 +31,7 @@ import { makeTranslate } from './translate.mjs';   // the translation's parts, a
 import { makeDraftLane, firstDraftJob, storageFor } from './first-draft.mjs';   // job first-draft: a guide from the answers, nothing paid, in a lane of its own
 import { finishOf, finishMerge, finishSave, FINISH_FAILED } from './finish-merge.mjs';   // "Finish my guide" on a first draft: the build merged with the host's draft
 import { gainTags } from './event-tags.mjs';   // an automatic event found again gains "for kids" or "dogs" when a source now says so
-import { pairsOf, laterRow, mapOf, leftOver, fillContent, langsOf, retryOf, waiting } from './translate-after.mjs';   // the host's language first, the other languages after the build (8 Dec 2026)
+import { pairsOf, laterRow, askedOf, mapOf, leftOver, fillContent, langsOf, retryOf, waiting } from './translate-after.mjs';   // the host's language first, the other languages after the build (8 Dec 2026)
 import { makeAlert } from './alert.mjs';   // a problem recorded and, within limits, emailed to the owner (we are told when something breaks)
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
@@ -431,14 +431,15 @@ async function translateJob(j, jp) {
   await jp({ status: 'done', message: n + ' texts translated', result, finished_at: new Date().toISOString() });
 }
 // The other languages of a guide just built in the host's language (params.from 'build', queued by build(); the rule in
-// worker/translate-after.mjs): the original texts translated, filled into the newest content and draft where a language
+// worker/translate-after.mjs): the texts as the guide shows them in its own language (tidied at the build; before 8 Dec
+// 2026 the original texts) translated, filled into the newest content and draft where a language
 // still shows the host's words, saved only if nobody saved meanwhile (read again and filled again, 5 tries, as
 // refreshEvents). Never makes a draft. The map goes back in the job (result) for the editor that is open. What did not
 // come back is asked again 30 minutes later, then 24 hours later (params.wait); after that we are told (languages_left).
 async function laterJob(j, jp) {
   const P = j.params || {}, src = P.src || 'en', pairs = (P.texts || []).filter(p => Array.isArray(p) && p[0] && p[1]), langs = j.langs || [];
-  const originals = [...new Set(pairs.map(p => p[1]))];
-  const tr = originals.length && langs.length ? await translate(originals, langs, src, (done, all) => jp({ message: `Translating ${done} of ${all}` })) : {};
+  const shown = askedOf(pairs);
+  const tr = shown.length && langs.length ? await translate(shown, langs, src, (done, all) => jp({ message: `Translating ${done} of ${all}` })) : {};
   const map = mapOf(pairs, tr, langs), left = leftOver(pairs, tr, langs);
   let n = 0;
   for (let tries = 1; Object.keys(map).length; tries++) {

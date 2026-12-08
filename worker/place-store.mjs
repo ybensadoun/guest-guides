@@ -144,3 +144,10 @@ export function tidyName(words, ref, towns = []) {
   // 3. What our sources do not have: the host's letters with a capital, small words staying small unless first.
   return host.map((w, i) => { const r = out[i] !== null ? out[i] : (i && (SMALL.has(w) || /^[dl]['’]/.test(w)) ? w : cap(w)); return afterArticle(i ? r : cap(r)); }).join(' ');
 }
+
+// The same name, written two ways (Yohann, 8 Dec 2026: he typed "Obrador" and picked "L'Obrador"; guests saw "Obrador"):
+// equal once accents, apostrophes, hyphens, capitals, punctuation and a leading article are set aside ("Raco de la Pedra"
+// and "El Racó de la Pedra"). Then the guide uses our directory's spelling; any other difference keeps the host's words.
+const ARTICLE = /^(el|la|l|lo|els|les|los|las|sa|ses|es|the|le|il|de|het|die|der|das)\s+/;
+const sameKey = s => plain(String(s || '')).replace(/['’`´-]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(ARTICLE, '').replace(/\s+/g, '');
+export const sameName = (a, b) => { const x = sameKey(a), y = sameKey(b); return !!x && x === y; };

@@ -16,7 +16,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hav, locateById, locateByWords, nameById, sameSort } from './places.mjs';
 import { nearby, gazetteer, featureFor, placeFacts, cleanWhy } from './place-facts.mjs';
-import { tidyName, due, lookedFor, mergeFacts, makeStore } from './place-store.mjs';
+import { tidyName, sameName, due, lookedFor, mergeFacts, makeStore } from './place-store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
 const LIST = l => l === 'todo' ? 'todo' : 'eat';   // nightlife's kinds are those of eat
@@ -39,7 +39,10 @@ export function placesOf(A) {
     ...(list === 'todo' && TOWN_KINDS.has(r.kind) ? { kind: r.kind } : {}), ...(typeof r.town === 'string' && r.town.trim() ? { town: r.town.trim() } : {}),
     ...(typeof r.province === 'string' && r.province.trim() ? { province: r.province.trim() } : {}), ...(r.c ? { c: r.c } : {}) }));
   const rows = all.filter(([r]) => String(r.p || '').trim() && !ownTown(r)).map(([r, list]) => ({ p: String(r.p), ...(r.gid ? { gid: r.gid } : {}), list, ...(r.c ? { c: r.c } : {}) }));
-  const unnamed = all.filter(([r]) => !String(r.p || '').trim() && r.gid && !String(r.gid).startsWith('r:')).map(([r, list]) => ({ id: String(r.gid), list, ...(r.c ? { c: r.c } : {}) }));
+  // q: the whole words of its name the host typed before picking it (8 Dec 2026, the maker's psPick; may be empty): its
+  // name when our directory has none (hostPlaces).
+  const unnamed = all.filter(([r]) => !String(r.p || '').trim() && r.gid && !String(r.gid).startsWith('r:')).map(([r, list]) => ({ id: String(r.gid), list, ...(r.c ? { c: r.c } : {}),
+    ...(typeof r.q === 'string' && r.q.trim() ? { q: r.q.trim() } : {}) }));
   const cards = Object.values(A.swipes || {}).filter(s => s && s.d === 'yes' && s.cat === 'todo' && s.id && !String(s.id).startsWith('r:'))
     .map(s => ({ id: String(s.id), list: 'todo', ...(s.c ? { c: s.c } : {}) }));
   return { rows, cards: [...unnamed, ...cards], own };
@@ -155,14 +158,20 @@ export function filledOf(fields, sources, list) {
 // GeoNames file read (Spain for now; it will come from the house's country).
 // own: the towns the host picked from our list (placesOf), written first, with no key and no house needed: never located,
 // never filled, a row typed elsewhere with the same words is that town.
+// A picked row's name when nothing else names it (8 Dec 2026): the words the host typed to find it (q), tidied. A row the
+// host named (p) or a card with a name of ours never uses it; without q the place waits for the host to name it, as before.
+const typedName = (c, towns = []) => c && typeof c.q === 'string' && c.q.trim() ? tidyName(c.q, null, towns) : '';
+// The picked rows no lookup could place (no Google key, not found on Google): named by their typed words, with no position
+// (the generator gives them no pin and directions by name), rather than waiting nameless.
+const typedOnly = (cards, geo, town) => { for (const c of cards || []) { const k = 'gid:' + c.id, n = typedName(c, [town].filter(Boolean)); if (c.id && n && !geo[k]) geo[k] = { name: n }; } return geo; };
 export async function hostPlaces({ rows = [], cards = [], own = [], house, town = '' }, { GK, store = null, ask = null, again = null, python, log = console.error, locate = null, near = nearby, gaz = gazetteer, country = 'ES', meter = null, nameMatch = true, nameLangs = ['ca', 'es', 'en'] } = {}) {
   const mine = ownEntries(own, house);
   const L = locate || (GK ? { byId: id => locateById(GK, id), byWords: (w, h) => locateByWords(GK, w, h), name: (id, lang) => nameById(GK, id, lang) } : null);
-  if (!L || !house) return mine;
+  if (!L || !house) return typedOnly(cards, mine, town);
   // 1. Located by Google: the id and the position, nothing else. The same place typed twice is located once.
   const want = [], seen = new Set(Object.keys(mine));
   for (const r of rows) { const key = String(r.p || '').trim(); if (key && !seen.has(key)) { seen.add(key); want.push({ key, list: LIST(r.list), words: key, about: r.c || '', gid: r.gid || null, ...(r.website ? { website: r.website } : {}) }); } }
-  for (const c of cards) { const key = 'gid:' + c.id; if (c.id && !seen.has(key)) { seen.add(key); want.push({ key, list: LIST(c.list), words: '', about: c.c || '', gid: c.id, card: true }); } }
+  for (const c of cards) { const key = 'gid:' + c.id; if (c.id && !seen.has(key)) { seen.add(key); want.push({ key, list: LIST(c.list), words: '', about: c.c || '', gid: c.id, card: true, ...(c.q ? { q: c.q } : {}) }); } }
   const found = [];
   await each(want, 4, async (w, i) => {
     try {
@@ -220,8 +229,11 @@ export async function hostPlaces({ rows = [], cards = [], own = [], house, town 
   for (const p of found) {
     const f = facts[p.key] || {}, ours = num(f.lat) && num(f.lng);
     const lat = ours ? f.lat : p.lat, lng = ours ? f.lng : p.lng;
-    // A card: the name the chain wrote for its record, else the record's own name as Overture has it, or the feature's.
-    const name = p.card ? (typeof f.name === 'string' && f.name.trim() ? f.name.trim() : p.record || p.feature ? p.words : null) : tidyName(p.words, f.name, [f.town, towns[p.gid], town].filter(Boolean));
+    // A card: the name the chain wrote for its record, else the record's own name as Overture has it, or the feature's,
+    // else the words the host typed to pick it (q, tidied). A typed row: the host's words tidied, or our directory's
+    // spelling when the two are the same name ("Obrador" and "L'Obrador": sameName, 8 Dec 2026).
+    const near3 = [f.town, towns[p.gid], town].filter(Boolean), dir = typeof f.name === 'string' && f.name.trim() ? f.name.trim() : '';
+    const name = p.card ? (dir || (p.record || p.feature ? p.words : null) || typedName(p, near3) || null) : dir && sameName(p.words, dir) ? dir : tidyName(p.words, f.name, near3);
     const e = { ...(name ? { name } : { noname: true }), lat, lng, km: Math.max(1, Math.round(hav(house.lat, house.lng, lat, lng) * 1.3)) };
     const t = f.town || towns[p.gid];
     if (t) e.town = t;
@@ -247,7 +259,7 @@ export async function hostPlaces({ rows = [], cards = [], own = [], house, town 
     if (filled) e.filled = filled;
     geo[p.key] = e;
   }
-  return { ...mine, ...geo };
+  return typedOnly(cards, { ...mine, ...geo }, town);
 }
 
 /* ---------- Dry run over a file of answers: printed; with --save, facts kept in place_facts, nothing else ---------- */

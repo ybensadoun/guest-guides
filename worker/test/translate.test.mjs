@@ -3,7 +3,7 @@
 //   node --test worker/test/translate.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeTranslate, splitParts, readAnswer, translatePrompt, PART_TEXTS, PART_CHARS } from '../translate.mjs';
+import { makeTranslate, splitParts, readAnswer, translatePrompt, tidyKept, PART_TEXTS, PART_CHARS } from '../translate.mjs';
 
 const LANGS = ['en', 'es', 'fr', 'ca', 'de', 'nl'];
 // The texts a prompt asks, by their number (the last line of the prompt).
@@ -160,4 +160,48 @@ test('a broken answer is read entry by entry', () => {
   assert.deepEqual(readAnswer('Here: {"0": {"es": "a"}}'), { 0: { es: 'a' } });
   assert.deepEqual(readAnswer(''), {});
   assert.deepEqual(readAnswer('{"0": "not an object", "1": {"es": "b"}}'), { 1: { es: 'b' } });
+});
+
+// The host's own words tidied in their language at the build (Yohann, 8 Dec 2026: "I intentionally put all caps, but you
+// should have reinterpreted it and cleaned it up in the same way that you're going to translate it"), with a guard.
+test('the prompt asks for a tidy only when the source language is asked for', () => {
+  const p = translatePrompt(['SLOW, BUT RELIABLE'], ['es'], 'es');
+  assert.match(p, /give it back in es tidied, never rewritten/); assert.match(p, /5G, AVE, TV, WiFi/); assert.match(p, /"from": "the code of the language/);
+  assert.doesNotMatch(p, /stays word for word/);
+  for (const q of [translatePrompt(['Hola'], ['en', 'fr'], 'es'), translatePrompt(['x'], ['en'], 'the language they are written in (it may already be English)')]) {
+    assert.doesNotMatch(q, /tidied|"from"/); assert.match(q, /stays word for word/);
+  }
+  assert.ok(!/[\u2014]/.test(p));
+});
+
+test('the guard: a tidy is kept; a rewrite, a word added or removed, a changed number keeps the host\'s text', () => {
+  assert.equal(tidyKept('SLOW, BUT RELIABLE and with 5G all along', 'Slow, but reliable and with 5G all along'), true);
+  assert.equal(tidyKept('fastest and most comfortable, but can be pricey', 'Fastest and most comfortable, but can be pricey.'), true);
+  assert.equal(tidyKept('the beach is 5 min walk ,very quiet', 'The beach is a 5 min walk, very quiet.'), true);   // one small word: within the margin
+  assert.equal(tidyKept('Raco de la Pi is the best', 'Racó de la Pi is the best'), true);                           // an accent
+  assert.equal(tidyKept('teh remote is in teh drawer', 'The remote is in the drawer'), true);                        // typing slips
+  assert.equal(tidyKept('Open from 9 to 14', 'Open from 9 to 15'), false);                                           // a number changed
+  assert.equal(tidyKept('Open from 9 to 14', 'Open from 9 to 14 every day except on Mondays'), false);               // words added
+  assert.equal(tidyKept('Slow but reliable', 'Reliable, though not the fastest'), false);                            // rewritten
+  assert.equal(tidyKept('A quiet little beach with clear water and a bar', 'A beach'), false);                       // cut
+  assert.equal(tidyKept('x', ''), false); assert.equal(tidyKept('x', null), false);
+  const long = 'We love this place, ' + 'the view over the bay at sunset is unforgettable and the staff are very kind. '.repeat(20);
+  assert.equal(tidyKept(long.toUpperCase(), long), true);
+  assert.equal(tidyKept(long, long.replace('unforgettable', 'amazing')), true);    // one word in a long text: within one in 30
+  assert.equal(tidyKept(long, long.replaceAll('unforgettable', 'amazing')), false);
+});
+
+test('a tidy that fails the guard keeps the host\'s text; a text that was in another language is translated as before; "from" never reaches the map', async () => {
+  const texts = ['SLOW, BUT RELIABLE and with 5G all along', 'Open 9 to 14', 'Platja tranquil·la i neta', 'fine as it is'];
+  const tr = makeTranslate({ ask: async p => { assert.match(p, /tidied/); return JSON.stringify({
+    0: { from: 'en', en: 'Slow, but reliable and with 5G all along', de: 'Langsam, aber zuverlässig' },
+    1: { from: 'en', en: 'Open every day from 9 to 15', de: 'Täglich 9 bis 15' },
+    2: { from: 'ca', en: 'A quiet, clean beach', de: 'Ein ruhiger, sauberer Strand' },
+    3: { en: 'Fine as it is', de: 'Gut so' } }); } });
+  const map = await tr(texts, ['en', 'de'], 'en');
+  assert.deepEqual(map[texts[0]], { en: 'Slow, but reliable and with 5G all along', de: 'Langsam, aber zuverlässig' });
+  assert.deepEqual(map[texts[1]], { en: 'Open 9 to 14', de: 'Täglich 9 bis 15' });      // the host's text stays in the host's language
+  assert.deepEqual(map[texts[2]], { en: 'A quiet, clean beach', de: 'Ein ruhiger, sauberer Strand' });   // Catalan words in an English guide: translated
+  assert.deepEqual(map[texts[3]], { en: 'Fine as it is', de: 'Gut so' });               // no "from": guarded as the host's language
+  for (const t of texts) assert.ok(!('from' in map[t]));
 });
