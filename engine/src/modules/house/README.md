@@ -51,7 +51,10 @@ the move was checked pixel for pixel and byte for byte (the Wi-Fi sheet with its
 - `content/house-page.json` (its `_doc`), the section `{ "id": "house", "kind": "house", "file": "house-page" }`: `url`,
   `photosUrl`, `rating`, `photos`, `summary`, `highlights` `[{ icon, t, s }]`, `description`, `tour` `[{ room, photos }]`,
   `beds`, `amenities` `[{ t, items }]`, `amenFirst`, `amenTop`, `small` (the folder of the small copies of the room
-  photos, rule 19); texts in six languages.
+  photos, rule 19), `listed` (the maker's only: the file names of the listing photos "Read my listing again" already
+  offered, taken or turned down, so they are not offered again; the guide never reads it, and a rebuild leaves it out, which
+  is harmless: the rebuilt page has none of those photos either; `../../../../onboarding-site/README.md`, 8 Dec 2026); texts
+  in six languages.
 - `content/reviews.json` (its `_doc`), the module `reviews`: `rating`, `count`, `source`, `url`, `quotes`, `updated`.
 - `site.json`: `name`, `logo`.
 

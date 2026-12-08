@@ -1070,7 +1070,7 @@ function olEdit(t) {
 }
 function cmHousePage(c) {
   const hp = c.files['house-page'], P = 'files/house-page';
-  return `${CM.fd ? fdReviewsHTML() : ''}<div class="grid">${cf('Summary', P + '/summary', hp.summary, { i18n: true })}${cf('Description', P + '/description', hp.description, { long: true, rows: 6, i18n: true })}
+  return `${CM.fd ? fdReviewsHTML() : rrHTML(hp)}<div class="grid">${cf('Summary', P + '/summary', hp.summary, { i18n: true })}${cf('Description', P + '/description', hp.description, { long: true, rows: 6, i18n: true })}
     ${cf('Rating (stars)', P + '/rating/stars', (hp.rating || {}).stars, { type: 'number', half: true })}${cf('Number of reviews', P + '/rating/count', (hp.rating || {}).count, { type: 'number', half: true })}
     ${cf('Listing link', P + '/url', hp.url, { type: 'url' })}${cf('Listing photos link', P + '/photosUrl', hp.photosUrl, { type: 'url' })}</div>
     <h3 class="cm-h">Highlights</h3><div class="cm-list">${(hp.highlights || []).map((h, i) => { const q = `${P}/highlights/${i}`, lab = cmId(q + '/iconlab');
@@ -1129,6 +1129,100 @@ function cmAmPut(id) {
   if (gi < 0) { const order = AMENS.groups.map(g => g.id), at = list.findIndex(g => order.indexOf((AMENS.groups.find(o => Object.values(o.t).includes(edShown(g.t))) || {}).id) > order.indexOf(G.id)); gi = at < 0 ? list.length : at; list.splice(gi, 0, { t: L(G), items: [] }); }
   list[gi].items.push(L(x)); CM.open.add(`files/house-page/amenities/${gi}`);
 }
+// A list item out of the house page: its line leaves its group, as the line's own × does (a group left empty stays).
+function cmAmDrop(id) {
+  const x = AM_BY[id], hp = (edF() || {})['house-page']; if (!x || !hp) return;
+  for (const g of hp.amenities || []) if (Array.isArray(g.items)) g.items = g.items.filter(i => !Object.values(x.t).includes(edShown(i)));
+}
+/* --- Read my listing again (backlog 8, 8 Dec 2026: first slice; texts, counts, times and rules are not re-read yet) ---
+   At the top of the house page of a built guide (never a first draft), when it has a listing link: /api/listing's first
+   stage ('page', no paid service) reads the listing again, and what differs from the guide is offered, one row each, for
+   the host to tick: the rating (ticked), the photos no read has brought before (ticked; none offered when the answers hold
+   no listingPhotos, since we could not tell new from old), list amenities the guide lacks (ticked), list amenities the
+   listing no longer has (not ticked: the host may have added them). Lines of the host's own are never touched, nor the
+   texts. "Update my guide" writes the ticked rows into the draft; each photo is copied into the guide's storage as the
+   editor's own upload does, into the room its caption names, else the gallery. Every photo offered is then remembered in
+   the house page's `listed` (its file name), the ones turned down too, so the next read offers it no more; one that could
+   not be copied is not, and is said. The card's state is in memory only: leaving the step brings the idle card back. */
+const RR = { st: '', msg: '', d: null, tick: {}, n: 0, busy: false };
+const RR_IDLE = 'This checks the rating, the photos and what the place offers. Your texts stay as you wrote them.';
+const rrUrl = hp => { const u = cleanLink((hp && hp.url) || ((edF() || {}).house || {}).listing || ''); return u && !linkProblem(u) ? u : ''; };
+const rrBare = s => String(s || '').split(/[?#]/)[0], rrFile = s => rrBare(s).split('/').pop();
+const rrSide = r => r.count ? `${numUI(r.stars, 2)} (${r.count === 1 ? '1 review' : r.count + ' reviews'})` : numUI(r.stars, 2);
+// What the listing says that the guide does not: null when nothing.
+function rrDiff(d, hp) {
+  const x = {}, ans = (typeof GUIDE !== 'undefined' && GUIDE && GUIDE.answers) || {}, r = d.rating || {}, old = hp.rating || {};
+  if (+r.avg > 0 && (+old.stars !== +r.avg || (r.count != null && +old.count !== +r.count))) x.rating = { from: old.stars ? { stars: +old.stars, count: +old.count || 0 } : null, to: { stars: +r.avg, count: +r.count || 0 } };
+  if (Array.isArray(ans.listingPhotos) && Array.isArray(d.photos)) {
+    const known = new Set(ans.listingPhotos.map(rrFile)), listed = new Set(Array.isArray(hp.listed) ? hp.listed : []), seen = new Set();   // by file name: the same picture may come under another folder of the listing site's picture server
+    const ph = d.photos.map((s, i) => ({ src: rrBare(s), cap: String((d.photoCaps || [])[i] || ''), kind: String((d.photoRooms || [])[i] || '') }))
+      .filter(p => p.src && !known.has(rrFile(p.src)) && !listed.has(rrFile(p.src)) && !seen.has(rrFile(p.src)) && seen.add(rrFile(p.src))).slice(0, 20);
+    if (ph.length) x.photos = ph;
+  }
+  const ids = amenFromListing(d).filter(id => AM_BY[id]), on = new Set(ids);
+  const add = ids.filter(id => !amOld(AM_BY[id]) && !cmAmHas(hp, AM_BY[id]));
+  const drop = (d.amenityItems || []).length ? AMENS.items.filter(a => !amOld(a) && !on.has(a.id) && cmAmHas(hp, a)).map(a => a.id) : [];
+  if (add.length) x.add = add;
+  if (drop.length) x.drop = drop;
+  return Object.keys(x).length ? x : null;
+}
+function rrInner(hp) {
+  const act = RR.st === 'busy' ? '<span class="rr-busy"><span class="spin dark" aria-hidden="true"></span><span>Reading your listing…</span></span>' : '<button class="btn small" type="button" data-rr="go">Read my listing again</button>';
+  if (RR.st !== 'diff') return `<b class="rr-h">Changed something on your listing?</b><div class="rr-act">${act}</div><p class="hint">${esc(RR.msg || RR_IDLE)}</p>`;
+  const x = RR.d, names = ids => `<span translate="no">${esc(ids.map(id => amT(AM_BY[id].t)).join(', '))}</span>`;
+  const row = (k, words, more = '') => `<label class="rr-row"><input type="checkbox" data-rrt="${k}"${RR.tick[k] ? ' checked' : ''}><span>${words}</span></label>${more}`;
+  return `<b class="rr-h">Changed something on your listing?</b><div class="rr-rows">
+    ${x.rating ? row('rating', esc(x.rating.from ? `Rating: ${rrSide(x.rating.from)} → ${rrSide(x.rating.to)}` : `Rating: ${rrSide(x.rating.to)}`)) : ''}
+    ${x.photos ? row('photos', esc(x.photos.length === 1 ? '1 new photo' : `${x.photos.length} new photos`), `<div class="rr-thumbs">${x.photos.map(p => `<img src="${esc(p.src)}?im_w=240" alt="" loading="lazy" width="56" height="56">`).join('')}</div>`) : ''}
+    ${x.add ? row('add', `<span>New on your listing:</span> ${names(x.add)}`) : ''}
+    ${x.drop ? row('drop', `<span>No longer on your listing:</span> ${names(x.drop)}`) : ''}</div>
+    <div class="cm-row"><button class="btn small primary" type="button" data-rr="apply"${RR.busy ? ' disabled' : ''}>Update my guide</button><button class="btn small" type="button" data-rr="no"${RR.busy ? ' disabled' : ''}>Not now</button></div>`;
+}
+const rrHTML = hp => CM.on && !CM.fd && rrUrl(hp) ? `<div class="cm-found rr" id="rrCard" aria-live="polite">${rrInner(hp)}</div>` : '';
+function rrDraw() { const el = document.getElementById('rrCard'), hp = (edF() || {})['house-page']; if (el && hp) el.innerHTML = rrInner(hp); }
+const rrIdle = (msg = '') => { RR.n++; Object.assign(RR, { st: '', msg, d: null, tick: {} }); };
+async function rrRead() {
+  const hp = (edF() || {})['house-page'], url = rrUrl(hp); if (!url || RR.st === 'busy' || RR.busy) return;
+  const my = ++RR.n; Object.assign(RR, { st: 'busy', msg: '', d: null }); rrDraw();
+  let d = null;
+  try { d = await Promise.race([listingAsk({ url, stage: 'page' }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 30000))]); } catch (e) { d = null; }
+  if (my !== RR.n) return;   // the host left the step meanwhile
+  if (!d || !d.ok) { RR.st = ''; RR.msg = d && d.need === 'link' ? 'This link no longer opens your listing. Check the listing link below.' : 'We could not read your listing this time. Try again in a moment.'; return rrDraw(); }
+  const x = rrDiff(d, (edF() || {})['house-page'] || {});
+  if (!x) { RR.st = ''; RR.msg = 'Your guide already has what your listing says.'; return rrDraw(); }
+  Object.assign(RR, { st: 'diff', d: x, tick: { rating: !!x.rating, photos: !!x.photos, add: !!x.add, drop: false } }); rrDraw();
+}
+// The room a listing photo belongs to: the room of the house page named as its caption (or its kind of room), in any language.
+const rrRoom = (tour, p) => tour.findIndex(r => [p.cap, p.kind !== 'Other' ? p.kind : ''].some(w => w && Object.values((r && r.room) || {}).some(n => sameRoom(n, w))));
+async function rrApply() {
+  const x = RR.d, t = { ...RR.tick }; if (!x || RR.busy) return;
+  const H = () => (edF() || {})['house-page'] || {};
+  RR.busy = true; rrDraw();
+  if (t.rating && x.rating) H().rating = { ...(H().rating || {}), stars: x.rating.to.stars, ...(x.rating.to.count ? { count: x.rating.to.count } : {}) };
+  if (t.add && x.add) x.add.forEach(cmAmPut);
+  if (t.drop && x.drop) x.drop.forEach(cmAmDrop);
+  let failed = 0;
+  if (x.photos) {
+    const done = [];
+    if (t.photos) {
+      setSave('busy', 'Copying your photos…');
+      for (const p of x.photos) {
+        try {
+          const name = await edUpload(await edLoad(p.src + '?im_w=1200'), 'photo'), hp = H(), tour = Array.isArray(hp.tour) ? hp.tour : [], i = rrRoom(tour, p);
+          if (i >= 0) (tour[i].photos = Array.isArray(tour[i].photos) ? tour[i].photos : []).push(name); else (hp.photos = Array.isArray(hp.photos) ? hp.photos : []).push(name);
+          done.push(rrFile(p.src));
+        } catch (e) { failed++; }   // not copied: not remembered either, so the next read offers it again
+      }
+    } else done.push(...x.photos.map(p => rrFile(p.src)));   // turned down: never offered again
+    const hp = H(); hp.listed = [...new Set([...(Array.isArray(hp.listed) ? hp.listed : []), ...done])];
+  }
+  RR.busy = false; rrIdle(failed ? (failed === 1 ? '1 photo could not be copied. Try again later.' : `${failed} photos could not be copied. Try again later.`) : '');
+  cmQueue(); render(); toast('Updated. Publish your changes when you are ready.');
+}
+document.addEventListener('click', e => { const b = CM.on && e.target.closest && e.target.closest('[data-rr]'); if (!b) return;
+  if (b.dataset.rr === 'go') rrRead(); else if (b.dataset.rr === 'apply') rrApply(); else if (b.dataset.rr === 'no' && !RR.busy) { rrIdle(); rrDraw(); } });
+document.addEventListener('change', e => { const t = e.target; if (CM.on && t.dataset && t.dataset.rrt) RR.tick[t.dataset.rrt] = t.checked; });
+addEventListener('hashchange', () => { if (location.hash.split('?')[0] !== '#housepage' && !RR.busy) rrIdle(); });   // another step: the idle card when the host comes back
 document.addEventListener('input', e => { if (e.target.id === 'cmAmQ') cmAmSearch(); });
 // The house guide (engine/src/modules/info/README.md): the times of the stay, then its parts. The two times live once, in
 // the house's facts: Home shows the check-out time and the Check-out part starts with both (rule 14), so no line of the
@@ -3549,6 +3643,15 @@ function cmInit() {
 .cm-found{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--r-s);background:var(--sunk);margin-bottom:14px}
 .cm-foundh{justify-content:space-between}.cm-foundh b{flex:1 1 auto}
 .cm-found .hint{margin:0}
+.rr-act{min-height:44px;display:flex;align-items:center}   /* Read my listing again (rrHTML): the button and "Reading your listing…" take one height */
+.rr-busy{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.rr-rows{display:flex;flex-direction:column;gap:8px}
+.rr-row{display:flex;gap:12px;align-items:flex-start;min-height:30px;font-size:15px;line-height:1.4;cursor:pointer}
+@media (max-width:700px){.rr-row{min-height:44px}}   /* a finger's room on a phone */
+.rr-row input{flex:none;width:22px;height:22px;margin:1px 0 0;cursor:pointer}
+.rr-row > span{min-width:0;overflow-wrap:break-word;hyphens:none}
+.rr-thumbs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px 34px}
+.rr-thumbs img{width:56px;height:56px;object-fit:cover;border-radius:8px;background:var(--line);display:block}
 .cm-badges{display:flex;flex-wrap:wrap;gap:6px}
 .cm-badge{font-weight:700;font-size:13px;line-height:1.2;padding:3px 9px;border-radius:6px}
 .cm-to{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px}

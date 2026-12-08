@@ -255,7 +255,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -6101,6 +6101,148 @@ async function gHousePoint() {
     ok(`${tag}: "${T[lang].back}" writes the answers' point again; the button goes, the refusal too, the step is no longer Changed`, h4.lat === AT.lat && h4.lng === AT.lng && !s.back && s.say === T[lang].placed && !/\bchk\b/.test(s.pill) && km(await markerAt(p), AT) < 0.015, JSON.stringify({ s, h4: [h4.lat, h4.lng] }));
     ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
+  }
+}
+
+// ---- Read my listing again (backlog 8, 8 Dec 2026, first slice; editor.js rrHTML, rrRead, rrDiff, rrApply): at the top of the
+// House page step of a built guide with a listing link, a quiet card; not without a link, not in the builder. /api/listing is
+// answered here (stage 'page' only): the reading state moves nothing, the failures say their one sentence, nothing different
+// says so; the four rows with their ticks (rating and new photos and new amenities ticked, "No longer" not), no photos row when
+// the answers hold no listingPhotos; "Not now" writes nothing; "Update my guide" writes exactly the ticked rows into the draft
+// (the photos copied through the editor's upload, into the room their caption names, else the gallery, one that fails skipped
+// and said, every photo handled remembered in `listed`), then a second read offers only what is left, and a third nothing.
+// The listing's pictures come from this route (pics.listing.test), never from the listing site; storage and saves are
+// answered here and kept in memory. Layout at 1280 and 360 px in en, fr, es and ca; pictures in shots/reread-listing/.
+async function gRereadListing() {
+  const SH = join(SHOTS, 'reread-listing'); mkdirSync(SH, { recursive: true });
+  const PIC = n => `https://pics.listing.test/im/pictures/p${n}.jpeg`, LINK = 'https://www.airbnb.com/rooms/12345678';
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const HP0 = base.content.files['house-page']; HP0.url = LINK; HP0.rating = { stars: 4.91, count: 43 }; HP0.listed = ['p2.jpeg'];
+  base.answers = { ...(base.answers || {}), listingPhotos: [PIC(1) + '?im_w=720'] };
+  const T0 = (HP0.tour || [])[0], CAP = T0 && (T0.room.es || T0.room.en);
+  // What the guide has of the shared list (editor.js cmAmHas, in the language the editor opens it in), and the listing's
+  // amenities: all of them but one the guide has (no longer on the listing), plus two it lacks.
+  const shown = i => i && (i[EL] != null ? i[EL] : i.en), byId = Object.fromEntries(AMEN.items.map(x => [x.id, x]));
+  const hasA = (hp, x) => (hp.amenities || []).some(g => (g.items || []).some(i => Object.values(x.t).includes(shown(i))));
+  const plain = x => x.k !== '-' && !x.of && (x.ab || []).length, have = AMEN.items.filter(x => x.k !== '-' && hasA(HP0, x)).map(x => x.id);
+  const DROP = ['hot_tub', ...have].find(id => have.includes(id) && plain(byId[id])), ADD = [...['dishwasher', 'ev_charger'].filter(id => !have.includes(id) && plain(byId[id])), ...AMEN.items.filter(x => plain(x) && !have.includes(x.id)).map(x => x.id)].slice(0, 2);
+  const items = [...have.filter(id => id !== DROP), ...ADD].map(id => ({ c: (byId[id].ab || [])[0] || '', t: byId[id].t.en }));
+  const PAGE_R = { ok: true, stage: 'page', site: 'airbnb', source: 'page', title: 'x', pageTitle: 'x', cover: PIC(1), photos: [PIC(1) + '?aki=1', PIC(2), PIC(3), PIC(4), PIC(5), PIC(3)], photoCaps: ['', '', CAP, '', '', CAP], photoRooms: [null, null, null, null, null, null], rating: { avg: 4.93, count: 51 }, amenityItems: items, lat: 41.5, lng: 1.5, src: { text: 'x' } };
+  ok(`reread-listing: (the test's listing: a room caption "${CAP}", the guide has ${have.length} list amenities, ${DROP} taken off the listing, ${ADD.join(' and ')} added)`, !!CAP && !!DROP && ADD.length === 2);
+  // The fake /api/listing: S.mode says how it answers; S.gate holds the answer until the check lets it go.
+  const S = { mode: 'ok', gate: null, asked: [] };
+  const listing = (route, body) => { S.asked.push(body); const go = () => {
+      if (S.mode === 'html') return route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>Bad gateway</body></html>' }).catch(() => {});
+      if (S.mode === 'link') return json(route, { ok: false, need: 'link', message: 'That does not look like a listing page.' }).catch(() => {});
+      if (S.mode === 'retry') return json(route, { ok: false, need: 'retry', code: 'no_key', message: 'The writing assistant did not answer.' }).catch(() => {});
+      return json(route, PAGE_R).catch(() => {}); };
+    (S.gate || Promise.resolve()).then(go); };
+  const setup = async (G, w, h, lang, saves) => {
+    const o = await open(browser, G, w, h, { 'porta-lang-v1': lang }, listing); o.up = 0;
+    await o.ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+    await o.ctx.route(u => u.host === 'pics.listing.test', r => { const u = new URL(r.request().url());   // p5's copy fails, its thumbnail shows
+      return /\/p5\.jpeg$/.test(u.pathname) && u.searchParams.get('im_w') === '1200' ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: PNG4 }); });
+    await o.ctx.route(u => u.origin === SB && u.pathname.startsWith('/storage/v1/object/guide-assets/'), r => { if (r.request().method() === 'POST') o.up++; return json(r, { Key: 'x' }); });
+    await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request(); if (q.method() !== 'PATCH') return route.fallback();
+      saves.push(q.postData() || ''); try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) o.last = j.draft; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); });
+    await o.p.goto(`http://editor.test/?lang=${lang}#housepage`); await ready(o.p); await settle(o.p, 900);
+    return o; };
+  const card = p => p.evaluate(() => { const c = document.getElementById('rrCard'); if (!c) return null; const r = c.getBoundingClientRect(), nx = c.nextElementSibling;
+    return { h: (c.querySelector('.rr-h') || {}).textContent || '', btn: [...c.querySelectorAll('button')].map(b => b.textContent.trim()), busy: (c.querySelector('.rr-busy') || {}).textContent || '', hint: (c.querySelector('.hint') || {}).textContent || '', live: c.getAttribute('aria-live'),
+      rows: [...c.querySelectorAll('.rr-row')].map(l => ({ k: l.querySelector('input').dataset.rrt, on: l.querySelector('input').checked, t: l.textContent.replace(/\s+/g, ' ').trim() })),
+      thumbs: [...c.querySelectorAll('.rr-thumbs img')].map(i => ({ src: i.getAttribute('src'), lazy: i.loading, w: i.getBoundingClientRect().width, h: i.getBoundingClientRect().height })), height: Math.round(r.height), next: nx ? Math.round(nx.getBoundingClientRect().top - r.top) : 0 }; });
+  const clear = p => p.evaluate(() => { const box = document.getElementById('rrCard'); if (!box) return { bad: ['no card'], wide: false };
+    const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [], br = box.getBoundingClientRect();
+    for (const sel of [':scope > *', '.rr-rows > *', '.cm-row > *', '.rr-thumbs > *', '.rr-row > *']) { const k = [...box.querySelectorAll(sel)].filter(e => e.getClientRects().length).map(e => [e, e.getBoundingClientRect()]);
+      for (const [i, [e, r]] of k.entries()) { for (const [f, q] of k.slice(i + 1)) if (!e.contains(f) && !f.contains(e) && hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`); if (r.right > br.right + 1 || r.left < br.left - 1) bad.push('out: ' + (e.className || e.tagName)); } }
+    if (box.nextElementSibling && hit(br, box.nextElementSibling.getBoundingClientRect())) bad.push('touches what follows');
+    for (const e of box.querySelectorAll('.rr-h, .hint, button, .rr-row > span, .rr-busy')) { if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.slice(0, 30));
+      const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) for (const m of n.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size > 1) bad.push('word split: ' + m[0]); } }
+    for (const b of box.querySelectorAll('button')) { const rg = document.createRange(); rg.selectNodeContents(b); const tops = [...rg.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top + r.height / 2)); if (tops.length && Math.max(...tops) - Math.min(...tops) > 4) bad.push('two lines: ' + b.textContent); }
+    return { bad: [...new Set(bad)], wide: document.documentElement.scrollWidth > innerWidth }; });
+  const shot = async (p, name) => { await p.$eval('#rrCard', e => e.scrollIntoView({ block: 'center' })); await settle(p, 200); await p.screenshot({ path: join(SH, name) }); };
+  const W = { en: { h: 'Changed something on your listing?', go: 'Read my listing again', idle: 'This checks the rating, the photos and what the place offers. Your texts stay as you wrote them.', busy: 'Reading your listing…', same: 'Your guide already has what your listing says.',
+      link: 'This link no longer opens your listing. Check the listing link below.', fail: 'We could not read your listing this time. Try again in a moment.', upd: 'Update my guide', no: 'Not now', one: '1 photo could not be copied. Try again later.', toast: 'Updated. Publish your changes when you are ready.' },
+    fr: { h: 'Vous avez modifié quelque chose dans votre annonce ?', go: 'Relire mon annonce', upd: 'Mettre à jour mon guide', no: 'Pas maintenant' },
+    es: { h: '¿Has cambiado algo en tu anuncio?', go: 'Volver a leer mi anuncio', upd: 'Actualizar mi guía', no: 'Ahora no' },
+    ca: { h: 'Has canviat alguna cosa al teu anunci?', go: 'Torna a llegir el meu anunci', upd: 'Actualitza la meva guia', no: 'Ara no' } };
+  const nm = (ids, l) => ids.map(id => byId[id].t[l] || byId[id].t.en).join(', ');
+  const ROWS = { en: [['rating', true, 'Rating: 4.91 (43 reviews) → 4.93 (51 reviews)'], ['photos', true, '3 new photos'], ['add', true, `New on your listing: ${nm(ADD, 'en')}`], ['drop', false, `No longer on your listing: ${nm([DROP], 'en')}`]],
+    fr: [['rating', true, 'Note : 4,91 (43 avis) → 4,93 (51 avis)'], ['photos', true, '3 nouvelles photos'], ['add', true, `Nouveau dans votre annonce : ${nm(ADD, 'fr')}`], ['drop', false, `N’est plus dans votre annonce : ${nm([DROP], 'fr')}`]],
+    es: [['rating', true, 'Valoración: 4,91 (43 reseñas) → 4,93 (51 reseñas)'], ['photos', true, '3 fotos nuevas'], ['add', true, `Nuevo en tu anuncio: ${nm(ADD, 'es')}`], ['drop', false, `Ya no está en tu anuncio: ${nm([DROP], 'es')}`]],
+    ca: [['rating', true, 'Valoració: 4,91 (43 ressenyes) → 4,93 (51 ressenyes)'], ['photos', true, '3 fotos noves'], ['add', true, `Nou al teu anunci: ${nm(ADD, 'ca')}`], ['drop', false, `Ja no és al teu anunci: ${nm([DROP], 'ca')}`]] };
+  const rowsAre = (c, want) => !!c && cmpSame(c.rows.map(r => [r.k, r.on, r.t]), want.map(([k, on, t]) => [k, on, t.replace(/\s+/g, ' ')]));   // the row's words read with their spaces as plain ones (French's no-break spaces too)
+  // 1. The whole way, in English at 1280 px.
+  { const saves = [], o = await setup(base, 1280, 860, 'en', saves), { p, errors } = o, tag = 'reread-listing, 1280 en', w = W.en;
+    const HP = () => (o.last || { content: base.content }).content.files['house-page'];
+    let c = await card(p);
+    ok(`${tag}: the card is at the top of the house page: "${w.h}", "${w.go}", the line under it, aria-live polite`, !!c && c.h === w.h && cmpSame(c.btn, [w.go]) && c.hint === w.idle && c.live === 'polite' && await p.$eval('.edz', e => e.firstElementChild && e.firstElementChild.id === 'rrCard'), JSON.stringify(c));
+    await shot(p, 'card-idle-1280-en.png');
+    let k = await clear(p); ok(`${tag}: idle: nothing overlaps, no word cut or split, nothing wider than the screen`, !k.bad.length && !k.wide, k.bad.join(' | '));
+    // Reading: the button gives way to the words, nothing moves.
+    let free; S.gate = new Promise(r => { free = r; }); await p.click('[data-rr="go"]'); await settle(p, 300, { net: false });
+    const b = await card(p);
+    ok(`${tag}: reading: "${w.busy}" in the button's place, no button; the card keeps its height and what follows its place`, !!b && b.busy === w.busy && !b.btn.length && b.height === c.height && b.next === c.next && S.asked.length === 1 && S.asked[0].stage === 'page' && S.asked[0].url === LINK, JSON.stringify({ b, c, asked: S.asked }));
+    free(); S.gate = null; await settle(p, 600);
+    c = await card(p);
+    ok(`${tag}: the result: the four rows, rating, new photos and new amenities ticked, "No longer" not; then "${w.upd}" and "${w.no}"`, rowsAre(c, ROWS.en) && cmpSame(c.btn, [w.upd, w.no]), JSON.stringify(c && c.rows));
+    ok(`${tag}: the new photos are p3, p4 and p5 only (p1 in the answers, p2 already handled, p3 once), small (?im_w=240, lazy, 56 px) from the listing's own address`, !!c && cmpSame(c.thumbs.map(t => t.src), [3, 4, 5].map(n => PIC(n) + '?im_w=240')) && c.thumbs.every(t => t.lazy === 'lazy' && t.w === 56 && t.h === 56), JSON.stringify(c && c.thumbs));
+    await shot(p, 'card-result-1280-en.png');
+    k = await clear(p); ok(`${tag}: the result: nothing overlaps, no word cut or split, nothing wider than the screen`, !k.bad.length && !k.wide, k.bad.join(' | '));
+    // Leaving the step and coming back: the idle card.
+    await go(p, '#guide'); await go(p, '#housepage'); c = await card(p);
+    ok(`${tag}: another step and back: the idle card again`, !!c && cmpSame(c.btn, [w.go]) && c.hint === w.idle && !c.rows.length, JSON.stringify(c));
+    // Not now: nothing written.
+    await p.click('[data-rr="go"]'); await settle(p, 600); await p.click('[data-rr="no"]'); await settle(p, 1500); c = await card(p);
+    ok(`${tag}: "${w.no}" closes the result and writes nothing`, !!c && cmpSame(c.btn, [w.go]) && c.hint === w.idle && !saves.length && !o.up, `${saves.length} saves, ${o.up} uploads`);
+    // Update my guide, with the defaults: p5 cannot be read.
+    const nTour = (HP0.tour[0].photos || []).length, nGal = (HP0.photos || []).length;
+    await p.click('[data-rr="go"]'); await settle(p, 600); await p.click('[data-rr="apply"]');
+    await p.waitForSelector('#rrCard [data-rr="go"]', { timeout: 15000 }).catch(() => {}); await settle(p, 2500);   // the pictures' loads are not counted by settle: the card back first
+    let H = HP(); c = await card(p); const toast1 = await textNow(p, '#toast');
+    const tp = H.tour[0].photos || [], gp = H.photos || [], has = id => hasA(H, byId[id]);
+    ok(`${tag}: "${w.upd}": the rating is the listing's (4.93, 51)`, !!o.last && H.rating.stars === 4.93 && H.rating.count === 51, JSON.stringify(H.rating));
+    ok(`${tag}: the two amenities are added, "${byId[DROP].t.en}" (its row not ticked) is kept, the other groups' lines untouched`, ADD.every(has) && has(DROP) && have.every(has), JSON.stringify(ADD.map(has)));
+    ok(`${tag}: p3 (caption "${CAP}") went into that room, p4 (no caption) into the gallery, both copied into the guide's storage (guide/u-….jpg); p5 skipped`, tp.length === nTour + 1 && /^guide\/u-.+\.jpg$/.test(tp[tp.length - 1]) && gp.length === nGal + 1 && /^guide\/u-.+\.jpg$/.test(gp[gp.length - 1]) && o.up === 2, JSON.stringify({ tour: tp.slice(-1), gal: gp.slice(-1), up: o.up }));
+    ok(`${tag}: listed holds p2, p3 and p4, not p5`, cmpSame(H.listed, ['p2.jpeg', 'p3.jpeg', 'p4.jpeg']), JSON.stringify(H.listed));
+    ok(`${tag}: the card says "${w.one}", the toast "${w.toast}"`, !!c && c.hint === w.one && cmpSame(c.btn, [w.go]) && toast1 === w.toast, JSON.stringify({ hint: c && c.hint, toast1 }));
+    // A second read: only p5 and the amenity no longer on the listing. p5 turned down, the amenity's removal ticked.
+    await p.click('[data-rr="go"]'); await settle(p, 600); c = await card(p);
+    ok(`${tag}: a second read offers only what is left: 1 new photo (p5, ticked) and "No longer on your listing" (not ticked)`, rowsAre(c, [['photos', true, '1 new photo'], ['drop', false, ROWS.en[3][2]]]) && cmpSame(c.thumbs.map(t => t.src), [PIC(5) + '?im_w=240']), JSON.stringify(c && c.rows));
+    await p.click('[data-rrt="photos"]'); await p.click('[data-rrt="drop"]'); await p.click('[data-rr="apply"]'); await settle(p, 2500);
+    H = HP();
+    ok(`${tag}: p5 turned down is remembered in listed, nothing copied; "${byId[DROP].t.en}" ticked is gone, the rest kept`, cmpSame(H.listed, ['p2.jpeg', 'p3.jpeg', 'p4.jpeg', 'p5.jpeg']) && o.up === 2 && (H.tour[0].photos || []).length === nTour + 1 && (H.photos || []).length === nGal + 1 && !has(DROP) && ADD.every(has) && have.filter(id => id !== DROP).every(has), JSON.stringify({ listed: H.listed, up: o.up }));
+    await p.click('[data-rr="go"]'); await settle(p, 600); c = await card(p);
+    ok(`${tag}: a third read: "${w.same}"`, !!c && c.hint === w.same && !c.rows.length && cmpSame(c.btn, [w.go]), JSON.stringify(c));
+    // The failures, each its one sentence and the button back.
+    for (const [m, say] of [['link', w.link], ['retry', w.fail], ['html', w.fail]]) { S.mode = m; await p.click('[data-rr="go"]'); await settle(p, 600); c = await card(p);
+      ok(`${tag}: an answer "${m}" says "${say}" and nothing technical; the button is back`, !!c && c.hint === say && cmpSame(c.btn, [w.go]) && !c.rows.length, JSON.stringify(c && c.hint)); }
+    S.mode = 'ok';
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await o.ctx.close(); }
+  // 2. No listingPhotos in the answers: no photos row (no way to tell new from old).
+  { const G = JSON.parse(JSON.stringify(base)); delete G.answers.listingPhotos;
+    const o = await setup(G, 360, 780, 'en', []); await o.p.click('[data-rr="go"]'); await settle(o.p, 600); const c = await card(o.p);
+    ok('reread-listing, 360 en: answers with no listingPhotos: the rating and amenity rows, no photos row', rowsAre(c, ROWS.en.filter(r => r[0] !== 'photos')), JSON.stringify(c && c.rows));
+    ok('reread-listing, 360 en, no listingPhotos: no page errors', !o.errors.length, o.errors.join(' | ')); await o.ctx.close(); }
+  // 3. No listing link: no card. The builder: no card.
+  { const G = JSON.parse(JSON.stringify(base)); G.content.files['house-page'].url = ''; delete G.content.files.house.listing;
+    const o = await setup(G, 1280, 860, 'en', []); ok('reread-listing: a guide with no listing link has no card', !!(await o.p.$('.edz')) && !(await o.p.$('#rrCard'))); await o.ctx.close(); }
+  { const { ctx, p } = await open(browser, B, 1280, 860, { 'porta-lang-v1': 'en' }); await p.goto('http://editor.test/?lang=en#photos'); await ready(p); await settle(p, 900);
+    ok('reread-listing: the builder (Rooms and photos) has no card', !!(await p.$('.mhead h1')) && !(await p.$('#rrCard'))); await ctx.close(); }
+  // 4. Every width and language: idle and result, nothing overlaps; pictures in en and fr.
+  for (const [w, h, lang] of [[360, 780, 'en'], [1280, 860, 'fr'], [360, 780, 'fr'], [1280, 860, 'es'], [360, 780, 'es'], [1280, 860, 'ca'], [360, 780, 'ca']]) {
+    const o = await setup(base, w, h, lang, []), { p, errors } = o, tag = `reread-listing, ${w} ${lang}`, t = W[lang];
+    let c = await card(p), k = await clear(p);
+    ok(`${tag}: idle: "${t.h}", "${t.go}"; nothing overlaps, no word cut or split, nothing wider than the screen`, !!c && c.h === t.h && cmpSame(c.btn, [t.go]) && !k.bad.length && !k.wide, JSON.stringify({ h: c && c.h, btn: c && c.btn, bad: k.bad }));
+    if (lang === 'en' || lang === 'fr') await shot(p, `card-idle-${w}-${lang}.png`);
+    let free; S.gate = new Promise(r => { free = r; }); await p.click('[data-rr="go"]'); await settle(p, 300, { net: false }); const b = await card(p); free(); S.gate = null; await settle(p, 600);
+    ok(`${tag}: reading moves nothing (the card's height, what follows)`, !!b && b.height === c.height && b.next === c.next && !b.btn.length, JSON.stringify({ b: b && [b.height, b.next], c: [c.height, c.next] }));
+    c = await card(p); k = await clear(p);
+    ok(`${tag}: the four rows in ${lang}, their ticks, "${t.upd}" and "${t.no}"; nothing overlaps, no word cut or split, nothing wider than the screen`, rowsAre(c, ROWS[lang]) && cmpSame(c.btn, [t.upd, t.no]) && !k.bad.length && !k.wide, JSON.stringify({ rows: c && c.rows, bad: k.bad }));
+    if (lang === 'en' || lang === 'fr') await shot(p, `card-result-${w}-${lang}.png`);
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await o.ctx.close();
   }
 }
 

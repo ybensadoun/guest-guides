@@ -10324,5 +10324,100 @@
 "ca": "Torna’l a lloc",
 "es": "Devolverlo a su sitio",
 "fr": "Le remettre à sa place"
+},
+"Changed something on your listing?": {
+"ca": "Has canviat alguna cosa al teu anunci?",
+"es": "¿Has cambiado algo en tu anuncio?",
+"fr": "Vous avez modifié quelque chose dans votre annonce ?"
+},
+"Read my listing again": {
+"ca": "Torna a llegir el meu anunci",
+"es": "Volver a leer mi anuncio",
+"fr": "Relire mon annonce"
+},
+"This checks the rating, the photos and what the place offers. Your texts stay as you wrote them.": {
+"ca": "Revisa la valoració, les fotos i què ofereix l’allotjament. Els teus textos es queden tal com els has escrit.",
+"es": "Revisa la valoración, las fotos y lo que ofrece el alojamiento. Tus textos se quedan como los escribiste.",
+"fr": "Vérifie la note, les photos et ce que propose le logement. Vos textes restent tels que vous les avez écrits."
+},
+"Your guide already has what your listing says.": {
+"ca": "La teva guia ja té el que diu el teu anunci.",
+"es": "Tu guía ya tiene lo que dice tu anuncio.",
+"fr": "Votre guide contient déjà ce que dit votre annonce."
+},
+"This link no longer opens your listing. Check the listing link below.": {
+"ca": "Aquest enllaç ja no obre el teu anunci. Revisa l’enllaç de l’anunci més avall.",
+"es": "Este enlace ya no abre tu anuncio. Revisa el enlace del anuncio más abajo.",
+"fr": "Ce lien n’ouvre plus votre annonce. Vérifiez le lien de l’annonce plus bas."
+},
+"We could not read your listing this time. Try again in a moment.": {
+"ca": "Aquesta vegada no hem pogut llegir el teu anunci. Torna-ho a provar d’aquí a una estona.",
+"es": "Esta vez no hemos podido leer tu anuncio. Vuelve a intentarlo en un momento.",
+"fr": "Nous n’avons pas pu lire votre annonce cette fois. Réessayez dans un instant."
+},
+"Update my guide": {
+"ca": "Actualitza la meva guia",
+"es": "Actualizar mi guía",
+"fr": "Mettre à jour mon guide"
+},
+"Not now": {
+"ca": "Ara no",
+"es": "Ahora no",
+"fr": "Pas maintenant"
+},
+"New on your listing:": {
+"ca": "Nou al teu anunci:",
+"es": "Nuevo en tu anuncio:",
+"fr": "Nouveau dans votre annonce :"
+},
+"No longer on your listing:": {
+"ca": "Ja no és al teu anunci:",
+"es": "Ya no está en tu anuncio:",
+"fr": "N’est plus dans votre annonce :"
+},
+"1 new photo": {
+"ca": "1 foto nova",
+"es": "1 foto nueva",
+"fr": "1 nouvelle photo"
+},
+"{n} new photos": {
+"ca": "{n} fotos noves",
+"es": "{n} fotos nuevas",
+"fr": "{n} nouvelles photos"
+},
+"Rating: {x} → {y}": {
+"ca": "Valoració: {x} → {y}",
+"es": "Valoración: {x} → {y}",
+"fr": "Note : {x} → {y}"
+},
+"Rating: {x}": {
+"ca": "Valoració: {x}",
+"es": "Valoración: {x}",
+"fr": "Note : {x}"
+},
+"{n} ({m} reviews)": {
+"ca": "{n} ({m} ressenyes)",
+"es": "{n} ({m} reseñas)",
+"fr": "{n} ({m} avis)"
+},
+"{n} (1 review)": {
+"ca": "{n} (1 ressenya)",
+"es": "{n} (1 reseña)",
+"fr": "{n} (1 avis)"
+},
+"1 photo could not be copied. Try again later.": {
+"ca": "No s’ha pogut copiar 1 foto. Torna-ho a provar més tard.",
+"es": "No se ha podido copiar 1 foto. Vuelve a intentarlo más tarde.",
+"fr": "1 photo n’a pas pu être copiée. Réessayez plus tard."
+},
+"{n} photos could not be copied. Try again later.": {
+"ca": "No s’han pogut copiar {n} fotos. Torna-ho a provar més tard.",
+"es": "No se han podido copiar {n} fotos. Vuelve a intentarlo más tarde.",
+"fr": "{n} photos n’ont pas pu être copiées. Réessayez plus tard."
+},
+"Updated. Publish your changes when you are ready.": {
+"ca": "Actualitzada. Publica els canvis quan vulguis.",
+"es": "Actualizada. Publica los cambios cuando quieras.",
+"fr": "C’est à jour. Publiez vos modifications quand vous le souhaitez."
 }
 }
