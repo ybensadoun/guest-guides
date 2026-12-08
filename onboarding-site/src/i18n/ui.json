@@ -923,6 +923,11 @@
 "es": "Lo básico",
 "fr": "L’essentiel"
 },
+"Final touches": {
+"ca": "Últims detalls",
+"es": "Últimos detalles",
+"fr": "Dernières touches"
+},
 "The house": {
 "ca": "La casa",
 "es": "La casa",
@@ -1133,10 +1138,10 @@
 "es": "Lo que solo tú sabes",
 "fr": "Ce que vous seul savez"
 },
-"Wi-Fi, arrival, local tips": {
-"ca": "Wifi, arribada, consells locals",
-"es": "Wifi, llegada, consejos locales",
-"fr": "Wifi, arrivée, conseils locaux"
+"Wi-Fi and arrival": {
+"ca": "Wifi i arribada",
+"es": "Wifi y llegada",
+"fr": "Wifi et arrivée"
 },
 "Taxis, trains and stops": {
 "ca": "Taxis, trens i parades",
@@ -2053,10 +2058,10 @@
 "es": "Una portada dibujada con los colores",
 "fr": "Une couverture dessinée à partir des couleurs"
 },
-"The Wi-Fi, the way in and your local tips: we cannot find them for you, and each one can wait.": {
-"ca": "El wifi, com entrar i els teus consells locals: no els podem trobar per tu, i tot pot esperar.",
-"es": "El wifi, cómo entrar y tus consejos locales: no podemos encontrarlos por ti, y todo puede esperar.",
-"fr": "Le wifi, l’accès à la maison et vos conseils locaux : nous ne pouvons pas les trouver pour vous, et chacun peut attendre."
+"The Wi-Fi and the way in: we cannot find them for you, and each one can wait.": {
+"ca": "El wifi i com entrar: no els podem trobar per tu, i tot pot esperar.",
+"es": "El wifi y cómo entrar: no podemos encontrarlos por ti, y todo puede esperar.",
+"fr": "Le wifi et l’accès à la maison : nous ne pouvons pas les trouver pour vous, et chacun peut attendre."
 },
 "A mix of both": {
 "ca": "Una mica de tot",
@@ -6308,10 +6313,10 @@
 "es": "Terminar mi guía",
 "fr": "Terminer mon guide"
 },
-"This is your guide as it is now. Only you can see it until it is finished.": {
-"ca": "Aquesta és la teva guia tal com és ara. Només la veus tu fins que estigui acabada.",
-"es": "Esta es tu guía tal como está ahora. Solo la ves tú hasta que esté terminada.",
-"fr": "Voici votre guide tel qu’il est maintenant. Vous seul le voyez jusqu’à ce qu’il soit terminé."
+"This is your guide as it is now, with its look and its home page. Only you can see it until it is finished.": {
+"ca": "Aquesta és la teva guia tal com és ara, amb el seu estil i la seva pàgina d’inici. Només la veus tu fins que estigui acabada.",
+"es": "Esta es tu guía tal como está ahora, con su estilo y su página de inicio. Solo la ves tú hasta que esté terminada.",
+"fr": "Voici votre guide tel qu’il est maintenant, avec son style et sa page d’accueil. Vous seul le voyez jusqu’à ce qu’il soit terminé."
 },
 "Once it is finished, guests open": {
 "ca": "Un cop acabada, els hostes obren",
@@ -9827,6 +9832,11 @@
 "ca": "Esborra aquesta part",
 "es": "Borra esta parte",
 "fr": "Supprimer cette partie"
+},
+"To add a tip, such as how the heating or the TV works, open its room and use “Add a line”.": {
+"ca": "Per afegir un consell, com ara com funciona la calefacció o la tele, obre la seva estança i fes servir «Afegeix una línia».",
+"es": "Para añadir un consejo, como el funcionamiento de la calefacción o la tele, abre su estancia y usa «Añadir una línea».",
+"fr": "Pour ajouter un conseil, comme le fonctionnement du chauffage ou de la télé, ouvrez sa pièce et utilisez « Ajouter une ligne »."
 },
 "Guests see a part once it has some text, a line or a button. Photos alone are not enough.": {
 "ca": "Els hostes veuen una part quan té text, una línia o un botó. Només amb fotos no n’hi ha prou.",

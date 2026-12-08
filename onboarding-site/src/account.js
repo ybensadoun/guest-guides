@@ -807,30 +807,38 @@ window.__acctFresh = acctFresh;
 window.__acctQueueBuild = acctQueueBuild; window.__acctStatus = acctStatus; window.__acctSendOne = acctSendOne;
 window.__acctGuide = () => GUIDE;
 
-/* ---------- The first draft, behind a test switch (2 Dec 2026, stage 1 of "the phone is the final guide", approved by Yohann) ----------
+/* ---------- The first draft, the way every new house goes (2 Dec 2026, stage 1 of "the phone is the final guide"; on for every host since 8 Dec 2026) ----------
    About a minute after a host saves, their real guide exists as a private draft (the worker's job first-draft, worker/
    first-draft.mjs: the listing and the answers, no research, no translation) and the editor opens on it, with the shared
-   viewer in the phone. Behind a switch that is OFF for hosts. Finish my guide (editor.js cmFinish) queues the build, which
-   merges the host's draft into the full guide (worker/guide-worker.mjs) and takes the mark off: a guide like any other.
-   - The switch: on for one browser once the page is opened with ?firstdraft=1 (kept in that browser's storage), off again
-     with ?firstdraft=0. fdOn() is the only place that reads either.
+   viewer in the phone. Finish my guide (editor.js cmFinish) queues the build, which merges the host's draft into the full
+   guide (worker/guide-worker.mjs) and takes the mark off: a guide like any other.
+   On for every host (Yohann, 8 Dec 2026, told both ways, the old steps and this one: "Okay, let's do that then. Let's go
+   with your suggestion. The second way and do the remaining fixes there."). Built on 2 Dec 2026 behind a test switch that was
+   off for hosts.
+   - The switch, kept for tests and for a look at the old steps: on by default; ?firstdraft=0 turns it off for one browser
+     (kept in that browser's storage, porta-firstdraft-v1 = '0'), ?firstdraft=1 turns it back on. Storage blocked (a
+     private window that refuses it): the address alone decides, on unless ?firstdraft=0. fdOn() is the only place that
+     reads either.
    - Only a NEW house attached just now (acctAttach made its row from the page after the link, a listing read, a position)
      gets one: its row is given its web address (the answers' own, moved to a free one as the builder does), marked in its
      answers (_fd: 1) and its job inserted. The host stays on "This is your guide" with one line that follows the job's
      message. Done: the row is read again and the editor opens on it (cmInit, editor.js, opens on a draft only with the
-     mark). Failed, or nothing after FD_WAIT: nothing is said, the mark comes off and today's steps go on. A reload in the
-     middle finds the job again by its guide (fdResume). The research of the area starts as today in every case.
-   - Only a marked guide ever takes the new path: drafts in progress, built guides and every host without the switch go on
-     exactly as before, with the same requests. */
+     mark). Failed, or nothing after FD_WAIT: nothing is said, the mark comes off and the old steps go on (the fall-back).
+     A reload in the middle finds the job again by its guide (fdResume). The research of the area starts as before in
+     every case.
+   - Only a marked guide ever takes the new path: drafts in progress (begun on the old steps), built guides, a house begun
+     with no listing link, and a browser with the switch off go on exactly as before, with the same requests. */
 const FD_KEY = 'porta-firstdraft-v1', FD_WAIT = 45000, FD_POLL = 1500;
 let FD_SWITCH = null;
 function fdOn(){
   if (FD_SWITCH !== null) return FD_SWITCH;
   let q = null; try { q = new URLSearchParams(location.search).get('firstdraft'); } catch (e) { /* no address to read */ }
-  try { if (q === '1') localStorage.setItem(FD_KEY, '1'); else if (q === '0') localStorage.removeItem(FD_KEY); FD_SWITCH = localStorage.getItem(FD_KEY) === '1'; }
-  catch (e) { FD_SWITCH = q === '1'; }   // storage blocked: on for this page only
+  // On unless this browser said otherwise (8 Dec 2026). A '1' kept from the test days reads as on, like no value at all.
+  try { if (q === '0') localStorage.setItem(FD_KEY, '0'); else if (q === '1') localStorage.removeItem(FD_KEY); FD_SWITCH = localStorage.getItem(FD_KEY) !== '0'; }
+  catch (e) { FD_SWITCH = q !== '0'; }   // storage blocked: the address alone, on unless ?firstdraft=0
   return FD_SWITCH;
 }
+window.__fdOn = fdOn;   // the checks read the switch (test/check.mjs, group first-draft)
 // st: '' nothing, 'wait' the job is on its way (the line on "This is your guide"), 'open' the editor opened on it, 'off' fell back.
 const FD = { st: '', job: null, t0: 0, msg: '', timer: 0 };
 // The job's messages (worker/first-draft.mjs STEP_SAYS), as the line says them; any other, or none yet, is the first.
@@ -899,7 +907,7 @@ function fdOff(){
 
 async function accountBoot(){
   if (new URLSearchParams(location.search).has('preview')) return;     // Preview my guide (runtime.js render) stays as it is
-  fdOn();   // the first draft's test switch, read from the address now (kept, so a trip to Google and back keeps it)
+  fdOn();   // the first draft's switch (on unless ?firstdraft=0), read from the address now (kept, so a trip to Google and back keeps it)
   authLoad();
   const type = await acctHash();
   if (AUTH) { try { await ensureFresh(); } catch (e) { authStore(null); } }
@@ -922,7 +930,8 @@ async function accountBoot(){
   try { cmInit(); } catch (e) {}
   if (CM.on) await readyLanding();   // just built, with found places not looked at yet: the ready screen first (runtime.js)
   if ((!CM.on || CM.fd) && GUIDE && GUIDE.status === 'draft' && !A._researchJob) researchStart();   // the full research, now that the guide has an account (a first draft is a draft too)
-  // The first draft (above): a new house with the switch on, or a reload while its job was on its way (the mark, no content yet).
+  // The first draft (above): a new house (the switch is on unless this browser turned it off), or a reload while its job was
+  // on its way (the mark, no content yet).
   if (!CM.on && fdOn() && fdFits()) fdStart();
   else if (!CM.on && GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && A._fd && A._house === GUIDE.id) fdResume();
   if (!document.querySelector('.logoutTop')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'logoutTop'; b.textContent = 'Log out'; acctBar().appendChild(b); }

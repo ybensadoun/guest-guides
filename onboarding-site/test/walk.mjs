@@ -4,10 +4,14 @@
 //   WALK=1 node onboarding-site/test/check.mjs [editor slug] [builder slug]
 // Pictures in onboarding-site/test/shots/walk/ (git-ignored): NN-<flow>-<step>-<1280|360>[-full].png, NN in the order a host
 // meets them; index.txt says what each one shows; measures.txt holds the 1280 px measures of each screen.
-import { mkdirSync, writeFileSync, renameSync, readdirSync, unlinkSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+// The path every new house takes since 8 Dec 2026, the first draft (account.js fdOn), in the order a new host lives it, is in
+// its own folder: onboarding-site/test/shots/walk/first-draft/ (walkFirstDraft, below). WALK=fd pictures that path alone.
+import { mkdirSync, writeFileSync, renameSync, readdirSync, unlinkSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { deflateSync } from 'node:zlib';
 
 export default async function walk(H) {
+  if (process.env.WALK === 'fd') return walkFirstDraft(H);
   const { browser, open, ready, go, json, fakeGuide, E, B, N, A0, photos, HTML, SB, HERE } = H;
   const DIR = join(HERE, 'shots', 'walk'), TMP = join(DIR, '.tmp');
   mkdirSync(TMP, { recursive: true });
@@ -326,6 +330,7 @@ export default async function walk(H) {
   if (errorsSeen.length) out.push('Page errors seen during the walk:', ...[...new Set(errorsSeen)].map(x => '- ' + x), '');
   writeFileSync(join(DIR, 'measures.txt'), out.join('\n'));
   console.log(`Walk: ${shots.length} pictures of ${keys.length} screens in ${DIR} (index.txt, measures.txt).${skipped.length ? ` ${skipped.length} not pictured, listed in index.txt.` : ''}${errorsSeen.length ? ` ${errorsSeen.length} page errors, in measures.txt.` : ''}`);
+  if (H.fdCtx) await walkFirstDraft(H);
 }
 
 // Runs in the page: the six measures of the review.
@@ -387,4 +392,131 @@ function MEASURE() {
     const g = groups.get(key) || { n: 0, sel: where(e), size: `${r.width} x ${r.height} px`, labels: [] }; g.n++; if (g.labels.length < 2) g.labels.push(label); groups.set(key, g); }
   for (const g of groups.values()) out.smallButtons.push(`${g.sel}${g.n > 1 ? ' x' + g.n : ''} "${g.labels.join('", "')}"${g.n > 2 ? ', ...' : ''}: ${g.size}`);
   return out;
+}
+
+// ---- The first draft, as a new host lives it (every new house since 8 Dec 2026, account.js fdOn) ----
+// The first page, the link, "This is your guide", Save your guide (the account), the line while the first draft is made, the
+// editor opening on its first step, every step of the editor in its order (each as first shown, its cards closed), the last
+// page Finish my guide, the build screen, the ready screen. At 1280 x 860 and 360 x 780, in English. Into
+// shots/walk/first-draft/ (git-ignored): NN-<screen>-<1280|360>[-full].png and index.txt. The harness is check.mjs's own
+// (fdCtx: the database answered here, the worker's job played here, nothing written anywhere); the phone shows the shared
+// viewer as built (g-app/) on the draft; photos (our storage, the listing's) are a plain placeholder, never fetched; Google and the map's tiles are
+// never asked (no key, tiles refused).
+export async function walkFirstDraft(H) {
+  const { fdCtx, signUp, nextLoad, json, E, SB, HERE } = H;
+  const ROOT = resolve(HERE, '../..'), GAPP = join(ROOT, 'onboarding-site/g-app');
+  const DIR = join(HERE, 'shots', 'walk', 'first-draft');
+  mkdirSync(DIR, { recursive: true });
+  for (const f of readdirSync(DIR)) if (/\.(png|txt)$/.test(f)) unlinkSync(join(DIR, f));
+  const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+  const PHOTO = placeholderPng(320, 220, [207, 198, 184]);
+  const lines = [], errorsSeen = [], skipped = [];
+  const settle = async (p, ms = 700) => {
+    await p.evaluate(async () => {
+      await document.fonts.ready;
+      for (const id of ['phoneFrame', 'cmPhoneFrame']) { const f = document.getElementById(id); if (!f) continue;
+        for (let i = 0; i < 40 && !(f.contentDocument && f.contentDocument.readyState === 'complete'); i++) await new Promise(r => setTimeout(r, 100));
+        try { await f.contentDocument.fonts.ready; } catch (e) { /* another origin */ } }
+    }).catch(() => {});
+    await p.waitForTimeout(ms);
+  };
+  const shots = [];   // { n, base, w, file, what }
+  const shot = async (p, w, n, base, what, opt = {}) => {
+    await settle(p, opt.wait || 900);
+    if (!opt.keep) { await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(250); }
+    const nn = String(n).padStart(2, '0'), f1 = `${nn}-${base}-${w}.png`;
+    await p.screenshot({ path: join(DIR, f1) }); shots.push({ n, w, file: f1, what: `${what}, ${w} px, as first seen` });
+    if (!opt.noFull) { const f2 = `${nn}-${base}-${w}-full.png`; await p.screenshot({ path: join(DIR, f2), fullPage: true }); shots.push({ n, w, file: f2, what: `${what}, ${w} px, whole page` }); }
+  };
+  const go = (p, hash) => p.evaluate(x => new Promise(r => { if (location.hash === x) return r(); addEventListener('hashchange', () => r(), { once: true }); location.hash = x; }), hash);
+  for (const [w, h] of [[1280, 860], [360, 780]]) {
+    const { ctx, p, rows, calls } = await fdCtx(w, h, 'en');
+    p.on('pageerror', e => errorsSeen.push(`${w}: ${e.message}`));
+    // The listing read slowly, so that its stages can be pictured; the phone's guide in the shared viewer as built; photos (our storage, the listing's) a
+    // placeholder; Google and the map's tiles refused.
+    await ctx.route(u => u.host === 'editor.test' && u.pathname === '/api/listing', r => { const b = JSON.parse(r.request().postData() || '{}'); setTimeout(() => json(r, b.stage === 'page' ? H.PAGE : H.WRITE).catch(() => {}), b.stage === 'page' ? 3000 : 5000); });
+    await ctx.route(u => !['editor.test', new URL(SB).host, 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'].includes(u.host), r => r.abort());
+    await ctx.route(u => (u.origin === SB && u.pathname.startsWith('/storage/')) || /(^|\.)muscache\.com$/.test(u.host), r => r.fulfill({ status: 200, contentType: 'image/png', body: PHOTO }));
+    await ctx.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/get_published_guide', r => json(r, { content: E.content, theme: E.theme }));
+    await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides') && /select=content(%2C|,)theme(%2C|,)status/.test(u.search), r => {
+      const slug = decodeURIComponent((r.request().url().match(/slug=eq\.([^&]+)/) || [])[1] || ''), g = Object.values(rows).find(x => x.slug === slug);
+      return json(r, g ? [{ content: g.content, theme: g.theme, status: g.status, draft: g.draft }] : []); });
+    await ctx.route(u => u.host === 'editor.test' && (globalThis.GUIDE_PATH.slugOf(u.pathname) || u.pathname === '/sample' || u.pathname.startsWith('/g-app/')), r => {
+      const u = new URL(r.request().url());
+      if (!u.pathname.startsWith('/g-app/')) return r.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+      const f = join(ROOT, 'onboarding-site', decodeURIComponent(u.pathname)); return existsSync(f) ? r.fulfill({ status: 200, contentType: MIME[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : r.fulfill({ status: 404, body: '' }); });
+    let n = 0;
+    await p.goto('http://editor.test/'); await p.waitForSelector('#acUrl', { timeout: 15000 }).catch(() => {});
+    await p.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });
+    await shot(p, w, ++n, 'first-page', 'The first page for a new visitor, signed out: the box for the listing link, the sample guide in a phone');
+    await p.fill('#acUrl', 'https://www.airbnb.com/rooms/12345678'); await p.click('#acct .go'); await p.waitForTimeout(900);
+    await shot(p, w, ++n, 'link-reading', 'Just after the link is pasted: the listing is being read', { wait: 300 });
+    await p.waitForFunction(() => /Writing/.test((document.getElementById('yoursTx') || {}).textContent || ''), null, { timeout: 12000 }).catch(() => {});
+    await shot(p, w, ++n, 'link-writing', 'The listing page read: the house in the phone while the guide is being written', { wait: 600 });
+    await p.waitForFunction(() => /Your guide is written/.test((document.getElementById('yoursTx') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+    await shot(p, w, ++n, 'this-is-your-guide', '"This is your guide": the guide written in the phone, the button Save my guide', { wait: 2600 });
+    // Save my guide: the account card (the first draft's job is then held on its second message, to picture the wait)
+    ctx.hold = 2;
+    await p.click('#yoursTx button[data-acctnow]'); await p.waitForSelector('#acct.only #acConsent', { timeout: 4000 }).catch(() => {});
+    await shot(p, w, ++n, 'save-your-guide', 'Save my guide: the account card over the page (the consent tick, Google, the email behind one line)', { noFull: true, wait: 400 });
+    const reloaded = nextLoad(p); await signUp(p); await reloaded;
+    await p.waitForFunction(() => /Copying your photos|Setting up your guide/.test((document.getElementById('yoursTx') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    await shot(p, w, ++n, 'first-draft-on-its-way', 'Saved: "This is your guide" with the one line that follows the first draft being made (held here on "Copying your photos…")', { wait: 400 });
+    ctx.hold = 0;
+    await p.waitForSelector('.mhead h1', { timeout: 25000 }).catch(() => {}); await settle(p, 1500);
+    const first = await p.evaluate(() => location.hash);
+    await shot(p, w, ++n, `editor-opens-${first.replace('#', '')}`, `The editor opens on the first draft, on its first step (${first}), as the host first sees it`, { wait: 1500 });
+    // The list's order (Needs you, the groups, Finish), as the rail or the phone's sheet shows it: the order of Next.
+    // The list of steps: the rail beside the step at 1280 px (pictured alone), the sheet behind the step count at 360 px.
+    if (w < 900) { await p.click('#openSteps'); await p.waitForSelector('.sheet a.si', { timeout: 3000 }).catch(() => {}); await settle(p, 300);
+      await shot(p, w, ++n, 'step-list', 'The editor\'s list of steps on a first draft (the sheet behind the step count)', { keep: true, noFull: true, wait: 300 }); }
+    else { const r = await p.$('.rail'); ++n; if (r) { const f = `${String(n).padStart(2, '0')}-step-list-${w}.png`; await r.screenshot({ path: join(DIR, f) }); shots.push({ n, w, file: f, what: 'The editor\'s list of steps on a first draft (the rail beside the step), 1280 px, alone' }); } }
+    const order = await p.evaluate(w => { let g = ''; const out = [];
+      for (const e of document.querySelectorAll(w < 900 ? '.sheet .sg, .sheet a.si' : '.rail .sg, .rail a.si')) { if (e.matches('.sg')) { g = e.textContent.trim(); continue; }
+        out.push([e.getAttribute('href').slice(1), (e.querySelector('.st') || e).textContent.trim(), g]); }
+      return out; }, w);
+    if (w < 900) { await p.click('.sheet-x').catch(() => {}); await settle(p, 200); }
+    lines.push(`The editor's order at ${w} px: ${order.map(([id, t]) => `${t} (#${id})`).join(', ')}`);
+    for (const [id, title, group] of order) {
+      if ('#' + id === first) continue;   // pictured above, as the editor opened on it
+      await go(p, '#' + id); await p.waitForTimeout(500);
+      if (id === 'publish') await shot(p, w, ++n, 'finish-my-guide', 'The last page, Finish my guide, right after Home page');
+      else await shot(p, w, ++n, `step-${id}`, `Editor step "${title}" (#${id}, in "${group}") on the first draft, as first shown`, { wait: id === 'tiles' || id === 'look' ? 1600 : 900 });
+      if (id === 'howto') {   // point 4 of 8 Dec 2026: adding a tip to a room, the first room's part opened at its lines
+        const sm = await p.$('.cm-list details.cmi:not([open]) > summary');
+        if (sm) { await sm.click(); await p.waitForTimeout(500);
+          await p.evaluate(() => { const l = document.querySelector('details.cmi[open] .cm-lines'); if (l) window.scrollBy(0, l.getBoundingClientRect().top - 260); }); await p.waitForTimeout(300);
+          await shot(p, w, n, 'step-howto-room-open', 'House guide: the first room\'s part opened, at its lines "What guests need to know" (where a tip about the heating or the TV goes)', { keep: true, noFull: true });
+          await p.click('details.cmi[open] > summary').catch(() => {}); }
+        else skipped.push(`howto room opened at ${w}: no closed part`);
+      }
+    }
+    // Finish my guide: the build screen, then the ready screen (the row played here as the worker would write it)
+    const row = Object.values(rows)[0] || {};
+    if (await p.$('#cmFinish')) {
+      await p.click('#cmFinish'); await p.waitForSelector('#bstate .cm-progw', { timeout: 10000 }).catch(() => {});
+      Object.assign(row, { status: 'generating', message: 'Building the guide' });
+      await shot(p, w, ++n, 'build', 'The build screen just after Finish my guide', { wait: 2500 });
+      const built = JSON.parse(JSON.stringify(E.content)); built.site.languages = ((row.draft || {}).content || row.content || {}).site ? (((row.draft || {}).content || row.content).site.languages || ['en']) : ['en'];
+      const done = { ...row.answers }; delete done._fd;
+      Object.assign(row, { status: 'ready', message: null, content: built, theme: JSON.parse(JSON.stringify(E.theme || {})), draft: null, answers: done, finished_at: new Date().toISOString() });
+      await p.waitForSelector('#bstate a.go-next', { timeout: 20000 }).catch(() => {});
+      await shot(p, w, ++n, 'ready', 'The ready screen once the guide is built', { wait: 1500 });
+    } else skipped.push(`build and ready at ${w}: no Finish my guide button`);
+    lines.push(`Calls the page made at ${w} px (answered here): ${[...new Set(calls)].join(', ')}`);
+    await ctx.close();
+  }
+  const idx = shots.slice().sort((a, b) => a.n - b.n || b.w - a.w || a.file.localeCompare(b.file)).map(s => `${s.file} : ${s.what}`);
+  writeFileSync(join(DIR, 'index.txt'), ['The first draft, the path of every new house since 8 Dec 2026, in the order a new host lives it (English; the database and the worker played by the check\'s harness; photos are a plain placeholder, never fetched; Google and the map\'s tiles refused).', '', ...idx, '', ...lines,
+    ...(skipped.length ? ['', 'Not pictured:', ...skipped.map(x => '- ' + x)] : []), ...(errorsSeen.length ? ['', 'Page errors seen:', ...[...new Set(errorsSeen)].map(x => '- ' + x)] : [])].join('\n') + '\n');
+  console.log(`Walk of the first draft: ${shots.length} pictures in ${DIR} (index.txt).${errorsSeen.length ? ` ${errorsSeen.length} page errors, in index.txt.` : ''}`);
+}
+// A plain picture in one colour, for photos the walk does not fetch.
+function placeholderPng(W, Hh, [r, g, b]) {
+  const raw = Buffer.alloc((W * 3 + 1) * Hh); for (let y = 0; y < Hh; y++) { const o = y * (W * 3 + 1); raw[o] = 0; for (let x = 0; x < W; x++) { const k = o + 1 + x * 3, t = 1 - 0.12 * (y / Hh); raw[k] = r * t; raw[k + 1] = g * t; raw[k + 2] = b * t; } }
+  const T = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+  const crc = buf => { let c = -1; for (const x of buf) c = T[(c ^ x) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(Hh, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }

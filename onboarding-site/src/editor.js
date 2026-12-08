@@ -48,9 +48,6 @@ const CSTEPS = [
   { id: 'guide', group: 'basics', title: 'Name and languages', sub: 'What guests see', icon: 'tag', tc: 'var(--sun)', ti: '#1b1407', sh: 'var(--tomato)', shape: 'half', lang: true,
     lead: 'The name on the guide and on guests’ phones, what a shared link shows and the languages.',
     paths: ['content/site/name', 'content/site/description', 'content/site/shareDescription', 'content/site/shareImage', 'content/site/languages', 'content/files/house/name', 'content/files/house/listing', 'content/files/house/lat', 'content/files/house/lng'], body: c => cmGuide(c) },   // the house's point at the bottom (hpHTML)
-  { id: 'look', group: 'basics', title: 'The look', sub: 'Logo, cover, colours', icon: 'eye', tc: 'var(--tomato)', sh: 'var(--ink)', shape: 'tri',
-    lead: 'Three steps: your logo, the cover picture and the colours. Preview shows the result before guests see it.',
-    paths: ['theme', 'content/site/theme', 'content/site/logo', 'content/site/icons', 'content/files/house/cover', 'content/files/house/photo', 'content/files/house/photoPos'], body: c => cmLook(c) },
   // lang: a section's name for guests is renamed in the language being edited (8 Dec 2026, snHTML).
   { id: 'sections', group: 'basics', title: 'Guide sections', sub: 'What goes in', icon: 'grid', tc: 'var(--ink)', ti: '#fff', sh: 'var(--sky)', shape: 'square', lang: true,
     lead: 'A section you switch off disappears from the guide, its page and the map. Its step here goes too, until you switch it back on.',
@@ -74,11 +71,6 @@ const CSTEPS = [
   { id: 'transport', group: 'practical', sec: 'transport', title: 'Getting around', sub: c => cmTrSub(c), icon: 'train', tc: 'var(--pine)', ti: '#fff', sh: 'var(--sun)', shape: 'circle', lang: true,
     lead: 'Taxis, train stations and bus stops, on their own page in the guide. Show it as a tile on the home page too if you like.',
     paths: ['content/files/transport'], body: c => cmTransport(c) },
-  // Home page (15 Nov 2026, "The board"): the guide's Home as a board to arrange (board.js); every guide has one, so the
-  // step no longer waits for the cards' module ("quick") to be on.
-  { id: 'tiles', group: 'practical', title: 'Home page', sub: c => (c.files || {}).home ? 'Your own arrangement' : 'Arranged for you', icon: 'star', tc: 'var(--sun)', ti: '#1b1407', sh: 'var(--sky)', shape: 'square', lang: true,
-    lead: 'What guests see first. It is arranged for you: change only what you want.',
-    paths: ['content/files/quick', 'content/files/home'], body: () => hbStepHTML() },
   { id: 'todo', group: 'area', sec: 'todo', title: 'Attractions', sub: c => cmCount(cmLen('files/todo/items'), 'place', 'places'), icon: 'compass', tc: 'var(--pine)', ti: '#fff', sh: 'var(--sun)', shape: 'circle', lang: true,
     lead: 'Places guests go to visit or to do something: museums, castles, theme parks, karting, beaches, nature. Restaurants and bars go in Eat and drink. Open a place to change its words, links, position and opening hours.',
     paths: ['content/files/todo'], body: () => (CM.fd ? fdAreaHTML() + fdDeckHTML() : '') + cmPlaces('files/todo/items', 'place') },   // a first draft: Your area and the research's cards first (fdDeckHTML)
@@ -98,8 +90,21 @@ const CSTEPS = [
     paths: ['content/files/markets'], body: () => cmPlaces('files/markets/markets', 'market') },
   { id: 'events', group: 'area', sec: 'events', title: 'Local events', sub: c => cmCount(cmLen('files/events/items'), 'event', 'events'), icon: 'kite', tc: 'var(--plum)', ti: '#fff', sh: 'var(--sun)', shape: 'circle', lang: true,
     lead: 'Festivals, fairs, concerts and local traditions, with their dates. Guests see the ones during their stay.',
-    paths: ['content/files/events'], body: () => cmPlaces('files/events/items', 'event') }
+    paths: ['content/files/events'], body: () => cmPlaces('files/events/items', 'event') },
+  // The look and Home page come last, in a group of their own, just before the last page (Yohann, 8 Dec 2026, on Home page:
+  // "this should probably be the last step. Once you're done with everything and you've uploaded everything, then you
+  // decide on the look and feel."). For a first draft and a built guide alike (CM_GROUPS).
+  { id: 'look', group: 'last', title: 'The look', sub: 'Logo, cover, colours', icon: 'eye', tc: 'var(--tomato)', sh: 'var(--ink)', shape: 'tri',
+    lead: 'Three steps: your logo, the cover picture and the colours. Preview shows the result before guests see it.',
+    paths: ['theme', 'content/site/theme', 'content/site/logo', 'content/site/icons', 'content/files/house/cover', 'content/files/house/photo', 'content/files/house/photoPos'], body: c => cmLook(c) },
+  // Home page (15 Nov 2026, "The board"): the guide's Home as a board to arrange (board.js); every guide has one, so the
+  // step no longer waits for the cards' module ("quick") to be on.
+  { id: 'tiles', group: 'last', title: 'Home page', sub: c => (c.files || {}).home ? 'Your own arrangement' : 'Arranged for you', icon: 'star', tc: 'var(--sun)', ti: '#1b1407', sh: 'var(--sky)', shape: 'square', lang: true,
+    lead: 'What guests see first. It is arranged for you: change only what you want.',
+    paths: ['content/files/quick', 'content/files/home'], body: () => hbStepHTML() }
 ];
+// The groups of the list, in their order (src.html GROUPS, the builder's), then the last one of the editor's own.
+const CM_GROUPS = [...GROUPS, ['last', 'Final touches']];
 // A step whose section does not exist yet in this guide (its `absent`: the host skipped it in the builder) is listed all the
 // same, whatever its switch says, so that it can be answered here; it has no page for the phone to show yet (cmScreen).
 const cmSteps = () => CSTEPS.filter(m => (m.absent && m.absent(edC())) || ((!m.sec || cmOnSec(m.sec)) && (!m.when || m.when(edC()))));
@@ -1449,7 +1454,7 @@ function cmHouseGuide(c) {
   return `<div class="grid">${cf('Check-in time', 'files/house/checkin', h.checkin || '', { type: 'time', half: true })}${cf('Check-out time', 'files/house/checkout', h.checkout || '', { type: 'time', half: true })}</div>
     <p class="hint">Guests read these two times on the home page and at the top of the Check-out part. Change them here only.</p>
     ${CM.fd ? fdKnownHTML(c) + howTipsHTML() + (c.files['house-page'] ? '' : fdReviewsHTML()) : ''}
-    <h3 class="cm-h">Parts of the house guide</h3><p class="hint">Guests see a part once it has some text, a line or a button. Photos alone are not enough.</p><div class="cm-list">${blocks.map((b, i) => { const P = `${HG}/${i}`;
+    <h3 class="cm-h">Parts of the house guide</h3><p class="hint">To add a tip, such as how the heating or the TV works, open its room and use “Add a line”.</p><p class="hint">Guests see a part once it has some text, a line or a button. Photos alone are not enough.</p><div class="cm-list">${blocks.map((b, i) => { const P = `${HG}/${i}`;
       return cCard(P, edShown(b.title) || 'New part', hgMeta(b, h),
         `<div class="grid">${cf('Title', P + '/title', b.title, { i18n: true, attrs: ' data-i18nfill' })}${cf('Line under the title', P + '/sub', b.sub, { i18n: true, ph: 'TV, games, heating' })}</div>
         <div class="f full"><span class="lab" id="${cmId(P + '/iconlab')}">Icon</span>${cIconPick(P + '/icon', ENG_GUIDE_ICON, b.icon, hgTone(b.tone), ICON_NAME, cmId(P + '/iconlab'))}</div>
@@ -1931,7 +1936,7 @@ const cmFdLine = k => `<p class="cm-fdl">${esc(CM_FD_LINE[k])}</p>`;
 /* --- A first draft: what the builder has and the editor lacked (2 Dec 2026, stage 1 of "the phone is the final guide").
    A host on a first draft never sees the builder's steps, so six of its parts are here, each only on a first draft (CM.fd;
    dropping that condition later opens it to every guide) and each the builder's own code and words: the Attractions deck
-   with the research's cards, Your area, the ready-made tips, arrival and local tips, the reviews, the town and region.
+   with the research's cards, Your area, the ready-made tips, arrival (local tips too until 8 Dec 2026), the reviews, the town and region.
    What the host does is written twice, in one handler, so the two never part: into the draft (CM.g.content, saved by
    cmQueue like every change of the editor, the phone showing it) and into the answers (A, saved by queueSave to the row's
    answers, account.js acctPush), which the build at Finish still reads until it learns to merge. --- */
@@ -2043,14 +2048,16 @@ function fdTipSync(id, on) {
   cmQueue(); render();
   const box = document.querySelector(`[data-howtip="${CSS.escape(id)}"]`); if (box) box.focus({ preventScroll: true });
 }
-// 4. Arrival and local tips when the listing gave none (the builder's Only you know, its labels and hints): a field for each
-// part the house guide does not have yet. Typing makes the part (as the build makes it, generate-site.py: Getting here first,
-// Local tips before the rules and Check-out), one line a line; the part is then edited like any other. The answers follow
-// the draft's two parts whatever changes them (fdAnswersSync, at every save).
+// 4. Arrival when the listing gave none (the builder's Only you know, its label and hint): a field while the house guide has
+// no part Getting here. Typing makes the part (as the build makes it, generate-site.py: Getting here first), one line a
+// line; the part is then edited like any other. Local tips are no longer asked of a new host (Yohann, 8 Dec 2026: "I'm
+// confused about the section. I don't really understand what it does."): no field for them (FD_ASK); a draft that has the
+// part keeps it, edited or deleted with the other parts. The answers follow the draft's two parts whatever changes them
+// (fdAnswersSync, at every save), so the build at Finish reads what the draft says.
 const fdWords = s => Object.fromEntries(edLangs().map(l => [l, l === 'en' ? s : ((UI_T[s] || {})[l] || s)]));   // the build's English title, in the maker's words until Finish translates it
-const FD_KNOWN = { arrival: ['arrival', 'car', 'blue', 'Getting here'], localTips: ['tips', 'home', 'green', 'Local tips'] };
+const FD_KNOWN = { arrival: ['arrival', 'car', 'blue', 'Getting here'], localTips: ['tips', 'home', 'green', 'Local tips'] }, FD_ASK = ['arrival'];
 function fdKnownHTML(c) {
-  const bl = ((c.files || {}).message || {}).blocks || [], ks = Object.keys(FD_KNOWN).filter(k => !bl.some(b => b.id === FD_KNOWN[k][0]));
+  const bl = ((c.files || {}).message || {}).blocks || [], ks = FD_ASK.filter(k => !bl.some(b => b.id === FD_KNOWN[k][0]));
   if (!ks.length) return '';
   return `<div class="cm-sub fd-known"><b>Only you know</b>${ks.map(k => { const q = Q[k] || {}, hint = k === 'arrival' ? KNOWN_HINT.arrival : q.hint;
     return `<div class="f full"><label for="fd_${k}">${esc(q.label)}</label>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}<textarea id="fd_${k}" data-fdk="${k}" rows="3" placeholder="${esc(q.ph || '')}">${esc(v(k))}</textarea></div>`; }).join('')}</div>`;
@@ -3238,13 +3245,13 @@ function cmPublishHTML() {
         ${dirty ? `<div class="cm-row"><button class="btn small" type="button" data-cdiscard>Undo all changes</button><p class="hint">Goes back to the guide guests see now.</p></div>` : ''}</div></section>
     ${cmLive() ? `<section class="card"><div class="cm-row"><button class="btn small" type="button" data-cunpublish>Unpublish</button><p class="hint">Takes the guide offline: guests can no longer open it. Nothing is deleted, and you can publish it again any time.</p></div></section>` : ''}</div>${cmPhoneHTML('publish')}</div>`;
 }
-// A first draft's last page (account.js fdStart, behind its test switch): in Publish's place, one main action, Finish my guide
+// A first draft's last page (account.js fdStart, every new house since 8 Dec 2026): in Publish's place, one main action, Finish my guide
 // (cmFinish), what finishing adds and about how long it takes. Entries with words but no name are listed first, as on Publish.
 function cmFinishHTML() {
   const url = `${location.origin}/${CM.g.slug}`, dirty = cmDirty(), miss = cmNameless(edC());
   return `<div class="split has-phone">${railHTML('publish')}<div class="col">
     <section class="mhead" style="--tc:var(--ink);--ti:var(--paper);--sh:var(--sun)"><h1>Finish my guide</h1>
-      <p>This is your guide as it is now. Only you can see it until it is finished.</p></section>
+      <p>This is your guide as it is now, with its look and its home page. Only you can see it until it is finished.</p></section>
     ${miss.length ? `<section class="card"><div class="note"><div>Give these a name before you finish, or delete them.</div></div><div class="sum">${miss.map(({ m, n }) => `<a href="#${m.id}" style="--tc:${m.tc}"><span class="sw"></span><span><b>${esc(m.title)}</b><p>${n === 1 ? '1 entry with no name' : `${n} entries with no name`}</p></span><span class="pill new" style="position:static">Needs you</span></a>`).join('')}</div></section>` : ''}
     <section class="card">
       <div class="cm-urlrow"><p class="hint">Once it is finished, guests open <a href="${esc(url)}" target="_blank" rel="noopener" style="white-space:nowrap">${esc(url.replace(/^https?:\/\//, ''))}</a></p></div>
@@ -3261,7 +3268,7 @@ function cmFinMins() {
   const S = PROG_STEPS.build, tr = S.find(x => x[0].source === 'Translating'), more = edLangs().filter(l => BUILD_LANGS.includes(l) && l !== buildSrc()).length;
   return Math.max(2, Math.round((S.filter(x => x !== tr && progRuns(x)).reduce((a, x) => a + progSecs(x), 0) + 120 * more) / 60));   // 120 s a language, as Translating counts it
 }
-/* Finish my guide (stage 1, behind the first draft's test switch): the consent if it is missing; Publish's tidy and its refusal
+/* Finish my guide (stage 1 of the first draft, every new house since 8 Dec 2026): the consent if it is missing; Publish's tidy and its refusal
    of an entry with words but no name (cmNamelessText, the same message); the draft saved; the answers given the guide's
    languages and web address; then the build queued by the builder's own function (account.js acctQueueBuild, which sends the
    photos, the answers with their mark _fd and status queued). The build merges this draft into the full guide (worker/
@@ -3323,7 +3330,10 @@ addEventListener('resize', () => { if (CM.on) cmPhoneOn(); });
 function cmPageHTML(r) { const m = cmSteps().find(x => x.id === r); return m ? cmStepHTML(m) : CM.fd ? cmFinishHTML() : cmPublishHTML(); }
 // No overview page: the editor opens on the step the host was on last time in this guide (remembered on this device), else the first.
 const CM_LAST = 'porta-editor-step-v1';
-function cmStart() { let id = ''; try { id = (JSON.parse(localStorage.getItem(CM_LAST) || '{}') || {})[CM.g.id] || ''; } catch (e) {} return cmIsPage(id) ? id : ((CM.fd && cmOrder()[0]) || cmSteps()[0] || { id: 'publish' }).id; }   // a first draft: the first step that needs the host
+// A first draft: the first step that needs the host, never The look or Home page while another step needs the host too (they
+// come last, 8 Dec 2026: CM_GROUPS).
+function cmStart() { let id = ''; try { id = (JSON.parse(localStorage.getItem(CM_LAST) || '{}') || {})[CM.g.id] || ''; } catch (e) {} const o = CM.fd ? cmOrder() : [];
+  const need = o.filter(cmNeeds); return cmIsPage(id) ? id : ((CM.fd && (need.find(m => m.group !== 'last') || need[0] || o[0])) || cmSteps()[0] || { id: 'publish' }).id; }
 function cmRemember(r) { try { const o = JSON.parse(localStorage.getItem(CM_LAST) || '{}') || {}; if (o[CM.g.id] !== r) { o[CM.g.id] = r; localStorage.setItem(CM_LAST, JSON.stringify(o)); } } catch (e) {} }
 // Rail and bottom bar (nav.js asks for these while CM.on)
 // What only the host can tell us and the guide still lacks: listed first, as "Needs you" (docs/plan-fast-builder.md).
@@ -3340,7 +3350,7 @@ const cmLooks = (c, id) => { const k = CM_LOOK[id], a = k && (((c.files || {})[k
 const cmNeeds = m => !!(CM_NEEDS[m.id] && CM_NEEDS[m.id](edC()));
 // The steps in the order the list shows them: what needs the host first, then each group. The bottom bar's count, Back and
 // Next follow this same order, so "6 of 15" is the sixth row of the list.
-const cmOrder = () => { const need = cmSteps().filter(cmNeeds); return [...need, ...GROUPS.flatMap(([g]) => cmSteps().filter(m => m.group === g && !need.includes(m)))]; };
+const cmOrder = () => { const need = cmSteps().filter(cmNeeds); return [...need, ...CM_GROUPS.flatMap(([g]) => cmSteps().filter(m => m.group === g && !need.includes(m)))]; };
 function cmStepList(cur) {
   const item = m => { const ch = cmChanged(m); return `<a class="si s-${ch ? 'chk' : 'new'}" href="#${m.id}"${m.id === cur ? ' aria-current="step"' : ''} style="--tc:${m.tc}"><span class="sic">${ch ? STATUS_ICON.chk : I[m.icon] || ''}</span><span class="st">${esc(m.title)}</span><span class="sl">${ch ? 'Changed' : cmNeeds(m) ? 'Needs you' : ''}</span></a>`; };
   const need = cmSteps().filter(cmNeeds);
@@ -3348,7 +3358,7 @@ function cmStepList(cur) {
   const url = cmLiveUrl();
   return `<div class="si-guide"><b>${esc((edC().site || {}).name || CM.g.slug)}</b><small>${CM.fd ? 'Not finished yet: only you can see it' : cmLive() ? `Live: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a>` : 'Not published yet'}</small></div>
     ${need.length ? `<p class="sg">Needs you</p>${need.map(item).join('')}` : ''}
-    ${GROUPS.map(([g, gt]) => { const ms = cmSteps().filter(m => m.group === g && !cmNeeds(m)); return ms.length ? `<p class="sg">${gt}</p>${ms.map(item).join('')}` : ''; }).join('')}
+    ${CM_GROUPS.map(([g, gt]) => { const ms = cmSteps().filter(m => m.group === g && !cmNeeds(m)); return ms.length ? `<p class="sg">${gt}</p>${ms.map(item).join('')}` : ''; }).join('')}
     <p class="sg">Finish</p><a class="si s-${CM.fd ? 'new' : dirty ? 'chk' : 'done'} send" href="#publish"${cur === 'publish' ? ' aria-current="step"' : ''}><span class="sic">${I.send}</span><span class="st">${CM.fd ? 'Finish my guide' : 'Publish changes'}</span><span class="sl">${CM.fd ? '' : dirty ? 'Waiting' : cmLive() ? 'Live' : ''}</span></a>`;
 }
 function cmNavbar(cur) {
@@ -3725,7 +3735,7 @@ const inEd = t => CM.on && t.closest && t.closest('.edz');
 document.addEventListener('input', e => {
   const t = e.target; if (!inEd(t)) return;
   if (t.dataset.cslug !== undefined) return edSlugInput(t);   // a first draft's web address
-  if (t.dataset.fdk) return fdKnownInput(t);   // a first draft: arrival or local tips, into the house guide and the answers
+  if (t.dataset.fdk) return fdKnownInput(t);   // a first draft: arrival, into the house guide and the answers
   if (t.dataset.fdplace) return fdPlaceInput(t);
   if (t.dataset.ol) return olEdit(t);
   if (t.dataset.sn) return snType(t);   // a section's name for guests: saved by Enter or leaving the field (snSave)
@@ -3938,7 +3948,7 @@ document.addEventListener('click', e => {
 /* --- Start: a guide that exists opens here instead of the questions --- */
 const CM_OPENED_ON = decodeURIComponent(location.hash.slice(1));
 const CM_OPENED_STEP = new URLSearchParams(location.search).get('step') || '';   // kept here: cmInit rewrites the address to #<step> before readyLanding looks (8 Dec 2026)
-// A first draft (account.js fdStart, behind its test switch): a row still status draft whose content the worker's first-draft
+// A first draft (account.js fdStart, every new house since 8 Dec 2026): a row still status draft whose content the worker's first-draft
 // job wrote, marked in its answers (_fd). It opens here too, CM.fd: nothing in it is published or can be yet (cmFinishHTML).
 const cmFirstDraft = g => !!g && g.status === 'draft' && !!(A._house === g.id ? A._fd : (g.answers || {})._fd);
 function cmInit() {

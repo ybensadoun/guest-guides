@@ -114,6 +114,12 @@ const plainKey = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/
 const cmpSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const slugOf = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
+// The old builder steps (FLOW, runtime.js). Since 8 Dec 2026 a new house read from a listing link gets a first draft (account.js
+// fdOn, on by default) and the editor opens on it; a group that makes a new house and then walks the old steps turns the
+// first draft off for its browser, as ?firstdraft=0 does (porta-firstdraft-v1 = '0'), and says so: oldSteps(ctx). The
+// groups of the first draft (first-draft, fd-pieces, fd-finish, eat-deck's first draft) leave it as a host has it.
+const OLD_STEPS = { 'porta-firstdraft-v1': '0' };
+const oldSteps = ctx => ctx.addInitScript(kv => { try { for (const [k, x] of Object.entries(kv)) localStorage.setItem(k, x); } catch (e) { /* no storage */ } }, OLD_STEPS);
 async function open(browser, G, w, h, stored = {}, listing = null, more = {}) {   // more: other options of the context (a touch screen: hasTouch)
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...more }); ctx.taken = new Set();
   await ctx.addInitScript(([g, stored]) => {
@@ -560,6 +566,7 @@ async function gFirstPage() {
   const signUpNow = async p => { const reloaded = nextLoad(p); await p.click('#yoursTx button[data-acctnow]'); await signUp(p); await reloaded; await p.waitForSelector('.mhead h1', { timeout: 10000 }).catch(() => {}); };
   const visitor = async (w, h, existing, taken = []) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } }), rows = {}, calls = [], uid = '00000000-0000-0000-0000-0000000070aa'; ctx.taken = new Set(taken);
+    await oldSteps(ctx);   // the old steps after the account (no-account, web-address, google-button): the first draft off for this browser
     if (existing) rows[existing.id] = { ...existing, owner: uid };
     await ctx.route('**/*', route => { const req = route.request(), u = new URL(req.url());
       if (u.host === 'editor.test' && u.pathname === '/api/listing') return listing(route, JSON.parse(req.postData() || '{}'));
@@ -634,6 +641,7 @@ async function gNoAccount() {
   // Google's sign-in comes straight back as a new account (the harness's fake return). seed: this device's answers before.
   const gateCtx = async (w, h, lang, seed = null) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } }), rows = {}, calls = [], uid = '00000000-0000-0000-0000-0000000070ab'; ctx.taken = new Set();
+    await oldSteps(ctx);   // the gate walks the old steps after the account: the first draft off for this browser
     await ctx.addInitScript(([lang, seed]) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); if (lang) localStorage.setItem('porta-lang-v1', lang); if (seed) localStorage.setItem('porta-onboarding-v1', seed); }, [lang, seed]);
     // what the page said to come back to, as it was when it left (for Google, or the reload after the account)
     await ctx.addInitScript(() => addEventListener('pagehide', () => { try { const r = sessionStorage.getItem('porta-return'); if (r != null) localStorage.setItem('chk-return', r); } catch (e) {} }));
@@ -1748,7 +1756,8 @@ async function gBuilder() {
     await go(p, '#onlyyou');
     const parts = await p.$$eval('.kn-part h2', els => els.map(e => e.textContent).join(' | '));
     const railSt = await p.$$eval('.rail a.si .st', els => els.map(e => e.textContent));
-    ok('builder: "Only you know" holds Wi-Fi, arrival and the local tips, and none of them is a step of its own', parts === 'Wi-Fi | Arrival and parking | Local tips'
+    // Local tips are no longer asked of a new host (Yohann, 8 Dec 2026, his test, point 8: "I'm confused about the section").
+    ok('builder: "Only you know" holds Wi-Fi and arrival, no local tips for a new host, and none of them is a step of its own', parts === 'Wi-Fi | Arrival and parking' && !(await p.$('[data-k="localTips"]'))
       && !railSt.some(t => /^(Wi-Fi|Arrival and parking|Local tips|Contacts|Your style)$/.test(t)), parts);
     ok('builder: no host phone, first name or backup contact is asked for', !(await p.$('[data-k="hostPhone"], [data-k="hostName"], [data-k="backupContact"]')));
     ok('builder: an empty "Only you know" offers Later, not Done', /Later/.test(await barText(p)) && !/Done/.test(await barText(p)), await barText(p));
@@ -1759,7 +1768,7 @@ async function gBuilder() {
     ok('builder: Getting around is a step of its own with the taxi', (await p.textContent('.mhead h1')) === 'Getting around' && !!(await p.$('.transport-page [data-k="taxi"]')));
     await go(p, '#onlyyou');
     await p.fill('[data-k="wifiName"]', 'Test network').catch(() => {}); await p.fill('[data-k="wifiPassword"]', 'test-password').catch(() => {}); await settle(p, 600);
-    ok('builder: an answered part is ticked and counted, the step still offers Later', !!(await p.$('#kn_wifi .kn-ok')) && /1 of 3 done/.test(await p.textContent('.rail a.si[href="#onlyyou"]')) && /Later/.test(await barText(p)));
+    ok('builder: an answered part is ticked and counted, the step still offers Later', !!(await p.$('#kn_wifi .kn-ok')) && /1 of 2 done/.test(await p.textContent('.rail a.si[href="#onlyyou"]')) && /Later/.test(await barText(p)));
     await p.fill('[data-k="arrival"]', 'Park under the pine tree.'); await settle(p, 600);
     ok('builder: Wi-Fi and arrival answered, the step is done and offers Next (the local tips are optional)', /Next/.test(await barText(p)) && !/Later/.test(await barText(p)) && (await p.$$eval('.kn-ok', els => els.length)) === 2, await barText(p));
     ok('builder, 360 px: "Only you know" has no sideways scroll', (await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
@@ -3039,8 +3048,9 @@ async function gWow() {
     await p.fill('[data-k="wifiName"]', 'Casa Test Wifi'); await p.fill('[data-k="wifiPassword"]', 'pass-1234'); await settle(p, 900);
     const shown = await inPhone(p, d => d.body.textContent);
     ok('desktop: typing the Wi-Fi updates the phone', /Casa Test Wifi/.test(shown || ''), (shown || '').slice(0, 60));
-    await p.fill('[data-k="localTips"]', 'The market is quietest before ten.'); await settle(p, 900);
-    ok('desktop: the phone shows the part being filled in (Local tips: the tips as typed)', /Local tips/.test((await inPhone(p, d => (d.querySelector('.pv-page h2') || {}).textContent)) || '') && /quietest before ten/.test((await inPhone(p, d => d.body.textContent)) || ''));
+    // The part being filled in: the Wi-Fi sheet (the local tips' own check, for a host who still has them, is in known-split;
+    // arrival has no page in the builder's phone: noted 8 Dec 2026, not changed).
+    ok('desktop: the phone shows the part being filled in (Wi-Fi: its sheet)', !!(await inPhone(p, d => !!d.querySelector('.wsheet'))));
     await p.screenshot({ path: join(SHOTS, 'step-with-phone-desktop.png') });
     const arrows = () => inPhone(p, d => { const a = d.querySelector('.pv-sec .ar'); return a ? getComputedStyle(a).display !== 'none' : null; });
     await go(p, '#look'); await settle(p, 700);   // The look shows the guide's home in the phone
@@ -5183,12 +5193,9 @@ async function gKnownSplit() {
     ok(`${tag}: the browser's back button goes back to Getting around`, (await p.evaluate(() => location.hash)) === '#transport');
     await p.goForward(); await settle(p, 400);
     if (w > 900) ok(`${tag}: the phone beside Only you know shows the Wi-Fi`, !!(await inPhone(p, d => !!d.querySelector('.wsheet'))));
-    // The local tips: last part of Only you know, the same answer as before.
+    // The local tips are no longer asked of a new host (Yohann, 8 Dec 2026): Only you know is Wi-Fi and arrival.
     const parts = await p.$$eval('.kn-part', els => els.map(e => e.dataset.part));
-    ok(`${tag}: Only you know holds Wi-Fi, arrival and the local tips, the tips last`, cmpSame(parts, ['wifi', 'arrival', 'tips']), parts.join(' '));
-    await p.fill('[data-k="localTips"]', 'Le marché est plus calme avant 10 h.'); await settle(p, 1300);
-    ok(`${tag}: the local tips typed in Only you know are the same answer (localTips)`, (await stored(p)).localTips === 'Le marché est plus calme avant 10 h.');
-    if (w > 900) ok(`${tag}: the phone shows the tips as typed`, /plus calme avant 10/.test((await inPhone(p, d => d.body.textContent)) || ''));
+    ok(`${tag}: Only you know holds Wi-Fi and arrival, no local tips for a new host`, cmpSame(parts, ['wifi', 'arrival']) && !(await p.$('[data-k="localTips"]')), parts.join(' '));
     ok(`${tag}: nothing in Only you know overlaps or breaks a word`, !(await clear(p, '.known-page .col')).length, (await clear(p, '.known-page .col')).join('; '));
     await shot(p, `onlyyou-${lang}-${w}.png`, { fullPage: w < 900 });
     await go(p, '#favourites'); await settle(p, 300);
@@ -5199,6 +5206,20 @@ async function gKnownSplit() {
     const rv = await p.$$eval('.rv-open:not(.rv-nn) a', as => as.map(a => [a.getAttribute('href'), a.textContent]));
     ok(`${tag}: Review and send lists Rubbish and Getting around by their names, not Only you know's old step`, rv.some(([x, y]) => x === '#rubbish' && y === t.rub) && rv.some(([x, y]) => x === '#transport' && y === t.tr) && !rv.some(([x]) => x === '#known'), rv.map(x => x.join(' ')).join(' | '));
     await shot(p, `send-${lang}-${w}.png`, { fullPage: w < 900 });
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // A host who already wrote local tips (before 8 Dec 2026): the part stays, last, the same answer, to change or empty.
+  for (const [w, h, lang] of [[1280, 860, 'fr'], [360, 780, 'fr']]) {
+    const tag = `three steps, local tips already written, ${lang}, ${w} px`;
+    const { ctx, p, errors } = await open(browser, clean({ localTips: 'Le pain chez le boulanger du coin.' }), w, h, { 'porta-lang-v1': lang });
+    await p.goto('http://editor.test/#onlyyou'); await ready(p); await settle(p, 500);
+    const parts = await p.$$eval('.kn-part', els => els.map(e => e.dataset.part));
+    ok(`${tag}: Only you know keeps the local tips part, last, with what was written`, cmpSame(parts, ['wifi', 'arrival', 'tips']) && (await p.$eval('[data-k="localTips"]', e => e.value).catch(() => '')) === 'Le pain chez le boulanger du coin.', parts.join(' '));
+    await p.fill('[data-k="localTips"]', 'Le marché est plus calme avant 10 h.'); await settle(p, 1300);
+    ok(`${tag}: a change is the same answer (localTips)`, (await stored(p)).localTips === 'Le marché est plus calme avant 10 h.');
+    if (w > 900) ok(`${tag}: the phone shows the tips as typed`, /plus calme avant 10/.test((await inPhone(p, d => d.body.textContent)) || ''));
+    ok(`${tag}: nothing in Only you know overlaps or breaks a word`, !(await boxClear(p, '.known-page .col', 'h1, h2, p, .lab, .hint, .chip span, .pill, b, small')).length);
     ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
@@ -5217,7 +5238,7 @@ async function gKnownSplit() {
   { const { ctx, p, errors } = await open(browser, clean({ _seen: ['known'], wifiName: 'Old wifi', wifiPassword: 'old-pass', rubbishMode: 'Shared containers in the street' }), 1280, 860);
     await p.goto('http://editor.test/#known'); await ready(p); await settle(p, 500);
     const L = await steps(p, 1280), st = id => (L.find(x => x.h === id) || {}).l;
-    ok('three steps, an old draft partly done: Rubbish Done, Getting around Later, Only you know 1 of 3 done', st('#rubbish') === 'Done' && st('#transport') === 'Later' && st('#onlyyou') === '1 of 3 done', ['#rubbish', '#transport', '#onlyyou'].map(st).join(' | '));
+    ok('three steps, an old draft partly done: Rubbish Done, Getting around Later, Only you know 1 of 2 done (no local tips since 8 Dec 2026)', st('#rubbish') === 'Done' && st('#transport') === 'Later' && st('#onlyyou') === '1 of 2 done', ['#rubbish', '#transport', '#onlyyou'].map(st).join(' | '));
     ok('three steps, an old draft partly done: #known lands on Getting around, the first that needs the host', (await p.evaluate(() => location.hash)) === '#transport', await p.evaluate(() => location.hash));
     const A1 = await stored(p);
     ok('three steps, an old draft partly done: the answers keep their keys', A1.wifiName === 'Old wifi' && A1.rubbishMode === 'Shared containers in the street');
@@ -7231,9 +7252,6 @@ async function gHomePage() {
   }
 }
 // ======== Running ========
-// WALK=1: no checks, only a picture of every screen a host meets, for a design review (walk.mjs, into shots/walk/), in this process.
-// WALK_FILE=<path>: another module run with the same harness instead (a design draft pictured in the real page, before it is built).
-if (env.WALK) { await launch(); try { await (await import(env.WALK_FILE || './walk.mjs')).default({ browser, open, ready, go, json, fakeGuide, inPhone, E, B, N, A0, photos, PAGE, WRITE, HTML, SB, HERE }); } finally { await browser.close(); } process.exit(0); }
 async function gHostTest() {
   // ---- What Yohann saw testing the maker in Spanish on 25 Nov 2026, one check per fault (pictures in shots/host-test/) ----
   const HT = join(SHOTS, 'host-test'); mkdirSync(HT, { recursive: true });
@@ -7318,7 +7336,7 @@ async function gHostTest() {
     await ctx.close(); }
 }
 
-// ---- The first draft, behind its test switch (2 Dec 2026, account.js fdStart; worker/first-draft.mjs makes it) ----
+// ---- The first draft (2 Dec 2026, account.js fdStart; worker/first-draft.mjs makes it), every new house's since 8 Dec 2026 ----
 // The database here keeps the rows the page writes and plays the worker's job: each look at the job moves it one message on
 // (FD_STEPS), and at done the row gets the guide the job writes: the editor's guide (E) as the generator makes it with no
 // research, in the one language of the answers, no markets file and markets off, no events file, Emergencies with 112 alone.
@@ -7399,7 +7417,7 @@ async function gFirstDraft() {
   for (const [lang, w, h] of [['en', 1280, 860], ['es', 1280, 860], ['es', 360, 780], ['fr', 1280, 860], ['fr', 360, 780]]) {
     const tag = `${lang}, ${w} px`, pic = lang === 'es' ? n => p.screenshot({ path: join(FD_PICS, `${lang}-${w}-${n}.png`), fullPage: w < 900 }) : async () => {}, S = FD_SAY[lang];
     const { ctx, p, errors, rows, calls, jobs, patches, views } = await fdCtx(w, h, lang);
-    await fdSave(p, '?firstdraft=1'); await fdLines(p);
+    await fdSave(p); await fdLines(p);
     const s0 = await fdState(p);
     ok(`first draft, ${tag}: once saved, the host stays on "This is your guide" with the house in the phone, one line saying the guide is being set up, no step`, s0.hash === '#yours' && !s0.step && s0.line === S.set && !!(await p.$('#phoneFrame')) && !!(await p.$('#yoursTx .btn[aria-disabled="true"]')), JSON.stringify(s0));
     const c = await yoursClear(p); ok(`first draft, ${tag}: the wait has nothing overlapping or cut, no sideways scroll`, !c.length, c.join('; '));
@@ -7450,7 +7468,7 @@ async function gFirstDraft() {
   }
   // ---- A reload in the middle: the job is found again by its guide, and the editor opens when it is done ----
   { const { ctx, p, errors, rows, calls, jobs } = await fdCtx(1280, 860, 'en'); ctx.hold = 2;
-    await fdSave(p, '?firstdraft=1'); await until(() => calls.filter(x => x === 'look').length >= 3, 10000); await settle(p, 300);
+    await fdSave(p); await until(() => calls.filter(x => x === 'look').length >= 3, 10000); await settle(p, 300);
     const before = await fdState(p); await p.reload(); await p.waitForSelector('#yoursTx', { timeout: 10000 }).catch(() => {}); await settle(p, 600);
     const mid = await fdState(p);
     ok('first draft, a reload in the middle: back on the wait, its line where the job is, the job not inserted again', before.line === 'Copying your photos…' && mid.hash === '#yours' && mid.line === 'Copying your photos…' && jobs.length === 1 && !mid.step, JSON.stringify({ before: before.line, mid }));
@@ -7462,7 +7480,7 @@ async function gFirstDraft() {
   // ---- The job fails, or says nothing for 45 s: today's steps, the mark gone (also in the account) ----
   for (const how of ['failed', 'silent']) {
     const { p, ctx, errors, rows, jobs } = await fdCtx(1280, 860, 'en', { job: how });
-    await fdSave(p, '?firstdraft=1');
+    await fdSave(p);
     await p.waitForSelector('[data-k="guideName"]', { timeout: how === 'silent' ? 60000 : 15000 }).catch(() => {}); await settle(p, 300);
     await until(() => !('_fd' in ((Object.values(rows)[0] || {}).answers || {})), 5000); await settle(p, 500);   // the mark leaves the device first, then the account
     const s = await fdState(p), r = Object.values(rows)[0] || {};
@@ -7470,22 +7488,31 @@ async function gFirstDraft() {
     ok(`first draft, the job ${how}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
-  // ---- No switch, or an existing house: never a job; today's path ----
+  // ---- The switch off for this browser (?firstdraft=0), or an existing house: never a job; the old steps ----
+  // Since 8 Dec 2026 the first draft is on for every host (account.js fdOn): the groups above take no switch at all.
   { const { p, ctx, errors, rows, calls } = await fdCtx(1280, 860, 'en');
-    await fdSave(p); await p.waitForSelector('.mhead h1', { timeout: 10000 }).catch(() => {}); await settle(p, 2000);
+    await fdSave(p, '?firstdraft=0'); await p.waitForSelector('.mhead h1', { timeout: 10000 }).catch(() => {}); await settle(p, 2000);
     const s = await fdState(p);
-    ok('first draft, a host without the switch: no job, no mark, the first step as today', !calls.includes('job first-draft') && !calls.includes('look') && s.hash === '#guide' && s.builder && !s.on && !s.mark && !('_fd' in ((Object.values(rows)[0] || {}).answers || {})), `${calls.join(', ')} ${JSON.stringify(s)}`);
-    ok('first draft, a host without the switch: no page errors', !errors.length, errors.join(' | '));
+    ok('first draft, a browser with the switch off (?firstdraft=0): no job, no mark, the old steps\' first step', !calls.includes('job first-draft') && !calls.includes('look') && s.hash === '#guide' && s.builder && !s.on && !s.mark && !('_fd' in ((Object.values(rows)[0] || {}).answers || {})), `${calls.join(', ')} ${JSON.stringify(s)}`);
+    ok('first draft, the switch: ?firstdraft=0 is kept for this browser', (await p.evaluate(() => localStorage.getItem('porta-firstdraft-v1'))) === '0');
+    ok('first draft, a browser with the switch off: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
   { const row = { id: '00000000-0000-0000-0000-0000000fd0e1', status: 'draft', slug: 'an-old-house', origin: null, content: {}, theme: {}, draft: null, answers: { ...B.answers, _acct: FD_UID, _savedAt: Date.now() } };
     const { p, ctx, errors, calls } = await fdCtx(1280, 860, 'en', { row, session: true });
-    await p.goto('http://editor.test/?firstdraft=1'); await p.waitForSelector('.mhead h1', { timeout: 15000 }).catch(() => {}); await settle(p, 2000);
-    const s = await fdState(p);
-    ok('first draft, an existing house with the switch on: no job, no new house, today\'s steps', !calls.includes('job first-draft') && !calls.includes('new house') && s.builder && !s.on && !s.mark, `${calls.join(', ')} ${JSON.stringify(s)}`);
-    const sw = await p.evaluate(() => localStorage.getItem('porta-firstdraft-v1'));
-    ok('first draft, the switch: kept for this browser once the page was opened with ?firstdraft=1', sw === '1', String(sw));
+    await p.goto('http://editor.test/'); await p.waitForSelector('.mhead h1', { timeout: 15000 }).catch(() => {}); await settle(p, 2000);
+    const s = await fdState(p), on0 = await p.evaluate(() => [localStorage.getItem('porta-firstdraft-v1'), window.__fdOn()]);
+    ok('first draft, the switch: on by default, with nothing kept in this browser', on0[0] === null && on0[1] === true, JSON.stringify(on0));
+    ok('first draft, an existing house (the switch on): no job, no new house, the old steps', !calls.includes('job first-draft') && !calls.includes('new house') && s.builder && !s.on && !s.mark, `${calls.join(', ')} ${JSON.stringify(s)}`);
     await p.goto('http://editor.test/?firstdraft=0'); await settle(p, 800);
-    ok('first draft, the switch: ?firstdraft=0 turns it off again', (await p.evaluate(() => localStorage.getItem('porta-firstdraft-v1'))) === null);
+    await p.goto('http://editor.test/'); await settle(p, 800);
+    const off = await p.evaluate(() => [localStorage.getItem('porta-firstdraft-v1'), window.__fdOn()]);
+    ok('first draft, the switch: ?firstdraft=0 turns it off for this browser, still off on the next visit without it', off[0] === '0' && off[1] === false, JSON.stringify(off));
+    await p.goto('http://editor.test/?firstdraft=1'); await settle(p, 800);
+    const back = await p.evaluate(() => [localStorage.getItem('porta-firstdraft-v1'), window.__fdOn()]);
+    ok('first draft, the switch: ?firstdraft=1 turns it back on (nothing kept)', back[0] === null && back[1] === true, JSON.stringify(back));
+    await p.evaluate(() => localStorage.setItem('porta-firstdraft-v1', '1')); await p.goto('http://editor.test/'); await settle(p, 800);
+    const old = await p.evaluate(() => window.__fdOn());
+    ok('first draft, the switch: a browser that kept "1" from the test days reads as on', old === true, String(old));
     ok('first draft, an existing house: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
@@ -7515,7 +7542,7 @@ async function gFdPieces() {
       await p.screenshot({ path: join(FD_PIECES, `${n}-${w}.png`), fullPage: w < 900 }); };
     const { ctx, p, errors, rows, calls, patches } = await fdCtx(w, h, lang), reqs = [];
     p.on('request', r => { const u = r.url(); if (/\/api\/places|start_area_research|area_research_status/.test(u) || (/guide_jobs/.test(u) && r.method() === 'POST')) reqs.push(r.method() + ' ' + u); });
-    await fdSave(p, '?firstdraft=1'); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    await fdSave(p); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
     const row = Object.values(rows)[0] || {}, D = () => ((row.draft || {}).content || {}), Ans = () => row.answers || {}, F = () => D().files || {};
     ok(`${tag}: the editor is on the first draft, with the area's research queued`, (await fdState(p)).fd && (row.answers || {})._researchJob === JOB_ID);
     // 1. the deck: waiting while the research runs, its cards once it is done
@@ -7571,16 +7598,19 @@ async function gFdPieces() {
       await p.click(`.how-tips label:has([data-howtip="${tip.id}"])`); await settle(p, 1500); }
     const ct = await fdClear(p, '.how-tips'); ok(`${tag}: the ready-made tips: nothing overlapping or cut`, !ct, ct);
     await pic('4-tips', '.how-tips');
-    // 4. arrival and local tips when the listing gave none
+    // 4. arrival when the listing gave none; local tips no longer asked (Yohann, 8 Dec 2026), a part added by hand still
+    // follows into the answers
     const has = await p.evaluate(() => [!!document.getElementById('fd_arrival'), !!document.getElementById('fd_localTips')]);
-    ok(`${tag}: the House guide asks for arrival and local tips (the listing gave none)`, has[0] && has[1], JSON.stringify(has));
-    const ck = await fdClear(p, '.fd-known'); ok(`${tag}: arrival and local tips: nothing overlapping or cut`, !ck, ck);
+    ok(`${tag}: the House guide asks for arrival (the listing gave none), not for local tips`, has[0] && !has[1], JSON.stringify(has));
+    const ck = await fdClear(p, '.fd-known'); ok(`${tag}: arrival: nothing overlapping or cut`, !ck, ck);
     await pic('5-arrival', '.fd-known');
-    await p.fill('#fd_arrival', 'Park in front of the gate.\nThe key is in the box.'); await p.fill('#fd_localTips', 'Bread at the corner bakery.'); await settle(p, 1600);
+    await p.fill('#fd_arrival', 'Park in front of the gate.\nThe key is in the box.'); await settle(p, 600);
+    await p.click('[data-hgaddopen]'); await settle(p, 300); await p.click('[data-hgadd="tips"]'); await settle(p, 400);
+    await p.keyboard.type('Bread at the corner bakery.'); await settle(p, 1600);
     await until(() => Ans().arrival === 'Park in front of the gate.\nThe key is in the box.' && ((F().message || {}).blocks || [])[0] && F().message.blocks[0].id === 'arrival', 5000);
-    const bl = (F().message || {}).blocks || [], ai = bl.findIndex(b => b.id === 'arrival'), ti = bl.findIndex(b => b.id === 'tips'), ri = bl.findIndex(b => b.id === 'rules');
+    const bl = (F().message || {}).blocks || [], ai = bl.findIndex(b => b.id === 'arrival'), ti = bl.findIndex(b => b.id === 'tips'), ri = bl.findIndex(b => b.id === 'rules'), ci = bl.findIndex(b => b.id === 'checkout');
     ok(`${tag}: arrival typed: Getting here first in the draft's House guide, one line a line, and in answers.arrival`, ai === 0 && (bl[0].items || []).length === 2 && (bl[0].items[0] || {})[lang] === 'Park in front of the gate.' && Ans().arrival === 'Park in front of the gate.\nThe key is in the box.', JSON.stringify(bl[0]).slice(0, 200));
-    ok(`${tag}: local tips typed: their own part before the rules in the draft, and in answers.localTips`, ti > 0 && (ri < 0 || ti < ri) && Ans().localTips === 'Bread at the corner bakery.', `${ti} ${ri} ${JSON.stringify(Ans().localTips)}`);
+    ok(`${tag}: a Local tips part added with "+ Add a part": before Check-out in the draft (rule 20), and its line in answers.localTips`, ti > 0 && (ci < 0 || ti < ci) && Ans().localTips === 'Bread at the corner bakery.', `${ti} ${ci} ${JSON.stringify(Ans().localTips)}`);
     // 5. reviews on the house page
     await go(p, '#housepage'); await settle(p, 600);
     const r1 = await p.$eval('[data-fdrev]', e => e.getAttribute('aria-checked')).catch(() => null);
@@ -7605,13 +7635,13 @@ async function gFdPieces() {
     ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
-  // ---- The switch off: an editor with a research job shows none of the six ----
+  // ---- A built guide (not a first draft): an editor with a research job shows none of the six ----
   { const G = { ...E, answers: { ...E.answers, _researchJob: JOB_ID } }, { ctx, p, errors } = await open(browser, G, 1280, 860);
     const seen = [];
     for (const h of ['#todo', '#howto', '#housepage', '#guide']) { await p.goto('http://editor.test/' + h); await p.waitForSelector('.mhead h1', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
       seen.push(...await p.evaluate(h => ['.fd-deck', '.fd-area', '.fd-known', '.fd-rev', '#fd_town', '.how-tips'].filter(s => document.querySelector(s)).map(s => h + ' ' + s), h)); }
-    ok('first draft pieces, the switch off: the editor shows none of them (no deck, Your area, tips, arrival, reviews switch, town)', !seen.length, seen.join(', '));
-    ok('first draft pieces, the switch off: no page errors', !errors.length, errors.join(' | '));
+    ok('first draft pieces, a built guide: the editor shows none of them (no deck, Your area, tips, arrival, reviews switch, town)', !seen.length, seen.join(', '));
+    ok('first draft pieces, a built guide: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
 
@@ -7635,7 +7665,7 @@ async function gFdFinish() {
       if (sel && w >= 900) { await p.$eval(sel, e => e.scrollIntoView({ block: 'center' })).catch(() => {}); await settle(p, 200); }
       await p.screenshot({ path: join(FD_FIN, `${n}-${w}.png`), fullPage: w < 900 }); };
     const { ctx, p, errors, rows, calls, patches } = await fdCtx(w, h, lang);
-    await fdSave(p, '?firstdraft=1'); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    await fdSave(p); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
     const row = Object.values(rows)[0] || {}, D = () => ((row.draft || {}).content || row.content || {});   // no draft: nothing differs from the first draft
     ok(`${tag}: the editor is on the first draft, marked`, (await fdState(p)).fd && (row.answers || {})._fd === 1);
     // the chips: the draft's languages and the answers' the same
@@ -7705,17 +7735,17 @@ async function gFdFinish() {
     ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
-  // ---- The switch off: a built guide has no Finish, and its language chips write the draft only, as today ----
+  // ---- A built guide (not a first draft) has no Finish, and its language chips write the draft only, as before ----
   { const { ctx, p, errors } = await open(browser, E, 1280, 860), sent = [];
     p.on('request', r => { if (r.method() === 'PATCH' && /\/rest\/v1\/guides/.test(r.url())) sent.push(r.postData() || ''); });
     await p.goto('http://editor.test/#publish'); await ready(p); await settle(p, 600);
     const pg = await p.evaluate(() => ({ fin: !!document.querySelector('#cmFinish, #cmFinTime, [data-cfinish]'), pub: !!document.querySelector('[data-cpublish]') || /Publish/.test(document.querySelector('.mhead h1').textContent) }));
-    ok('finish, the switch off: a built guide\'s last page is Publish as today, no Finish', !pg.fin && pg.pub, JSON.stringify(pg));
+    ok('finish, a built guide: its last page is Publish as today, no Finish', !pg.fin && pg.pub, JSON.stringify(pg));
     await go(p, '#guide'); await settle(p, 400);
     const chip = await p.$$eval('input[data-clang]:not(:disabled)', is => (is[is.length - 1] || { dataset: {} }).dataset.clang || '').catch(() => '');   // the last one, ticked or not: either way a change of languages
     if (chip) { await p.click(`label.chip:has(input[data-clang="${chip}"])`); await settle(p, 1800); }
-    ok('finish, the switch off: a language ticked or unticked saves the draft only, never the answers', !!chip && sent.some(b => b.includes('"draft"')) && !sent.some(b => b.includes('"answers"')), `${chip} ${sent.map(b => b.slice(0, 40)).join(' | ')}`);
-    ok('finish, the switch off: no page errors', !errors.length, errors.join(' | '));
+    ok('finish, a built guide: a language ticked or unticked saves the draft only, never the answers', !!chip && sent.some(b => b.includes('"draft"')) && !sent.some(b => b.includes('"answers"')), `${chip} ${sent.map(b => b.slice(0, 40)).join(' | ')}`);
+    ok('finish, a built guide: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
 
@@ -8276,7 +8306,7 @@ async function gEatDeck() {
     await ctx.route(u => u.pathname === '/api/places', route => { const q = new URL(route.request().url()).searchParams; reqs.push(q.toString());
       return json(route, q.get('probe') ? { ok: true, enabled: true } : q.get('cat') === 'eat' ? { ok: true, lat: H.lat, lng: H.lng, places: EAT_G } : { ok: false }); });
     await ctx.route(u => u.pathname === '/api/photo', route => route.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
-    await fdSave(p, '?firstdraft=1'); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    await fdSave(p); await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
     ctx.research = { status: 'done', result: { todo: AREA_TODO }, created_at: new Date().toISOString() };
     await go(p, '#todo'); await p.waitForSelector('.fd-deck .sw-card', { timeout: 15000 }).catch(() => {}); await settle(p, 500);
     const t1 = await p.$eval('.fd-deck .sw-card', e => e.dataset.pid).catch(() => '');
@@ -8758,6 +8788,11 @@ async function gPlacedCard() {
     await ctx.close();
   }
 }
+// WALK=1: no checks, only a picture of every screen a host meets, for a design review (walk.mjs, into shots/walk/), in this process.
+// WALK_FILE=<path>: another module run with the same harness instead (a design draft pictured in the real page, before it is built).
+// WALK=fd: the first draft's path alone (walk.mjs walkFirstDraft, into shots/walk/first-draft/). Here, at the end, so that the
+// first draft's harness (fdCtx) exists.
+if (env.WALK) { await launch(); try { await (await import(env.WALK_FILE || './walk.mjs')).default({ browser, open, ready, go, json, fakeGuide, inPhone, E, B, N, A0, photos, PAGE, WRITE, HTML, SB, HERE, fdCtx, signUp, nextLoad }); } finally { await browser.close(); } process.exit(0); }
 if (CHILD) {
   // One group, in a process of its own: its results go to the runner as they come; an error in it is a FAIL, never a silent end.
   const fn = groupList()[CHILD], t0 = Date.now();

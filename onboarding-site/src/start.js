@@ -291,7 +291,7 @@ function yoursText(){
   const left = flowMods().filter(m => statusOf(m).k !== 'done').map(m => WHAT_LEFT[m.id]).filter(Boolean), std = ['look', 'nearby', 'favourites', 'rubbish', 'transport', 'onlyyou'].map(k => WHAT_LEFT[k]), todo = left.join('|') === std.join('|') ? left.slice(0, -1).join(', ') + ' and ' + left[left.length - 1] : '';   // the one sentence translated in four languages; any other mix of steps left gets the plain line
   const say = { reading: 'Opening your listing…', writing: 'Writing your house guide, the rules and the times…' };
   if (!st) return `<small>Your guest guide</small><h1>Not started yet</h1><p>Paste your listing link first.</p><div class="row"><a class="btn primary" href="#start">Paste my link ${ARROW}</a></div>`;
-  // Saved, with the first draft on its way (account.js fdStart, behind its test switch): one calm line that follows the job,
+  // Saved, with the first draft on its way (account.js fdStart, every new house since 8 Dec 2026): one calm line that follows the job,
   // the button waiting as it does while the listing is written; the editor opens here by itself.
   if (AUTH && fdLine()) return `<small>Your guest guide</small><h1>${esc(name || 'Your guide')}</h1>
     <p class="yours-st" role="status" aria-live="polite"><span class="spin dark" aria-hidden="true"></span><span>${esc(fdLine())}</span></p>
@@ -1361,12 +1361,12 @@ document.addEventListener('change', e => { const id = e.target.dataset && e.targ
   const box = document.getElementById('tf_box'); if (box) box.innerHTML = tfBoxHTML(); });
 document.addEventListener('input', e => { const id = e.target.dataset && e.target.dataset.tftip; if (id === undefined) return;
   A.transit = { off: [...tfOff()], tips: { ...tfTips(), [id]: e.target.value } }; tfSave(); });
-// Only you know: Wi-Fi, the way in and the local tips, as parts of one card. Each part is ticked once answered and can
+// Only you know: Wi-Fi and the way in (and the local tips, only for a host who already wrote some: src.html), as parts of one card. Each part is ticked once answered and can
 // wait; the phone shows the part being filled in.
 const KN = { screen: '' };
 const KNOWN_HINT = { wifi: 'Guests see it in the guide and join with one tap, from a QR code. Your guest network is best, if you have one.', arrival: 'For guests who arrive in the dark. No door codes here: send those privately.',
   tips: 'What a guest would not find by searching: when to go, where to park, the best spot for sunset.' };
-const knownParts = () => MODULES.filter(p => p.part === 'onlyyou' && (!p.sec || secOn(p.sec))).map(p => ({ id: p.id, title: p.title, icon: p.icon, hint: KNOWN_HINT[p.id] || p.lead, screen: STEP_SCREEN[p.id] || 'home',
+const knownParts = () => MODULES.filter(p => p.part === 'onlyyou' && (!p.sec || secOn(p.sec)) && (p.id !== 'tips' || filled('localTips'))).map(p => ({ id: p.id, title: p.title, icon: p.icon, hint: KNOWN_HINT[p.id] || p.lead, screen: STEP_SCREEN[p.id] || 'home',
   fields: p.fields.filter(k => k !== 'wifiNote'), done: ANSWERED[p.id] || (() => false) }));
 const knTick = p => p.done() ? `<span class="kn-ok">${CHECK}Done</span>` : '';
 function knownHTML(m){

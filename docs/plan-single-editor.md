@@ -13,7 +13,7 @@ Yohann, 23 Oct: "there should be a single editing", the pretty step-by-step one.
   - Translation ("Translate missing texts") works on the draft, or makes one, so new translations are previewed and published like any change.
   - The monthly check fixes the live guide and the same places in the draft (links, Google ids, dates, hours where allowed).
   - `guide:push` refuses while a draft exists (publish or undo it in the editor first, or `--drop-draft`). `guide:pull` says when there is one.
-  - A rebuild from answers empties the draft. One exception (2 Dec 2026, behind the first draft's test switch): a first draft's Finish my guide queues a build that merges the host's draft into the full guide before writing it, so nothing the host changed is lost; if that build fails, the row goes back to a draft with its draft untouched (`onboarding-site/README.md`, "Finish my guide").
+  - A rebuild from answers empties the draft. One exception (2 Dec 2026, the first draft, every new house since 8 Dec 2026): a first draft's Finish my guide queues a build that merges the host's draft into the full guide before writing it, so nothing the host changed is lost; if that build fails, the row goes back to a draft with its draft untouched (`onboarding-site/README.md`, "Finish my guide").
 
 ## Steps once the guide exists
 | Group | Step | Edits |
