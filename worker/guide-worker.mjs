@@ -25,7 +25,7 @@ import { repairSite } from '../engine/scripts/host-text.mjs';   // the host's ow
 import { placeFactsJob } from './place-job.mjs';   // a place added or found in the editor gets its facts (job place-facts)
 import { txPick } from '../engine/src/modules/transport/taxis.js';   // the taxis a house is offered, from our open directory (Getting around)
 import { normSchedule, normGroups } from './hours-shape.mjs';   // a research's opening hours in the guide's one shape (markets, places, contacts)
-import { appsJob, refreshApps, appsNear, appsPrompt, readApps, APPS } from './ride-apps.mjs';   // Uber, Cabify, Bolt, Freenow (find-transport, what: apps)
+import { appsJob, refreshApps, appsNear, appsPrompt, readApps, APPS, DELIVERY } from './ride-apps.mjs';   // Uber, Cabify, Bolt, Freenow (find-transport, what: apps); Glovo, Uber Eats, Just Eat (what: delivery)
 import { brandsJob, refreshBrands, applyToFiles, brandsList, hsStations, brandsPrompt, readBrands } from './rail-brands.mjs';   // iryo and Ouigo on high speed stations (find-transport, what: brands)
 import { makeTranslate } from './translate.mjs';   // the translation's parts, asked side by side, a cut answer asked again in halves
 import { makeDraftLane, firstDraftJob, storageFor } from './first-draft.mjs';   // job first-draft: a guide from the answers, nothing paid, in a lane of its own
@@ -235,6 +235,7 @@ async function build(g) {
   const LA = launchFor(await readLaunch(rest), countryOf(A));
   writeFileSync(join(job, 'src/launch.json'), LA.file());
   A._appsFound = LA.on('transport/apps') ? await appsAt(A, RESEARCHING ? appsAsk({ usd: 0 }) : null) : [];   // the ride apps near the house: the host's approved ones win (engine/scripts/apps-of.mjs)
+  A._deliveryFound = LA.on('restaurants/delivery') ? await appsAt(A, RESEARCHING ? deliveryAsk({ usd: 0 }) : null, { usd: 0 }, 'delivery') : [];   // food delivery apps near the house, only where the part is on (on in no country today): the host's approved ones win (apps-of.mjs)
   const remote = (A._remote || []).filter(u => u && u.src && String(u.src).startsWith('https://a0.muscache.com/'));
   const clean = { ...A }; delete clean._remote; delete clean._uploads;
   writeFileSync(join(job, 'src/host.json'), JSON.stringify({ answers: clean }));
@@ -668,15 +669,19 @@ async function placeCities(cities) {
   return cities.map((c, i) => { const f = featureFor((((g && g.pins) || {})['c' + i] || []).filter(x => x && x.cls === 'P')); return f ? { name: c.name, lat: f.lat, lng: f.lng } : null; }).filter(Boolean);
 }
 const appsAsk = meter => prompt => claudeJson(prompt, 'ride-apps', meter);
-async function appsAt(pos, ask = null, meter = { usd: 0 }) {
-  try { return await within(refreshApps({ rest, ask, place: placeCities, meter, log }).then(r => appsNear({ lat: +pos.lat, lng: +pos.lng }, r.rows)), 90000, []); }
-  catch (e) { log('  ride apps not looked up:', e.message); return []; }
+const deliveryAsk = meter => prompt => claudeJson(prompt, 'delivery-apps', meter);   // food delivery apps (kind delivery): the same question's price
+async function appsAt(pos, ask = null, meter = { usd: 0 }, kind = 'rides') {
+  try { return await within(refreshApps({ rest, ask, place: placeCities, meter, log, kind }).then(r => appsNear({ lat: +pos.lat, lng: +pos.lng }, r.rows, kind)), 90000, []); }
+  catch (e) { log(`  ${kind === 'delivery' ? 'delivery' : 'ride'} apps not looked up:`, e.message); return []; }
 }
 const within = (p, ms, dflt) => Promise.race([p, new Promise(r => setTimeout(() => r(dflt), ms).unref())]);
 async function transportJob(j, jp, { dry = false } = {}) {
   if ((j.params || {}).what === 'brands') { const meter = { usd: 0 }; return brandsJob(j, jp, { rest, ask: brandsAsk(meter), meter, log }); }
   if ((j.params || {}).what === 'taxis') return taxisJob(j, jp);
   if ((j.params || {}).what === 'apps') { const meter = { usd: 0 }; return appsJob(j, jp, { rest, ask: appsAsk(meter), place: placeCities, meter, log }); }
+  // Food delivery apps (Eat and drink): only where the launch desk's part restaurants/delivery is on for the house's country
+  // (on in no country today): off, nothing asked and nothing read of the record.
+  if ((j.params || {}).what === 'delivery') { const meter = { usd: 0 }; return appsJob(j, jp, { rest, ask: deliveryAsk(meter), place: placeCities, meter, log, kind: 'delivery', on: async h => launchFor(await readLaunch(rest), countryOf(h)).on('restaurants/delivery') }); }
   const P = j.params || {}, since = new Date(Date.now() - 864e5).toISOString();
   const recent = await rest(`/rest/v1/guide_jobs?select=id&guide_id=eq.${j.guide_id}&kind=eq.find-transport&id=neq.${j.id}&created_at=gt.${encodeURIComponent(since)}`);
   if ((recent || []).length >= 20) throw new Error('You have looked up a lot of lines today. Try again tomorrow.');
@@ -1035,12 +1040,13 @@ if (process.argv.includes('--area-research')) {
 // the editor's "Near your house" gets them (free), printed and written nowhere.
 // node worker/guide-worker.mjs --find find-ride-apps: the ride apps' search, asked once whatever the record's age, the
 // cities placed by our gazetteer, printed (each app's cities, its sources, whether it was sure, the cost), written nowhere.
-if (process.argv.includes('--find') && process.argv[process.argv.indexOf('--find') + 1] === 'find-ride-apps') {
-  const meter = { usd: 0 };
-  log(`Ride apps (${APPS.map(a => a.name).join(', ')}). Research: ${RESEARCH === 'api' ? 'Claude API' : 'claude command'}. Nothing is written.`);
-  const r = await refreshApps({ rest: async p => { if (/ride_apps\?select/.test(p)) return []; throw new Error('the dry run writes nothing'); }, ask: appsAsk(meter), place: placeCities, meter, log, force: true, dry: true });
+// node worker/guide-worker.mjs --find find-delivery-apps: the same for the food delivery apps (Glovo, Uber Eats, Just Eat).
+if (process.argv.includes('--find') && ['find-ride-apps', 'find-delivery-apps'].includes(process.argv[process.argv.indexOf('--find') + 1])) {
+  const meter = { usd: 0 }, kind = process.argv[process.argv.indexOf('--find') + 1] === 'find-delivery-apps' ? 'delivery' : 'rides', LIST = kind === 'delivery' ? DELIVERY : APPS;
+  log(`${kind === 'delivery' ? 'Food delivery apps' : 'Ride apps'} (${LIST.map(a => a.name).join(', ')}). Research: ${RESEARCH === 'api' ? 'Claude API' : 'claude command'}. Nothing is written.`);
+  const r = await refreshApps({ rest: async p => { if (/ride_apps\?select/.test(p)) return []; throw new Error('the dry run writes nothing'); }, ask: (kind === 'delivery' ? deliveryAsk : appsAsk)(meter), place: placeCities, meter, log, force: true, dry: true, kind });
   if (!r.asked) { log('did not work: nothing was asked'); process.exit(1); }
-  for (const a of APPS) {
+  for (const a of LIST) {
     const x = r.answer[a.id], raw = ((r.answer && r.answer[a.id]) || {});
     console.log(`\n${a.name}: ${x.sure ? 'sure, ' + x.cities.length + ' cities placed' : 'NOT sure (' + x.why + '), nothing would be kept'}`);
     if (x.sure) console.log('  ' + x.cities.map(c => c.name).join(', ')); console.log('  sources: ' + ((raw.sources) || []).join(', '));

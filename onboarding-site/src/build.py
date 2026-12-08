@@ -290,10 +290,24 @@ ENG_DATA+=_re.sub(r'(?m)^export ','',_ssrc.replace(_simp,''))+'\n'
 STOPS_PATH='/storage/v1/object/public/transit/stops-es/'
 ENG_DATA+='const STOPS_BASE = () => SB.url + '+__import__('json').dumps(STOPS_PATH)+';\n'
 # The ride apps (engine/src/modules/transport/apps.js and apps.json): the builder's ticks and the editor's switches.
+# Their rule (a city of the app's within a distance) is engine/src/apps-near.js, shared with Eat and drink's food delivery
+# apps, pasted first with the straight line it reads (engine/src/hav.js); apps.js's other import is pick.js, pasted above.
+_hsrc=open(__import__('os').path.join(_ES,'hav.js'),encoding='utf-8').read()
+assert not _re.search(r'(?m)^import ',_hsrc) and 'export function hav(' in _hsrc,'engine/src/hav.js: not as expected'
+_nsrc=open(__import__('os').path.join(_ES,'apps-near.js'),encoding='utf-8').read()
+_nimp="import { hav } from './hav.js';\n"
+assert _nimp in _nsrc and len(_re.findall(r'(?m)^import ',_nsrc))==1,'engine/src/apps-near.js: its imports are not as expected'
+ENG_DATA+=_re.sub(r'(?m)^export ','',_hsrc)+'\n'+_re.sub(r'(?m)^export ','',_nsrc.replace(_nimp,''))+'\n'
 _asrc=open(__import__('os').path.join(_MD,'transport','apps.js'),encoding='utf-8').read()
-_aimp="import { tpLine, tpPlaced } from './pick.js';\n"
-assert _aimp in _asrc and len(_re.findall(r'(?m)^import ',_asrc))==1,'engine/src/modules/transport/apps.js: its imports are not as expected'
+_aimp="import { tpPlaced } from './pick.js';\nimport { anNear, anEntry } from '../../apps-near.js';\n"
+assert _aimp in _asrc and len(_re.findall(r'(?m)^import ',_asrc))==2,'engine/src/modules/transport/apps.js: its imports are not as expected'
 ENG_DATA+=_re.sub(r'(?m)^export ','',_asrc.replace(_aimp,''))+'\nconst AX_APPS = '+__import__('json').dumps(__import__('json').load(open(__import__('os').path.join(_MD,'transport','apps.json'),encoding='utf-8'))['apps'])+';\n'
+# The food delivery apps of Eat and drink (engine/src/modules/places/delivery.js and delivery.json): the editor's switches.
+# Its one import is apps-near.js, pasted above.
+_dsrc=open(__import__('os').path.join(_MD,'places','delivery.js'),encoding='utf-8').read()
+_dimp="import { anNear, anEntry } from '../../apps-near.js';\n"
+assert _dimp in _dsrc and len(_re.findall(r'(?m)^import ',_dsrc))==1 and 'export const dlEntry' in _dsrc,'engine/src/modules/places/delivery.js: its imports are not as expected'
+ENG_DATA+=_re.sub(r'(?m)^export ','',_dsrc.replace(_dimp,''))+'\nconst DL_APPS = '+__import__('json').dumps(__import__('json').load(open(__import__('os').path.join(_MD,'places','delivery.json'),encoding='utf-8'))['apps'])+';\n'
 # Home's tiles as the guide draws them (engine/src/ui.js SECTION_LOOK: each section's icon, colour and dark text), the old
 # colour names they use (app.css :root, "--k-blue:var(--blue)"), each tile's corner shape colour and a card's icon colour
 # (app.css .gt[data-k] ::before, .qcall .qi): read from the engine, so the board draws the guide's own colours in the

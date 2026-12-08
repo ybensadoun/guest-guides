@@ -237,3 +237,21 @@ test('command line: refuses an unknown option, a missing --time or slug, and no 
   await assert.rejects(cli(['--slug', 'x', '--time'], { env: {}, fetchImpl: S.fetch }), e => /Missing SUPABASE_SERVICE_KEY/.test(e.message));
   await assert.rejects(cli(['--slug', 'x', '--time'], { env: { SUPABASE_SERVICE_KEY: KEY }, fetchImpl: S.fetch }), /No guide with the address x/);
 });
+
+// Food delivery apps (engine/src/modules/places/README.md rule 36): from the kept record only, and only where the launch
+// desk's part restaurants/delivery is on. It is on in no country today: no delivery app, the record not read for them.
+test('first draft: food delivery apps only where their part is on, from the kept record, nothing asked', async () => {
+  const peekOf = async rest => { const root = tmpRoot(); let host = null;
+    try { const run0 = fakeRun(root);
+      const run = async (cmd, args, o) => { if (args[0] === 'engine/scripts/generate-site.py') host = JSON.parse(readFileSync(join(args[1], 'host.json'), 'utf8')).answers; return run0(cmd, args, o); };
+      const r = await firstDraft({ id: ID, slug: 'test-house', answers: answers() }, { root, jobsDir: join(root, 'jobs'), rest, run, fetchPhoto: async () => Buffer.from('p'), taxis: async () => [] });
+      return { host, r }; } finally { rmSync(root, { recursive: true, force: true }); } };
+  const ROWS = [{ app: 'glovo', cities: [{ name: 'Calafell', lat: 41.21, lng: 1.51 }], checked_at: '2026-12-01T00:00:00Z', tried_at: '2026-12-01T00:00:00Z' }];
+  { const seen = []; const { host, r } = await peekOf(async (path, o = {}) => { if ((o.method || 'GET') !== 'GET') throw new Error('wrote ' + path); seen.push(path); return path.startsWith('/rest/v1/ride_apps') ? ROWS : []; });
+    assert.deepEqual(host._deliveryFound, []); assert.equal(r.counts.delivery, 0); assert.equal(seen.filter(p => p.startsWith('/rest/v1/ride_apps')).length, 1); }   // the ride apps' one read only
+  { const { host, r } = await peekOf(async (path, o = {}) => { if ((o.method || 'GET') !== 'GET') throw new Error('wrote ' + path);
+      if (path.startsWith('/rest/v1/launch_countries')) return [{ country: 'ES', state: 'open' }];
+      if (path.startsWith('/rest/v1/module_switches')) return [{ module: 'restaurants', part: 'delivery', country: 'ES', is_on: true }];
+      return path.startsWith('/rest/v1/ride_apps') ? ROWS : []; });
+    assert.deepEqual(host._deliveryFound.map(a => [a.id, a.src.from]), [['glovo', 'search']]); assert.equal(r.counts.delivery, 1); }
+});

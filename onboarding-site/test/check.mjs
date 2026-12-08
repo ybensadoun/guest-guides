@@ -255,7 +255,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'place-why': gPlaceWhy, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'delivery-apps': gDeliveryApps };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -7649,6 +7649,82 @@ async function gGuideAddress() {
 // reload finds it), the place-facts jobs. Opt-in (nothing asked before the button), a yes as "Find it on Google" for a place
 // with no name, a no kept on this device, Undo, the end, a reload; then the look in French and Spanish at 360 px and French at
 // 1280 px; then the first draft's Attractions deck, still asking Google for no list, next to it.
+// Food delivery apps in Eat and drink (engine/src/modules/places/README.md, rule 36; editor.js dlsPart, dlsHTML, dlsAsk,
+// dlsToggle): the launch desk's part restaurants/delivery is on in no country today, so the checks switch it on for
+// themselves with a faked launch_public (Spain launched, the part on there) and a guide whose house is in Spain. On: one
+// job asked once (find-transport, what: delivery), three switches under the list, the one found near the house says so, a
+// switch writes files/restaurants/delivery and off removes it; the job failing, the switches plain. Off: no part, no job;
+// a guide that already holds an app shows only that one, to take out. Faked rows, never a real call.
+const DL_PICS = join(SHOTS, 'delivery-apps');
+async function gDeliveryApps() {
+  mkdirSync(DL_PICS, { recursive: true });
+  const G0 = JSON.parse(JSON.stringify({ ...E, draft: null })); G0.content.files.house.country = 'ES'; delete G0.content.files.restaurants.delivery;
+  const LAUNCH_ON = { countries: [{ country: 'ES', state: 'open' }], switches: [{ module: 'restaurants', part: 'delivery', country: 'ES', is_on: true }] };
+  const FOUND = [{ id: 'glovo', name: 'Glovo', link: 'https://glovoapp.com/', src: { from: 'search', at: '2026-12-01' } }];
+  const run = async (w, h, { lang = 'en', on = true, job = 'done', guide = G0 } = {}) => {
+    const o = await open(browser, guide, w, h, lang === 'en' ? {} : { 'porta-lang-v1': lang }); o.posts = []; o.draft = null;
+    await o.ctx.route(u => u.pathname === '/rest/v1/rpc/launch_public', r => json(r, on ? LAUNCH_ON : { countries: [], switches: [] }));
+    await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const req = route.request();
+      if (req.method() === 'PATCH') { try { const j = JSON.parse(req.postData() || '{}'); if ('draft' in j) o.draft = j.draft; } catch (e) { /* not a save */ } return route.fulfill({ status: 204, body: '' }); }
+      if (req.method() === 'GET' && !/select=id(%2C|,)slug/.test(new URL(req.url()).search)) return json(route, [{ ...guide, draft: o.draft }]);
+      return route.fallback(); });
+    await o.ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => { const req = r.request();
+      if (req.method() === 'POST') { const b = JSON.parse(req.postData() || '{}'); o.posts.push(b); return json(r, [{ id: (b.params || {}).what === 'delivery' ? 'job-dl-1' : 'job-other' }]); }
+      if (/id=eq\.job-dl-1/.test(req.url())) return json(r, [job === 'done' ? { status: 'done', message: '1 delivery app near the house', result: { apps: FOUND } } : { status: 'failed', message: 'The guide does not know where the house is.' }]);
+      return json(r, [{ status: 'running', result: null }]); });
+    o.dl = () => o.posts.filter(b => (b.params || {}).what === 'delivery');
+    o.saved = () => (((o.draft || {}).content || {}).files || {}).restaurants;
+    return o; };
+  const sw = p => p.evaluate(() => [...document.querySelectorAll('#c_dlapps [data-dlapp]')].map(b => ({ id: b.dataset.dlapp, on: b.getAttribute('aria-checked') === 'true', note: ((b.closest('.cm-swrow') || {}).querySelector ? (b.closest('.cm-swrow').querySelector('.hint') || {}).textContent : '') || '' })));
+  const NEAR = { en: /delivers near your house/, fr: /livre près de chez vous/, es: /reparte cerca de tu casa/ };
+  const HEAD = { en: /Food delivery/, fr: /Livraison de repas/, es: /Comida a domicilio/ };
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [360, 780, 'es'], [1280, 860, 'fr']]) {
+    const tag = `delivery apps, ${w} px, ${lang}`, o = await run(w, h, { lang }), { p, errors } = o;
+    await p.goto('http://editor.test/#restaurants'); await ready(p); await settle(p, 600);
+    await p.waitForFunction(re => re.test((document.getElementById('c_dlapps') || {}).textContent || ''), NEAR[lang], { timeout: 12000 }).catch(() => {}); await settle(p, 200, { net: false });
+    const S = await sw(p), part = await textNow(p, '#c_dlapps');
+    ok(`${tag}: the step asks once which apps deliver near the house (find-transport, what: delivery)`, o.dl().length === 1 && o.dl()[0].kind === 'find-transport' && cmpSame(o.dl()[0].params, { what: 'delivery' }), JSON.stringify(o.dl()));
+    ok(`${tag}: "Food delivery" under the list, three switches, off, Glovo says it delivers near the house`, HEAD[lang].test(part) && cmpSame(S.map(x => [x.id, x.on]), [['glovo', false], ['ubereats', false], ['justeat', false]]) && NEAR[lang].test(S[0].note) && !S[1].note && !S[2].note
+      && (await p.evaluate(() => { const l = document.querySelector('.edz .cm-list'), d = document.getElementById('c_dlapps'); return !!l && !!d && !!(l.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING); })), JSON.stringify({ S, part: part.slice(0, 160) }));
+    ok(`${tag}: the hint, and no word of Claude or AI`, /Guests see a button that opens the app|Les voyageurs voient un bouton|Los huéspedes ven un botón/.test(part) && !/Claude|\bAI\b|\bIA\b/.test(part), part.slice(0, 200));
+    const bc = await boxClear(p, '#c_dlapps .cm-swrow', '.cm-sw-track, .cm-sw-label, .cm-sw-state, .hint');
+    ok(`${tag}: nothing in the switches overlaps, is cut or breaks a word`, !bc.length, bc.join('; '));
+    await p.locator('#c_dlapps').scrollIntoViewIfNeeded(); await settle(p, 150); await p.screenshot({ path: join(DL_PICS, `switches-${lang}-${w}.png`) });
+    await p.click('[data-dlapp="justeat"]'); await settle(p, 1300);
+    const s1 = o.saved() || {};
+    ok(`${tag}: switched on, Just Eat is written into files/restaurants/delivery`, cmpSame((s1.delivery || []).map(a => [a.id, a.name, a.link, a.src && a.src.from]), [['justeat', 'Just Eat', 'https://www.just-eat.es/', 'search']]) && (await p.getAttribute('[data-dlapp="justeat"]', 'aria-checked')) === 'true' && Array.isArray(s1.items) && s1.items.length === (E.content.files.restaurants.items || []).length, JSON.stringify(s1.delivery));
+    await p.click('[data-dlapp="glovo"]'); await settle(p, 1300);
+    ok(`${tag}: Glovo on too, in the list's order, with the date of its search; its note goes`, cmpSame(((o.saved() || {}).delivery || []).map(a => [a.id, a.src.at]), [['glovo', '2026-12-01'], ['justeat', new Date().toISOString().slice(0, 10)]]) && !(await sw(p))[0].note, JSON.stringify((o.saved() || {}).delivery));
+    await p.click('[data-dlapp="justeat"]'); await settle(p, 900); await p.click('[data-dlapp="glovo"]'); await settle(p, 1300);
+    ok(`${tag}: both off, the list is removed`, !('delivery' in (o.saved() || {})), JSON.stringify(o.saved() && o.saved().delivery));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await o.ctx.close();
+  }
+  // The job failing: the three switches plain, nothing said.
+  { const o = await run(360, 780, { job: 'failed' }), { p, errors } = o;
+    await p.goto('http://editor.test/#restaurants'); await ready(p); await settle(p, 2600);
+    const S = await sw(p);
+    ok('delivery apps: the job failing, three switches plain, nothing said', S.length === 3 && S.every(x => !x.on && !x.note) && o.dl().length === 1 && !/does not know where/.test(await p.innerText('body')), JSON.stringify(S));
+    ok('delivery apps, job failing: no page errors', !errors.length, errors.join(' | '));
+    await o.ctx.close(); }
+  // The part off (as today: on in no country): no part, no job.
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr']]) {
+    const o = await run(w, h, { lang, on: false }), { p, errors } = o;
+    await p.goto('http://editor.test/#restaurants'); await ready(p); await settle(p, 2600);
+    ok(`delivery apps, part off, ${w} px, ${lang}: no "Food delivery", no switch, no job`, !(await sw(p)).length && !(await textNow(p, '#c_dlapps')).trim() && !o.dl().length && !/Food delivery|Livraison de repas/.test(await p.innerText('body')), JSON.stringify(o.dl()));
+    ok(`delivery apps, part off, ${w} px, ${lang}: no page errors`, !errors.length, errors.join(' | '));
+    await o.ctx.close(); }
+  // The part off, a guide that holds an app already: only that one, to take out; no job.
+  { const G1 = JSON.parse(JSON.stringify(G0)); G1.content.files.restaurants.delivery = [{ ...FOUND[0] }];
+    const o = await run(360, 780, { on: false, guide: G1 }), { p, errors } = o;
+    await p.goto('http://editor.test/#restaurants'); await ready(p); await settle(p, 2600);
+    const S = await sw(p);
+    ok('delivery apps, part off: a guide holding Glovo shows only its switch, on, and asks nothing', cmpSame(S.map(x => [x.id, x.on]), [['glovo', true]]) && !o.dl().length, JSON.stringify(S));
+    await p.click('[data-dlapp="glovo"]'); await settle(p, 1300);
+    ok('delivery apps, part off: switched off, it is removed and its switch goes', !('delivery' in (o.saved() || {})) && !(await sw(p)).length, JSON.stringify(o.saved() && o.saved().delivery));
+    ok('delivery apps, part off with an app: no page errors', !errors.length, errors.join(' | '));
+    await o.ctx.close(); }
+}
 const EAT_PICS = join(SHOTS, 'eat-deck');
 async function gEatDeck() {
   mkdirSync(EAT_PICS, { recursive: true });

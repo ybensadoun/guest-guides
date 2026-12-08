@@ -36,7 +36,10 @@ function ldRead(at, h) {
     if (!h.ed && ldSpot(A) === at) { A.country = cc; A._countryAt = at; try { flush(); } catch (e) { /* kept in memory */ } }
     ldAgain(); });
 }
-// What changed may switch a part off for this house: the screen is drawn again, only then.
-function ldAgain() { const cc = ldCountry(); if (cc && Object.values(AV.avParts(AV_LIST, LD.launch, cc)).some(on => !on)) { try { render(); } catch (e) { /* the next draw shows it */ } } }
+// What changed may switch a part off for this house, or on a part the list puts in no country (8 Dec 2026: Eat and drink's
+// food delivery apps, on only by the owner's switch): the screen is drawn again, only then, when a part is not as it was
+// drawn while the country was not known.
+function ldAgain() { const cc = ldCountry(); if (!cc) return; const P = AV.avParts(AV_LIST, LD.launch, cc), U = AV.avParts(AV_LIST, LD.launch, '');
+  if (Object.keys(P).some(k => P[k] !== U[k])) { try { render(); } catch (e) { /* the next draw shows it */ } } }
 const partOn = id => AV.avPartOn(AV_LIST, LD.launch, id, ldCountry());
 setTimeout(ldStart, 0);

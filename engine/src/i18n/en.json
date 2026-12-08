@@ -363,6 +363,8 @@
   "crRenfe": "The train stations, their lines and the journey times come from Renfe's open timetables: “{renfe}”, data of {date}, licence {ccby}. They are usual times by direct train: check them before you travel.",
   "rideAppSub": "Book and pay in the app",
   "openApp": "Open {name}",
+  "deliveryH": "Delivery",
+  "deliverySub": "Order and pay in the app",
   "byMetro": "Metro",
   "byTram": "Tram",
   "minOnFoot": "{n} min on foot",

@@ -29,6 +29,7 @@
 "Fraunces",
 "Freenow",
 "Geist",
+"Glovo",
 "Gloock",
 "Google Maps",
 "Hello House Guide",
@@ -53,7 +54,9 @@
 "Vrbo",
 "WhatsApp",
 "Wi-Fi",
-"iryo"
+"iryo",
+"Just Eat",
+"Uber Eats"
 ],
 "1 change": {
 "ca": "1 transbord",
@@ -9374,6 +9377,21 @@
 "ca": "funciona a prop de casa teva",
 "es": "funciona cerca de tu casa",
 "fr": "fonctionne près de chez vous"
+},
+"Food delivery": {
+"ca": "Menjar a domicili",
+"es": "Comida a domicilio",
+"fr": "Livraison de repas"
+},
+"Guests see a button that opens the app. Switch on only the ones that deliver to your house.": {
+"ca": "Els hostes veuen un botó que obre l’app. Activa només les que porten menjar a casa teva.",
+"es": "Los huéspedes ven un botón que abre la app. Activa solo las que reparten en tu casa.",
+"fr": "Les voyageurs voient un bouton qui ouvre l’appli. N’activez que celles qui livrent chez vous."
+},
+"delivers near your house": {
+"ca": "porta menjar a prop de casa teva",
+"es": "reparte cerca de tu casa",
+"fr": "livre près de chez vous"
 },
 "Public transport": {
 "ca": "Transport públic",

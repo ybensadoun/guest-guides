@@ -31,10 +31,18 @@ export const GI = svg;
 export const PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
 export const WEB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
 export const tel = n => 'tel:' + n.replace(/\s+/g, '');
+// A row of a choice that is not a place of the list (Getting around's taxis, stations and ride apps; Eat and drink's food
+// delivery apps): its icon on the colour cc, its name and what follows it (extra), its small lines, what stands at its
+// right, and opened, its body. Moved here from modules/transport/page.js on 8 Dec 2026, unchanged, so that both share it.
+export const optRow = (dot, cc, title, sub, right, body, extra = '') => `<details class="mrow" style="--cc:${cc}"><summary><span class="dot">${dot}</span>
+    <span class="nm">${esc(title)}${extra}${sub.map(x => `<small>${esc(x)}</small>`).join('')}</span><span class="rt">${right}<span class="chev" aria-hidden="true"></span></span></summary>
+    <div class="mbody">${body}</div></details>`;
 export const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
 
 // One clear pictogram per type, used in filters, lists, card badges and map pins.
 const P = d => `<svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+// A shopping bag: the essentials' tile, and Eat and drink's food delivery apps (BAG below: food brought to the door).
+const BAG_D = '<path d="M5 8h14l-1.5 12h-11z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>';
 export const CAT_ICON = {
   covered: P('<path d="M3 11a9 7 0 0 1 18 0"/><path d="M3 11h18"/><path d="M5 11v9M19 11v9M3 20h18"/><path d="M9 20v-5h6v5"/>'),
   street: P('<path d="M5 4h14l2 5H3z"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8M19 12v8M4 20h16"/>'),
@@ -70,12 +78,13 @@ export const SECTION_LOOK = {
   'transport': { icon: P('<rect x="5.5" y="3" width="13" height="13" rx="3"/><path d="M5.5 10h13"/><circle cx="9" cy="13" r=".9" fill="currentColor"/><circle cx="15" cy="13" r=".9" fill="currentColor"/><path d="M8.5 16l-2 4.5M15.5 16l2 4.5M7.5 19h9"/>'), color: 'var(--k-green)' },
   // Modules added for new sites (kinds: info for arrival and extras, spots for the others).
   'arrival': { icon: P('<path d="M4 17h16v-5l-2.5-5h-11L4 12z"/><path d="M4 12h16"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/>'), color: 'var(--k-blue)' },
-  'essentials': { icon: P('<path d="M5 8h14l-1.5 12h-11z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'), color: 'var(--k-green)' },
+  'essentials': { icon: P(BAG_D), color: 'var(--k-green)' },
   'kids': { icon: P('<path d="M12 3l7 7-7 7-7-7z"/><path d="M12 17v4M9 21h6"/>'), color: 'var(--orange)', ink: true },
   'daytrips': { icon: P('<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>'), color: 'var(--k-red)' },
   'extras': { icon: P('<rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M3 12h18M12 8v13M12 8c-1.5-3-5-4-5-1.5S10 8 12 8c2 0 5 .5 5-1.5S13.5 5 12 8z"/>'), color: 'var(--k-yellow)', ink: true }
 };
 export const catIcon = c => CAT_ICON[c] || CAT_ICON.places;
+export const BAG = svg(BAG_D);
 // Per-item icons for "What to do" (set with "icon" in the content file); otherwise the category icon.
 const ITEM_ICON = {
   mug: P('<path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 1.5c-.8.8-.8 1.7 0 2.5s.8 1.7 0 2.5M12.5 1.5c-.8.8-.8 1.7 0 2.5s.8 1.7 0 2.5"/><path d="M3 21h15"/>'),

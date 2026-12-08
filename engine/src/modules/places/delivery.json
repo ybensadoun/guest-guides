@@ -1,0 +1,8 @@
+{
+ "_doc": "The food delivery apps Eat and drink offers (README.md, rule 36). apps: [{id, name, link}], in the order a guide shows them; link: the app's own plain home address, which sends a phone to the app or its store. No logos, no brand colours. Read by delivery.js's callers: the worker (worker/ride-apps.mjs, its kind delivery), the maker (pasted by onboarding-site/src/build.py) and the generator (engine/scripts/apps-of.mjs). Their ids never meet the ride apps' (transport/apps.json): both kinds share the table ride_apps, one row per id.",
+ "apps": [
+  { "id": "glovo", "name": "Glovo", "link": "https://glovoapp.com/" },
+  { "id": "ubereats", "name": "Uber Eats", "link": "https://www.ubereats.com/" },
+  { "id": "justeat", "name": "Just Eat", "link": "https://www.just-eat.es/" }
+ ]
+}

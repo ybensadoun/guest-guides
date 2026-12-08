@@ -4,7 +4,7 @@
 // Same pattern as Markets: an overview map, then rows ranked by distance (from the house or from you). A place with no
 // hours of ours shows Google's card when its row opens (gcard: true, engine/src/gcard.js).
 import { t } from '../../i18n.js';
-import { esc, ICON, row } from '../../ui.js';
+import { esc, ICON, row, optRow, BAG } from '../../ui.js';
 import { st } from '../../state.js';
 import { sorted, sortRow } from '../../lists.js';
 import { anyPinned } from '../../geo.js';
@@ -13,6 +13,7 @@ import { sectionFrame } from '../../views/section.js';
 import { pageCard, mapPin } from '../highlights/index.js';
 import { GROUPS, placesOf, pinsOf } from './data.js';
 import { FEATS, listOf, listPlan } from './plan.js';
+import { dlShown } from './delivery.js';
 
 export function page(V, sec) {
   const prevF = V.dataset.secf;
@@ -41,9 +42,16 @@ export function page(V, sec) {
   // with no position (the maker's sample guide's) shows neither an empty map nor a switch that changes nothing.
   const first = mapPin(sec.highlight);   // the card the list shows first, its green pin (modules/highlights, README rule 13)
   const pinned = anyPinned(all) || first.length > 0;
-  const body = all.length ? `${hl}${pinned ? `<a class="pl-map secmap" href="#map" data-mapcat="${esc(all[0].cat)}" aria-label="${esc(t('openMap'))}"><div id="secmap"></div><span class="pl-map-cta">${ICON.pin}${esc(t('openMap'))}</span></a>` : ''}
+  // Food delivery apps (README rule 36): Eat and drink only, after the highlight and before the map, the filters and the
+  // list; a quiet heading and one row per app in Getting around's look for its ride apps (ui.js optRow), a bag (food
+  // brought to the door, not a phone: it read as a call) in the section's colour. A guide without them: nothing, the page as before.
+  const dl = dlShown(listOf(sec), sec.data);
+  const cc = `var(--c-${sec.color || sec.id})`;   // the section's colour, as its rows' (ui.js catStyle)
+  const dlv = dl.length ? `<div class="mlist dlv"><h3 class="mgh">${esc(t('deliveryH'))}</h3>${dl.map(a => optRow(BAG.replace('<svg ', '<svg width="22" height="22" '), cc, String(a.name), [t('deliverySub')], '',
+    `<div class="actions"><a class="btn primary" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(t('openApp', { name: a.name }))}</a></div>`)).join('')}</div>` : '';
+  const body = all.length ? `${hl}${dlv}${pinned ? `<a class="pl-map secmap" href="#map" data-mapcat="${esc(all[0].cat)}" aria-label="${esc(t('openMap'))}"><div id="secmap"></div><span class="pl-map-cta">${ICON.pin}${esc(t('openMap'))}</span></a>` : ''}
       ${gchips}${filters}${anyPinned(all) ? sortRow({ small: true }) : ''}
-      ${l.length ? `<div class="mlist">${l.map((m, i) => (i === k3 ? `<h3 class="mgh">${esc(t('f_noHours'))}</h3>` : '') + row(m, { date: now, live: true, gcard: true, words: true })).join('')}</div>` : `<p class="empty">${esc(t('f_noneOpen'))}</p>`}` : `<div class="empty">${esc(t('soon'))}</div>`;
+      ${l.length ? `<div class="mlist">${l.map((m, i) => (i === k3 ? `<h3 class="mgh">${esc(t('f_noHours'))}</h3>` : '') + row(m, { date: now, live: true, gcard: true, words: true })).join('')}</div>` : `<p class="empty">${esc(t('f_noneOpen'))}</p>`}` : `${dlv}<div class="empty">${esc(t('soon'))}</div>`;
   // The list's map: kept as is when only the status refreshes (the same list, the same filters), redrawn otherwise.
   const oldMap = V.dataset.sec === id ? V.querySelector('#secmap') : null;
   sectionFrame(V, sec, body);

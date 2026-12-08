@@ -363,6 +363,8 @@
   "crRenfe": "Les estacions de tren, les seves línies i els temps de viatge venen dels horaris oberts de Renfe: «{renfe}», dades del {date}, llicència {ccby}. Són temps habituals en tren directe: comprova'ls abans de viatjar.",
   "rideAppSub": "Reserva i paga a l'app",
   "openApp": "Obre {name}",
+  "deliveryH": "A domicili",
+  "deliverySub": "Demana i paga a l’app",
   "byMetro": "Metro",
   "byTram": "Tramvia",
   "minOnFoot": "{n} min a peu",

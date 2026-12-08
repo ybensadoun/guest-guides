@@ -86,7 +86,7 @@ const CSTEPS = [
   // section is made with its first named place (cmListsLive), never an empty tile for guests.
   { id: 'restaurants', group: 'area', sec: 'restaurants', absent: c => !cmSecRow(c, 'restaurants'), title: 'Eat and drink', sub: c => cmCount(cmLen('files/restaurants/items'), 'place', 'places'), icon: 'heart', tc: 'var(--tomato)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
     lead: 'Restaurants, cafés, bakeries and bars you send friends to, with a few words from you: what to order, when to go. Late bars and clubs go in Nightlife.',
-    paths: ['content/files/restaurants'], body: () => eatDeckHTML() + cmPlaces('files/restaurants/items', 'place') },   // restaurants to swipe, opt-in (eatDeckHTML)
+    paths: ['content/files/restaurants'], body: () => eatDeckHTML() + cmPlaces('files/restaurants/items', 'place') + dlsPart() },   // restaurants to swipe, opt-in (eatDeckHTML); food delivery apps under the list (dlsPart)
   // Nightlife: optional (Guide sections), the host's own list; its section is made with the first place (cmNightEnsure)
   { id: 'nightlife', group: 'area', sec: 'nightlife', when: c => ((c.site || {}).modules || {}).nightlife === true || !!(c.files || {}).nightlife, title: 'Nightlife', sub: c => cmCount(cmLen('files/nightlife/items'), 'place', 'places'), icon: 'moon', tc: 'var(--ink)', ti: '#fff', sh: 'var(--sun)', shape: 'half', lang: true,
     lead: 'Late bars, cocktail bars, clubs and live music: where you send friends for the evening and the night, with a few words from you. We add none of our own.',
@@ -2367,6 +2367,42 @@ function axsToggle(id) {
   else { const found = AXS.near.find(x => x.id === id); T.apps = AX_APPS.filter(x => x.id === id || cur.some(c => c.id === x.id)).map(x => cur.find(c => c.id === x.id) || axEntry(found || x, new Date().toISOString().slice(0, 10))); }
   if (!T.apps.length) delete T.apps;
 }
+/* --- Food delivery apps (8 Dec 2026, engine/src/modules/places/README.md, rule 36; Yohann, 10 Nov 2026: "Food delivery
+   apps, the same way"): under Eat and drink's list, one switch per app (Glovo, Uber Eats, Just Eat), as the ride apps' in
+   Getting around. Only where the launch desk's part restaurants/delivery is on for the house (partOn; on in no country
+   today): off, no part and no job, unless the guide already holds some, which are shown to take out. The step asks once
+   which deliver near the house (job find-transport, params { what: 'delivery' }, from our shared record; no waiting state);
+   one that does and is off says so quietly. On writes the app into files/restaurants/delivery (places/delivery.js dlEntry),
+   off removes it; the host may switch on any of them. Nothing found or the job failing: the switches, plain. */
+const DLS = { asked: false, near: [] };
+function dlsPart() { dlsAsk(); return `<div id="c_dlapps">${dlsHTML()}</div>`; }
+function dlsHTML() {
+  const R = edF().restaurants || {}, on = new Set((R.delivery || []).map(a => a.id)), near = new Set(DLS.near.map(a => a.id));
+  const shown = partOn('restaurants/delivery') ? DL_APPS : DL_APPS.filter(a => on.has(a.id)); if (!shown.length) return '';
+  return `<div class="cm-axapps cm-dlapps"><b class="cm-axh">Food delivery</b><p class="hint">Guests see a button that opens the app. Switch on only the ones that deliver to your house.</p>
+    ${shown.map(a => cSwitch(`data-dlapp="${esc(a.id)}"`, a.name, on.has(a.id), near.has(a.id) && !on.has(a.id) ? 'delivers near your house' : '')).join('')}</div>`;
+}
+async function dlsAsk() {
+  const h = edF().house || {}; if (DLS.asked || !CM.g || !tpPlaced(h) || !partOn('restaurants/delivery')) return; DLS.asked = true;
+  try {
+    await ensureFresh();
+    const j = await sb('/rest/v1/guide_jobs', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { guide_id: CM.g.id, kind: 'find-transport', langs: edLangs(), params: { what: 'delivery' } } });
+    const jid = j && j[0] && j[0].id; if (!jid) return;
+    for (let i = 0; i < 60; i++) {
+      await new Promise(r => setTimeout(r, i ? 4000 : 2000)); await ensureFresh();
+      const r = await sb('/rest/v1/guide_jobs?select=status,result&id=eq.' + jid), x = r && r[0]; if (!x) continue;
+      if (x.status === 'failed') return;
+      if (x.status === 'done') { DLS.near = Array.isArray((x.result || {}).apps) ? x.result.apps : []; const b = document.getElementById('c_dlapps'); if (b) b.innerHTML = dlsHTML(); return; }
+    }
+  } catch (e) { /* nothing said: the switches stay as they are */ }
+}
+function dlsToggle(id) {
+  const a = DL_APPS.find(x => x.id === id); if (!a) return;
+  const f = edF(), R = f.restaurants = f.restaurants || { items: [] }, cur = R.delivery || [];
+  if (cur.some(x => x.id === id)) R.delivery = cur.filter(x => x.id !== id);
+  else { const found = DLS.near.find(x => x.id === id); R.delivery = DL_APPS.filter(x => x.id === id || cur.some(c => c.id === x.id)).map(x => cur.find(c => c.id === x.id) || dlEntry(found ? { ...found, at: (found.src || {}).at } : x, new Date().toISOString().slice(0, 10))); }   // found: the date of its search
+  if (!R.delivery.length) delete R.delivery;
+}
 /* --- Public transport (16 Nov 2026, engine/src/modules/transport/README.md, "Public transport found"): metro, tram and bus
    stops from our file of Spain's stops (at STOPS_BASE, build.py: our storage; index.json, then the 4 cells around the house it lists,
    loaded once when the step opens, no waiting state). "Near your house" (stops.js spNear: by distance, whatever the kind),
@@ -3622,6 +3658,7 @@ document.addEventListener('click', e => {
   if (d.trlines) return cmLines(d.trlines);
   if (d.trtile !== undefined) { cmTrTile(); return done(); }
   if (d.axapp !== undefined) { axsToggle(d.axapp); return done(); }
+  if (d.dlapp !== undefined) { dlsToggle(d.dlapp); return done(); }
   if (d.spnear !== undefined) return spsPick(SPS.near[+d.spnear]);
   if (d.spi !== undefined) return spsPick(SPS.list[+d.spi]);
   if (d.spold !== undefined) { CM.spOld = !CM.spOld; render(); if (CM.spOld) { const q = document.getElementById('c_stopq_bus'); if (q) q.focus(); } return; }

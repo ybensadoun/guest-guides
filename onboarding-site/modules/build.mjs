@@ -31,7 +31,7 @@ export function checkList(a) {
       if (!isId(p.id) || ps.has(p.id)) bad.push(`${k}: an id of its own, in small letters`);
       ps.add(p.id);
       if (!p.name) bad.push(`${k}: no name`);
-      if (!(p.where === 'any' || (Array.isArray(p.where) && p.where.length && p.where.every(isCode)))) bad.push(`${k}: where is "any" or a list of country codes`);
+      if (!(p.where === 'any' || (Array.isArray(p.where) && p.where.every(isCode)))) bad.push(`${k}: where is "any" or a list of country codes (empty: on in no country yet)`);
       if (!p.why || /\u2014/.test(p.why + p.name)) bad.push(`${k}: a why, without an em-dash`);
       if (p.where !== 'any' && (!p.needs || /\u2014/.test(p.needs))) bad.push(`${k}: tied to countries, so it says what it needs elsewhere, without an em-dash`);
       if (p.where === 'any' && p.needs) bad.push(`${k}: works anywhere, so it needs nothing`);

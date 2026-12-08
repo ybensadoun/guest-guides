@@ -21,7 +21,7 @@ export const FINISH_FAILED = 'Your guide could not be finished just now. Your ch
 // changed any of them, else from the build. Never split: the world, the paper and the icons mirror each other.
 export const LOOK = ['theme', 'content/site/theme', 'content/site/logo', 'content/site/icons', 'content/files/house/cover', 'content/files/house/photo'];
 // Lists whose entries are told apart by their id (then a Google id, then a plain name); every other list is taken whole.
-const ID_LISTS = new Set(['restaurants/items', 'restaurants/unnamed', 'nightlife/items', 'nightlife/unnamed', 'todo/items', 'todo/unnamed',
+const ID_LISTS = new Set(['restaurants/items', 'restaurants/unnamed', 'restaurants/delivery', 'nightlife/items', 'nightlife/unnamed', 'todo/items', 'todo/unnamed',
   'markets/markets', 'events/items', 'emergency/groups', 'emergency/groups/*/items', 'transport/stations', 'transport/taxis', 'transport/apps',
   'garbage/fractions', 'garbage/items', 'message/blocks', 'quick/items', 'sections/sections'].map(p => 'files/' + p));
 const PLACE_LISTS = new Set(['restaurants', 'nightlife', 'todo']);

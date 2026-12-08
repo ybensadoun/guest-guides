@@ -10,7 +10,8 @@
 //  - the train stations (Renfe's open files) and the metro, tram and bus stops (our own stops), written by the generator;
 //  - the taxis of our open directory (Overture, worker/place-facts.mjs overtureTaxis, the engine's txPick), waited for 10 s
 //    at most (the build waits up to 120 s): none after that, the host's own taxi still written;
-//  - the ride apps from the kept record (table ride_apps, read only: never renewed here, Claude is not asked);
+//  - the ride apps from the kept record (table ride_apps, read only: never renewed here, Claude is not asked), and the food
+//    delivery apps the same way, only where the launch desk's part restaurants/delivery is on (on in no country today);
 //  - iryo and Ouigo on high speed stations from the kept record (table rail_brands, read only), 10 s at most;
 //  - the towns the host picked from our own list (no Google, no Claude), and Emergencies with the module's minimum (112).
 // What it leaves out: markets, events, emergency contacts beyond 112, the places the research finds, the host's typed
@@ -182,7 +183,11 @@ export async function firstDraft(g, deps = {}) {
       if (LA.on('transport/apps')) { const t1 = Date.now();
         apps = await within(refreshApps({ rest, ask: null, log }).then(r => appsNear({ lat: +A.lat, lng: +A.lng }, r.rows)).catch(e => { log('  ride apps not looked up:', e.message); return []; }), waitMs, []);
         timings.apps = secs(t1); }
-      return { LA, apps }; })();
+      let delivery = [];
+      if (LA.on('restaurants/delivery')) { const t1 = Date.now();
+        delivery = await within(refreshApps({ rest, ask: null, log, kind: 'delivery' }).then(r => appsNear({ lat: +A.lat, lng: +A.lng }, r.rows, 'delivery')).catch(e => { log('  delivery apps not looked up:', e.message); return []; }), waitMs, []);
+        timings.delivery = secs(t1); }
+      return { LA, apps, delivery }; })();
     const photosPart = (async () => { const t0 = Date.now(); let fetched = 0, ownGot = 0;
       if (remote.length) { mkdirSync(join(job, 'src/listing_photos'), { recursive: true });
         const get = deps.fetchPhoto || fetchListingPhoto;
@@ -200,8 +205,9 @@ export async function firstDraft(g, deps = {}) {
         ownGot++;
       }
       counts.photosFetched = fetched; counts.ownImagesGot = ownGot; timings.photos = secs(t0); })();
-    const [taxisFound, { LA, apps }] = await Promise.all([taxisPart, launchPart, photosPart]);
+    const [taxisFound, { LA, apps, delivery }] = await Promise.all([taxisPart, launchPart, photosPart]);
     A._taxisFound = taxisFound; A._appsFound = apps; counts.taxis = taxisFound.length; counts.apps = apps.length;
+    A._deliveryFound = delivery; counts.delivery = delivery.length;
     // One language only (2 Dec 2026): the answers' own (sourceLang), whatever languages they tick. The translation into the
     // others is made when the host finishes the guide (a later step), so the generator is handed that one language here.
     const srcLang = LANGS.includes(A.sourceLang) ? A.sourceLang : 'en';

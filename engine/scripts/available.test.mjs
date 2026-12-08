@@ -6,7 +6,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkList, samplesIndex, SOURCE } from '../../onboarding-site/modules/build.mjs';
-import { avPart, avPartOn, avPartSet, avCountryState, avCountryOpen, avParts } from '../src/modules/available.js';
+import { avPart, avPartOn, avPartSet, avCountryState, avCountryOpen, avParts, avNowhere } from '../src/modules/available.js';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), PAGE = resolve(ROOT, 'onboarding-site/modules');
@@ -73,7 +73,7 @@ test('a country is open when the owner opened it, else when the list names it', 
 });
 test('every part for a country, and the same from the script the generator asks', () => {
   assert.deepEqual(avParts(L, null, 'FR'), { 'transport/taxis': true, 'transport/trains': false });
-  const all = avParts(list, null, 'ES'); assert.equal(Object.keys(all).length, list.modules.reduce((n, m) => n + m.parts.length, 0)); assert.ok(Object.values(all).every(Boolean));
+  const all = avParts(list, null, 'ES'); assert.equal(Object.keys(all).length, list.modules.reduce((n, m) => n + m.parts.length, 0)); assert.ok(Object.entries(all).every(([k, on]) => on === !avNowhere(avPart(list, k))));   // every part in Spain, but those on in no country yet
   const r = spawnSync('node', [resolve(ROOT, 'engine/scripts/available-of.mjs')], { input: JSON.stringify({ country: 'FR', launch: { countries: [{ country: 'FR', state: 'open' }], switches: [{ module: 'transport', part: 'apps', country: 'FR', is_on: true }] } }), encoding: 'utf8' });
   const o = JSON.parse(r.stdout);
   assert.equal(o.country, 'FR'); assert.equal(o.open, true); assert.equal(o.parts['transport/apps'], true); assert.equal(o.parts['transport/trains'], false); assert.equal(o.parts['transport/taxis'], true);
@@ -84,4 +84,18 @@ test('the modules page uses the rule itself, not a copy of its own', () => {
   assert.equal(copy, src.replace(/^export /gm, ''));
   const js = readFileSync(resolve(PAGE, 'console.js'), 'utf8');
   assert.ok(/avPartSet\(/.test(js) && /avCountryState\(/.test(js) && !/where === 'any'/.test(js));
+});
+// A part on in no country yet (where: [], 8 Dec 2026: Eat and drink's food delivery apps): off everywhere, also for a
+// house whose country is not known, until the owner switches it on in a country he launched.
+test('a part on in no country: off everywhere until the owner switches it on in a launched country', () => {
+  const N = { countries: ['ES'], modules: [{ id: 'restaurants', parts: [{ id: 'own', where: 'any' }, { id: 'delivery', where: [] }] }] };
+  assert.equal(avPartOn(N, null, 'restaurants/delivery', 'ES'), false);
+  assert.equal(avPartOn(N, null, 'restaurants/delivery', ''), false);
+  assert.equal(avPartOn(N, null, 'restaurants/own', ''), true);
+  const on = { countries: [{ country: 'ES', state: 'open' }], switches: [{ module: 'restaurants', part: 'delivery', country: 'ES', is_on: true }] };
+  assert.equal(avPartOn(N, on, 'restaurants/delivery', 'ES'), true);
+  assert.equal(avPartOn(N, on, 'restaurants/delivery', 'FR'), false);
+  assert.equal(avPartOn(N, { ...on, countries: [{ country: 'ES', state: 'preparing' }] }, 'restaurants/delivery', 'ES'), false);
+  assert.deepEqual(checkList({ countries: ['ES'], modules: [{ id: 'x', name: 'X', parts: [{ id: 'p', name: 'P', where: [], why: 'w', needs: 'n' }] }] }), []);
+  assert.equal(avPart(list, 'restaurants/delivery').where.length, 0);   // the real list: on in no country today
 });

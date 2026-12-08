@@ -379,7 +379,8 @@ _cc = str(A.get('country') or '') if A.get('_countryAt') == '%.3f,%.3f' % (args.
 if not re.match(r'^[A-Z]{2}\Z', _cc): _cc = country_of(args.lat, args.lng)
 # What is on for that country (the launch desk: engine/src/modules/available.js through engine/scripts/available-of.mjs).
 # The worker hands the owner's word and the country it worked with in launch.json, beside host.json; with no such file
-# the code's list alone decides. part_on() is True whenever anything is not known: nothing is cut unless we are sure.
+# the code's list alone decides. part_on() is True whenever anything is not known: nothing is cut unless we are sure,
+# except a part the list puts in no country yet (available.js avNowhere: Eat and drink's food delivery apps).
 _launch = None
 if (S / 'launch.json').exists():
     try:
@@ -389,8 +390,8 @@ if (S / 'launch.json').exists():
 def parts_of(cc, launch):
     import shutil, subprocess
     node, script = shutil.which('node'), ROOT / 'engine/scripts/available-of.mjs'
-    if not node or not cc: return {}
-    try: r = subprocess.run([node, str(script)], input=json.dumps({'country': cc, 'launch': launch}), capture_output=True, text=True, timeout=60)
+    if not node: return {}   # no country: asked all the same, so that a part on in no country (empty where) stays off
+    try: r = subprocess.run([node, str(script)], input=json.dumps({'country': cc or '', 'launch': launch}), capture_output=True, text=True, timeout=60)
     except Exception as e: print('available-of: not run:', e, file=sys.stderr); return {}
     try: p = json.loads(r.stdout or '{}').get('parts')
     except Exception: p = None
@@ -701,15 +702,18 @@ for s in stations:
 taxis += found_taxis   # the directory's, after the typed one (taxis_of, above)
 # The ride apps (engine/src/modules/transport/apps.js through engine/scripts/apps-of.mjs): answers.apps (the ids the host
 # approved) when present, even empty, else the ones found near the house (answers._appsFound), by themselves.
-def found_apps():
+# The food delivery apps of Eat and drink (engine/src/modules/places/delivery.js, the same script with kind "delivery"):
+# answers.delivery (the ids the host approved) when present, even empty, else answers._deliveryFound, by themselves.
+def found_apps(kind='rides'):
     import shutil, subprocess, datetime
     node, script = shutil.which('node'), ROOT / 'engine/scripts/apps-of.mjs'
-    approved = A.get('apps') if isinstance(A.get('apps'), list) else None
-    found = A.get('_appsFound') if isinstance(A.get('_appsFound'), list) else []
+    own, fk, what = ('delivery', '_deliveryFound', 'delivery apps') if kind == 'delivery' else ('apps', '_appsFound', 'ride apps')
+    approved = A.get(own) if isinstance(A.get(own), list) else None
+    found = A.get(fk) if isinstance(A.get(fk), list) else []
     if not node or (approved is None and not found): return []
-    try: r = subprocess.run([node, str(script)], input=json.dumps({'approved': approved, 'found': found, 'at': datetime.date.today().isoformat()}), capture_output=True, text=True, timeout=60)
-    except Exception as e: print(f'generate-site: {script.relative_to(ROOT)} could not be run: {e}: no ride apps', file=sys.stderr); return []
-    if r.returncode != 0: print(f'generate-site: {script.relative_to(ROOT)} failed: {(r.stderr or r.stdout).strip()}: no ride apps', file=sys.stderr); return []
+    try: r = subprocess.run([node, str(script)], input=json.dumps({**({'kind': kind} if kind != 'rides' else {}), 'approved': approved, 'found': found, 'at': datetime.date.today().isoformat()}), capture_output=True, text=True, timeout=60)
+    except Exception as e: print(f'generate-site: {script.relative_to(ROOT)} could not be run: {e}: no {what}', file=sys.stderr); return []
+    if r.returncode != 0: print(f'generate-site: {script.relative_to(ROOT)} failed: {(r.stderr or r.stdout).strip()}: no {what}', file=sys.stderr); return []
     return json.loads(r.stdout).get('apps') or []
 apps = found_apps() if part_on('transport/apps') else []
 (SITE / 'content/quick.json').write_text(json.dumps({'items': quick}, ensure_ascii=False, indent=1))
@@ -892,13 +896,17 @@ def with_pick(twin, it):
     return out
 DESC_DOC = ' description: the host\'s comment, else (no comment, and for Things to do no description of the research) the place\'s one line from its own site, in the guide\'s languages, with filled.from.description = "site" (the editor shows it as a suggestion to check).'
 UNNAMED_DOC = ' unnamed: places the host picked or kept whose name nobody has given yet (no words of theirs, none in our directory): never shown to guests; the editor asks the host to name each one, which moves it into items.'
-def write_host_places(rows, file):
+DELIVERY_DOC = ' delivery (Eat and drink only, optional): [{id, name, link, src: {from: search, at}}] the food delivery apps the host approved (answers.delivery) or, when the host never chose, those found delivering near the house (answers._deliveryFound), only where the launch desk\'s part restaurants/delivery is on; the guide shows them at the head of the page (engine/src/modules/places/delivery.js).'
+def write_host_places(rows, file, delivery=None):
     waiting = []
-    doc = {'_doc': "The host's own list, written by generate-site.py. No researched places are added here. season: {from, to} as MM-DD, a place open only part of the year with no hours of ours (no schedule)." + DESC_DOC + UNNAMED_DOC + LOOK_DOC, 'items': host_items(rows, unnamed=waiting)}
+    doc = {'_doc': "The host's own list, written by generate-site.py. No researched places are added here. season: {from, to} as MM-DD, a place open only part of the year with no hours of ours (no schedule)." + DESC_DOC + UNNAMED_DOC + LOOK_DOC + (DELIVERY_DOC if delivery else ''), 'items': host_items(rows, unnamed=waiting)}
     if waiting: doc['unnamed'] = waiting
+    if delivery: doc['delivery'] = delivery
     (SITE / f'content/{file}.json').write_text(json.dumps(doc, ensure_ascii=False, indent=1))
 fav, night = host_list('favEat'), host_list('favNight')
-if fav: write_host_places(fav, 'restaurants')
+# The food delivery apps go with the host's list into its file (a guide with no place of the host's has no Eat and drink:
+# none written, the editor's switches add them). On in no country today (available.json): nothing written.
+if fav: write_host_places(fav, 'restaurants', found_apps('delivery') if part_on('restaurants/delivery') else None)
 if night: write_host_places(night, 'nightlife')
 # Things to do: only what the host chose, the cards they kept in the swipe game and the places they added (Yohann, 30 Oct
 # 2026: nothing goes in that the host has not seen). A place the research found too keeps its description, with the host's

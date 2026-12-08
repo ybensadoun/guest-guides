@@ -3,7 +3,7 @@
 import { t, tx, locale } from '../../i18n.js';
 import { QUICK } from '../../content.js';
 import { gSearch, gDir } from '../../geo.js';
-import { esc, ICON, itemIcon, PHONE, WEB, tel } from '../../ui.js';
+import { esc, ICON, itemIcon, PHONE, WEB, tel, optRow } from '../../ui.js';
 import { overviewMap } from '../map/index.js';
 import { icon as quickIcon } from '../highlights/index.js';
 import { page as textPage } from '../info/index.js';
@@ -23,9 +23,7 @@ export function page(V, sec) {
 // From the Getting around section (content/transport.json) or, in older guides, a Home tile with "trains" (plan.js
 // transportOf).
 export function renderTransport(V, g, icons) {
-  const row = (dot, cc, title, sub, right, body, extra = '') => `<details class="mrow" style="--cc:${cc}"><summary><span class="dot">${dot}</span>
-    <span class="nm">${esc(title)}${extra}${sub.map(x => `<small>${esc(x)}</small>`).join('')}</span><span class="rt">${right}<span class="chev" aria-hidden="true"></span></span></summary>
-    <div class="mbody">${body}</div></details>`;
+  const row = optRow;   // engine/src/ui.js: shared with Eat and drink's delivery apps
   const taxis = (g.taxis || []).map(x => row(icons({ id: 'taxi' }), 'var(--tone-taxi)', tx(x.name), [tx(x.sub || '')].filter(Boolean), x.always ? `<span class="st open">${esc(t('open24'))}</span>` : '',
     `${x.what ? `<div class="note">${esc(tx(x.what))}</div>` : ''}
      <div class="actions">${x.phone ? `<a class="btn primary" href="${tel(x.phone)}">${PHONE}${esc(t('callNow'))} ${esc(x.phone)}</a>` : ''}
