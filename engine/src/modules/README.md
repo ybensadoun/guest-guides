@@ -215,6 +215,14 @@ Nothing in the engine changed for the maker to write them: the rules are which o
 4. Ca La Kimberly's `noneDay` and `stayWhere` are drawn by no code of the engine (the markets' empty day is `mkNoneDay`,
    the house guide's line is `houseGuideLead`): guests never see them, so the maker offers no field for them.
 Code: `onboarding-site/src/editor.js` (`olHTML`, `olEdit`); checked by the group `own-lines` of `onboarding-site/test/check.mjs`.
+5. A section's name (8 Dec 2026) is the engine's word of its row's `labelKey`, wherever guests read it: Home's tile
+   (`views/home.js`, unless the widget gives its own label: Emergencies' short `emergencyTile`, `contacts/plan.js`
+   `tileLabelKey`; markets' `t('markets')`, the same key), the page's title (`views/section.js` `sectionFrame`,
+   `transport/page.js`, `markets/page.js` and `garbage/page.js` by the same key), the header once the title scrolls away
+   (`main.js` `syncTitle`) and a house guide part's button to it (`info/page.js`). A guide's i18n renames it everywhere at
+   once. The host renames it in Guide sections, one language at a time (`onboarding-site/README.md`, "A section's name for
+   guests"). Not the section's name: the map's tabs (`mapEat`, `mapDo`...), What's on's links (`allMarkets`, `allEvents`),
+   the browser tab and a shared link (the guide's own name).
 
 ## Not built yet
 

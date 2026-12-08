@@ -127,7 +127,9 @@ ENG_ICONS+=_re.sub(r'\bGUIDE_ICON\.','ENG_GUIDE_ICON.',_re.sub(r'\bGI\(','ENG_P(
 import json as _jsn
 _ES=__import__('os').path.join(__import__('os').path.dirname(__file__),'..','..','engine','src')
 _eng=lambda n: {k: v for k, v in _jsn.load(open(__import__('os').path.join(_ES, n), encoding='utf-8')).items() if not k.startswith('_')}
-_ENGW=_re.compile(r'^(theHouse|garbage|houseGuide|emergency|gettingAround|markets|barsRestaurants|whatToDo|events|nightlife|directions|g_[a-z]+|t_(dogs|veggie|glutenfree|terrace|seaview|kidsfun|free|rainy|fruitveg|food|cheese|deli|clothes|plants|home|secondhand|toys|meat|fish|shoes|tapas|crafts|antiques|books)|f_(book|check|holidays|octmay|older|closest|tiny)|cat_[a-z]+|nth(\d|Last)?|stalls|sm_\w+|ff_(menuDia|tasting)|perPerson)$')   # markets: kinds, what they sell, their marks, the week of the month, stalls
+# The words a section's row names its guest name with (labelKey, engine/scripts/generate-site.py SEC): one list, read here twice.
+_SECW='theHouse|garbage|houseGuide|emergency|gettingAround|markets|barsRestaurants|whatToDo|events|nightlife'
+_ENGW=_re.compile(r'^('+_SECW+r'|directions|g_[a-z]+|t_(dogs|veggie|glutenfree|terrace|seaview|kidsfun|free|rainy|fruitveg|food|cheese|deli|clothes|plants|home|secondhand|toys|meat|fish|shoes|tapas|crafts|antiques|books)|f_(book|check|holidays|octmay|older|closest|tiny)|cat_[a-z]+|nth(\d|Last)?|stalls|sm_\w+|ff_(menuDia|tasting)|perPerson)$')   # markets: kinds, what they sell, their marks, the week of the month, stalls
 ENG_DATA=('const ENG_KINDS = '+_jsn.dumps(_eng('kinds.json'),ensure_ascii=False,separators=(',',':'))+';\n'
   +'const ENG_GROUPS = '+_jsn.dumps(_eng('groups.json'),ensure_ascii=False,separators=(',',':'))+';\n'
   +'const CONTACTS_MIN = '+_jsn.dumps(_eng('modules/contacts/minimum.json'),ensure_ascii=False,separators=(',',':'))+';\n'   # Emergencies with no research: 112 and the Health group (editor.js cmContactsEnsure), the generator's own file
@@ -194,8 +196,9 @@ ENG_DATA+=('const FR = (() => {\n'+_re.sub(r'(?m)^export ','',_fsrc)
 # wide where guests will see it wide and says why. One rule, never a second copy: HLFIT.
 _hsrc=open(__import__('os').path.join(_MD,'highlights','fit.js'),encoding='utf-8').read()
 assert not _re.search(r'(?m)^import ',_hsrc),'engine/src/modules/highlights/fit.js: an import the maker does not paste'
-assert 'export const longForHalf' in _hsrc,'engine/src/modules/highlights/fit.js: longForHalf not found'
-ENG_DATA+='const HLFIT = (() => {\n'+_re.sub(r'(?m)^export ','',_hsrc)+'\nreturn { longForHalf };\n})();\n'
+assert 'export const longForHalf' in _hsrc and 'export const widest' in _hsrc,'engine/src/modules/highlights/fit.js: longForHalf or widest not found'
+# widest too (8 Dec 2026): the widest word of a section's name the host gives it (editor.js snCheck, Guide sections).
+ENG_DATA+='const HLFIT = (() => {\n'+_re.sub(r'(?m)^export ','',_hsrc)+'\nreturn { longForHalf, widest };\n})();\n'
 # A card's icons and the icon a card takes (engine/src/modules/highlights/icons.js QI and qsvg, plan.js iconKey): the
 # step Home page draws a card's icon and offers the cards' own icons to pick, as the guide draws them. One drawing, one rule,
 # never a second copy: ENG_QI.svg(key), ENG_QI.key(card), ENG_QI.QI.
@@ -270,6 +273,10 @@ ENG_DATA+='const CG_W = '+_jsn.dumps({l: {k: v for k, v in _eng('i18n/'+l+'.json
 # guests see while the host writes none, the placeholder of the editor's field (editor.js olHTML).
 _OLW=_re.compile(r'^(\w+Lead|mapLabel)$')
 ENG_DATA+='const OL_W = '+_jsn.dumps({l: {k: v for k, v in _eng('i18n/'+l+'.json').items() if _OLW.match(k)} for l in ('en','es','fr','ca','de','nl')},ensure_ascii=False,separators=(',',':'))+';\n'
+# A section's name for guests (8 Dec 2026, Guide sections' Rename, editor.js snHTML): the engine's name of each section, and
+# the short one its Home tile takes when the engine has one (<labelKey>Tile: Emergencies), in the six languages of a guide.
+_SNW=_re.compile(r'^('+_SECW+r')(Tile)?$')
+ENG_DATA+='const SN_W = '+_jsn.dumps({l: {k: v for k, v in _eng('i18n/'+l+'.json').items() if _SNW.match(k)} for l in ('en','es','fr','ca','de','nl')},ensure_ascii=False,separators=(',',':'))+';\n'
 # Public transport stops (engine/src/modules/transport/stops.js): the editor's "Near your house" and its search. Its one
 # import is pick.js, pasted above.
 _ssrc=open(__import__('os').path.join(_MD,'transport','stops.js'),encoding='utf-8').read()

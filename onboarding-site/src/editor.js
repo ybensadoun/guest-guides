@@ -3,7 +3,7 @@
    (groups, tiles, rail, bottom bar), but each step shows and changes the guide's own content and look.
    Changes save as a draft (guides.draft) that guests never see: Preview shows it to the host, "Publish changes"
    makes it live. Plan and rules: docs/plan-single-editor.md */
-const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false, olOpen: new Set(), hpOpen: false, hpSay: '', plOpen: new Set(), hrAdd: false };
+const CM = { on: false, fd: false, g: null, live: null, lang: 'en', timer: null, marks: null, saving: null, again: false, open: new Set(), chg: new Set(), kpick: new Set(), kq: new Map(), kidsHand: new Set(), rubHouse: new Set(), rubAdd: false, hgAdd: false, cgAdd: false, olOpen: new Set(), snOpen: null, hpOpen: false, hpSay: '', plOpen: new Set(), hrAdd: false };
 const ED_LANGS = { en: 'English', es: 'Español', fr: 'Français', ca: 'Català', de: 'Deutsch', nl: 'Nederlands' };
 const ED_DAYS = [['mon', 'Mo'], ['tue', 'Tu'], ['wed', 'We'], ['thu', 'Th'], ['fri', 'Fr'], ['sat', 'Sa'], ['sun', 'Su']];
 const ED_FONTS = [['jost', 'Jost'], ['inter', 'Inter'], ['cormorant-garamond', 'Cormorant Garamond'], ['dm-sans', 'DM Sans'], ['dm-serif-display', 'DM Serif Display', [400]], ['fraunces', 'Fraunces'], ['geist', 'Geist'], ['instrument-serif', 'Instrument Serif', [400]], ['nunito', 'Nunito'], ['outfit', 'Outfit'], ['space-grotesk', 'Space Grotesk'], ['bricolage-grotesque', 'Bricolage Grotesque']];
@@ -51,7 +51,8 @@ const CSTEPS = [
   { id: 'look', group: 'basics', title: 'The look', sub: 'Logo, cover, colours', icon: 'eye', tc: 'var(--tomato)', sh: 'var(--ink)', shape: 'tri',
     lead: 'Three steps: your logo, the cover picture and the colours. Preview shows the result before guests see it.',
     paths: ['theme', 'content/site/theme', 'content/site/logo', 'content/site/icons', 'content/files/house/cover', 'content/files/house/photo', 'content/files/house/photoPos'], body: c => cmLook(c) },
-  { id: 'sections', group: 'basics', title: 'Guide sections', sub: 'What goes in', icon: 'grid', tc: 'var(--ink)', ti: '#fff', sh: 'var(--sky)', shape: 'square',
+  // lang: a section's name for guests is renamed in the language being edited (8 Dec 2026, snHTML).
+  { id: 'sections', group: 'basics', title: 'Guide sections', sub: 'What goes in', icon: 'grid', tc: 'var(--ink)', ti: '#fff', sh: 'var(--sky)', shape: 'square', lang: true,
     lead: 'A section you switch off disappears from the guide, its page and the map. Its step here goes too, until you switch it back on.',
     paths: ['content/site/modules'], body: c => cmSections(c) },
   { id: 'housepage', group: 'house', sec: 'house', when: c => !!(c.files || {})['house-page'], title: 'The house page', sub: 'Photos, rooms, amenities', icon: 'cam', tc: 'var(--sky)', ti: '#fff', sh: 'var(--sun)', shape: 'quarter', lang: true,
@@ -1028,7 +1029,58 @@ function cmSections(c) {
   const night = ids.includes('nightlife'); if (!night) ids.splice(ids.includes('todo') ? ids.indexOf('todo') + 1 : ids.length, 0, 'nightlife');   // Nightlife: optional, off until switched on
   if (!ids.includes('map')) ids.push('map');
   const m = (c.site || {}).modules || {}, onNow = id => id === 'nightlife' && !night ? m[id] === true : m[id] !== false;
-  return `<div class="mods">${ids.map(id => { const [n, d] = ED_SEC[id] || [id, '']; return `<label class="mod"><input type="checkbox" data-cmod="${esc(id)}"${onNow(id) ? ' checked' : ''}><div class="box"><span class="tick" aria-hidden="true">✓</span><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div></label>`; }).join('')}</div>`;
+  return `<div class="mods">${ids.map(id => { const [n, d] = ED_SEC[id] || [id, ''], box = `<label class="mod"><input type="checkbox" data-cmod="${esc(id)}"${onNow(id) ? ' checked' : ''}><div class="box"><span class="tick" aria-hidden="true">✓</span><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div></label>`, sn = snHTML(c, id, onNow(id));
+    return sn ? `<div class="cm-mod${CM.snOpen === id ? ' open' : ''}">${box}${sn}</div>` : box; }).join('')}</div>`;
+}
+/* --- A section's name for guests (8 Dec 2026, the backlog's "Rename a section for guests": "so a host can call Attractions
+   'Beaches and coves' if they like"). A section's name is the engine's word of its row's labelKey (views/home.js the tile,
+   views/section.js the page's title, transport/page.js, a house guide part's button, the header once the title scrolls
+   away), which a guide's own i18n overrides (content.i18n.<lang>.<key>, engine/src/i18n.js): the host's name goes there, so
+   the engine needs nothing new. With it, the short word Home's tile takes when the engine has one (<labelKey>Tile:
+   Emergencies, contacts/plan.js tileLabelKey), so tile and page say the same.
+   - Where: each row of Guide sections that is on and has a guest name, a quiet "Rename" under it; it opens one field in the
+     row (no dialog), holding the name guests see in the language being edited. Saved by Enter or by leaving the field.
+   - One language at a time: only the language being edited gets the name; the others keep the engine's until the host
+     switches the language above and renames there too (unlike edEdit's texts, which follow into languages with the same
+     words: a section's usual name differs in every language). Empty, or the usual name typed again: the key goes (never an
+     empty string saved), as does "Use the usual name".
+   - Limits, so that nothing overlaps on a guest's phone: at most 24 characters (maxlength, spaces collapsed, trimmed; an
+     input holds no line break); and each word no wider than a half tile's title line at 360 px in the widest colour world:
+     126 px at 19.5 px, measured in the built guide on 8 Dec 2026 in the six worlds, the widest world's letters up to 21.3
+     px for each em of highlights/fit.js's widths (HLFIT.widest, Jost's): 126 / 21.5 = 5.86 em, about ten letters. A word
+     wider is refused with a line that says so, and nothing is saved.
+   - Not in a first draft (CM.fd): its finishing merge gives every language a key one language holds (worker/finish-merge.mjs).
+   - The maker's own names stay the maker's (rail, step titles, the board); the row says the guest name when it is the host's.
+   Rules: onboarding-site/README.md, "A section's name for guests". --- */
+const SN_MAX = 24, SN_EM = 126 / 21.5;
+const snKeys = r => r && r.labelKey && SN_W.en[r.labelKey] ? [r.labelKey, ...(SN_W.en[r.labelKey + 'Tile'] ? [r.labelKey + 'Tile'] : [])] : [];
+const snUsual = (k, l) => (SN_W[l] || {})[k] || SN_W.en[k] || '';
+const snOwn = (k, l) => { const x = ((edC().i18n || {})[l] || {})[k]; return typeof x === 'string' && x.trim() ? x : ''; };
+const snNorm = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, SN_MAX).trim();
+const snWide = v => HLFIT.widest(v) > SN_EM;
+const snPaths = () => ((((edC().files || {}).sections || {}).sections) || []).flatMap(r => snKeys(r)).flatMap(k => Object.keys(ED_LANGS).map(l => `content/i18n/${l}/${k}`));
+function snHTML(c, id, on) {
+  const keys = snKeys(cmSecRow(c, id)); if (CM.fd || !on || !keys.length) return '';
+  const k = keys[0], own = snOwn(k, CM.lang), fid = 'c_sn_' + id;
+  if (CM.snOpen !== id) return `<div class="cm-sn">${own ? `<span class="cm-snnow"><span>Guests see</span> <b translate="no">${esc(own)}</b></span>` : ''}<button class="cm-snb" type="button" data-snopen="${esc(id)}">Rename</button></div>`;
+  return `<div class="cm-sn open"><div class="f full"><label for="${fid}">Name on the guide</label><input type="text" id="${fid}" data-sn="${esc(id)}" value="${esc(own || snUsual(k, CM.lang))}" maxlength="${SN_MAX}" translate="no" autocomplete="off" enterkeyhint="done">
+    <p class="hint err cm-snerr" role="alert"${snWide(own) ? '' : ' hidden'}>A word this long does not fit on guests’ phones. Use a shorter word.</p>${edLangs().length > 1 ? '<p class="hint">Other languages keep their usual name. Switch the language above to rename them too.</p>' : ''}</div>
+    ${own ? `<button class="cm-snb" type="button" data-snusual="${esc(id)}">Use the usual name</button>` : ''}</div>`;
+}
+// The name typed, in the language being edited, into the guide's i18n: every key of the section, or none of them.
+function snSet(keys, v) {
+  const l = CM.lang, usual = !v || v === snUsual(keys[0], l), C = edC();
+  if (usual) { const o = (C.i18n || {})[l]; if (!o || !keys.some(k => k in o)) return; for (const k of keys) delete o[k]; if (!Object.keys(o).length) delete C.i18n[l]; }
+  else { const I = C.i18n = C.i18n || {}, o = I[l] = I[l] || {}; if (keys.every(k => o[k] === v)) return; for (const k of keys) o[k] = v; }
+  cmQueue();
+}
+// Typing: only says whether a word is too wide (nothing saved until Enter or leaving the field).
+const snType = t => { const e = t.parentElement.querySelector('.cm-snerr'); if (e) e.hidden = !snWide(snNorm(t.value)); };
+function snSave(t, close) {
+  const id = t.dataset.sn, keys = snKeys(cmSecRow(edC(), id)); if (!keys.length) return;
+  const v = snNorm(t.value); snType(t); if (snWide(v)) return;   // refused: the line says why, the guide keeps its name
+  t.value = v || snUsual(keys[0], CM.lang); snSet(keys, v);
+  if (close) { CM.snOpen = null; render(); const b = document.querySelector(`[data-snopen="${CSS.escape(id)}"]`); if (b) b.focus(); }
 }
 /* --- The guide's own lines (3 Dec 2026, the audit's gap 5, Yohann: "Move to the gaps"): a guide's i18n may hold its own
    words for a few of the engine's lines (content.i18n.<lang>.<key>, over engine/src/i18n, as engine/src/i18n.js reads them).
@@ -1048,7 +1100,7 @@ function olKeyOf(m) {
   const r = m.sec && cmSecRow(edC(), m.sec);
   return r && OL_KINDS.has(r.kind) && r.labelKey ? r.labelKey + 'Lead' : '';
 }
-const cmPathsOf = m => { const k = olKeyOf(m); return k ? [...m.paths, ...Object.keys(ED_LANGS).map(l => `content/i18n/${l}/${k}`)] : m.paths; };
+const cmPathsOf = m => { const k = olKeyOf(m); return m.id === 'sections' ? [...m.paths, ...snPaths()] : k ? [...m.paths, ...Object.keys(ED_LANGS).map(l => `content/i18n/${l}/${k}`)] : m.paths; };   // Guide sections: the names given to sections (snHTML)
 const olOwn = (k, l) => { const x = ((edC().i18n || {})[l] || {})[k]; return typeof x === 'string' ? x : ''; };
 const olEng = k => ((OL_W[CM.lang] || {})[k]) || OL_W.en[k] || '';
 function olHTML(m) {
@@ -2855,15 +2907,16 @@ function cmTile(m) {
 // the host's changes are in the row's draft); nothing says Live or Published, since nothing is or can be yet.
 const cmPillText = (ch, m) => ch ? 'Changed' : m && cmNeeds(m) ? 'Needs you' : CM.fd ? 'Not finished yet' : cmLive() ? 'Live' : 'Not published yet';
 const cmFootText = () => CM.fd ? 'Changes save as you type. Only you can see your guide until it is finished.' : cmDirty() ? 'Saved as a draft. Guests see it once you publish.' : 'Changes save as you type, as a draft only you see until you publish.';
-function cmLangBar(langs) {
+// hint: false in Guide sections, where a name is given to one language only (snHTML says so under its field).
+function cmLangBar(langs, hint = true) {
   return `<div class="cm-langbar"><div class="cm-lang"><label for="c_lang">You are editing in</label><select id="c_lang" data-cmlang translate="no">${langs.map(l => `<option value="${l}"${CM.lang === l ? ' selected' : ''}>${ED_LANGS[l]}</option>`).join('')}</select></div>
-    <p class="hint cm-langhint">A text you change here changes in the other languages too while they still had the same words. Translated texts stay as they are.</p></div>`;
+    ${hint ? '<p class="hint cm-langhint">A text you change here changes in the other languages too while they still had the same words. Translated texts stay as they are.</p>' : ''}</div>`;
 }
 function cmStepHTML(m) {
   const ch = cmChanged(m), langs = edLangs();
   return `<div class="split has-phone">${railHTML(m.id)}<div class="col">
     <section class="mhead" style="${tileVars(m)}"><div class="row1"><span class="pill ${ch ? 'chk' : cmNeeds(m) ? 'new' : 'done'}" id="cmPill">${esc(cmPillText(ch, m))}</span></div><h1>${esc(m.title)}</h1><p>${esc(m.lead)}</p></section>
-    <section class="card">${m.lang && langs.length > 1 ? cmLangBar(langs) : ''}<div class="edz">${m.id === 'guide' ? m.body(edC()) + olHTML(m) + hpHTML() : olHTML(m) + m.body(edC())}</div>
+    <section class="card">${m.lang && langs.length > 1 && !(m.id === 'sections' && CM.fd) ? cmLangBar(langs, m.id !== 'sections') : ''}<div class="edz">${m.id === 'guide' ? m.body(edC()) + olHTML(m) + hpHTML() : olHTML(m) + m.body(edC())}</div>
       <div class="foot"><p class="todo" id="cmFoot">${esc(cmFootText())}</p><div class="row"><a class="btn small" href="${esc(cmPreviewUrl())}" target="_blank" rel="noopener" data-cpreview>${I.eye}Preview</a><a class="btn small primary" href="#publish" id="cmGoPub"${cmDirty() && !CM.fd ? '' : ' hidden'}>Review and publish</a></div></div></section></div>${cmPhoneHTML(m.id)}</div>`;
 }
 function cmPublishHTML() {
@@ -3285,6 +3338,7 @@ document.addEventListener('input', e => {
   if (t.dataset.fdk) return fdKnownInput(t);   // a first draft: arrival or local tips, into the house guide and the answers
   if (t.dataset.fdplace) return fdPlaceInput(t);
   if (t.dataset.ol) return olEdit(t);
+  if (t.dataset.sn) return snType(t);   // a section's name for guests: saved by Enter or leaving the field (snSave)
   if (t.dataset.cwiki) return plWiki(t);   // a place's page to read more: written only as a web address   // a guide's own line (olHTML)   // a first draft: the town or the region
   if (t.dataset.cprice) return plPrice(t);
   if (t.dataset.ckq !== undefined) return kFilter(t);   // a kind grid's search: filters in place, nothing saved, no redraw
@@ -3303,6 +3357,7 @@ document.addEventListener('change', e => {
   // A first draft: the builder's own handlers wrote the answers (runtime.js, start.js); the draft follows once they are done.
   if (CM.fd && t.dataset.howtip !== undefined) { const id = t.dataset.howtip, on = t.checked; return setTimeout(() => fdTipSync(id, on)); }
   if (CM.fd && (t.dataset.radio === 'radius' || t.dataset.multi === 'interests' || t.dataset.multi === 'guests')) return setTimeout(fdAreaApply);
+  if (t.dataset.sn) return snSave(t, false);   // a section's name for guests, the field left (snHTML)
   if (t.dataset.lmove) { if (t.value !== '') hgMoveLine(t.dataset.lmove, t.value); return; }   // a house guide line moved to another part
   if (t.dataset.cseas) return plSeasonSet(t);
   if (t.dataset.cweek) { const r = edGet(edC(), edPath(t.dataset.cweek)); if (!r) return; if (+t.value) r.week_of_month = +t.value; else delete r.week_of_month; return cmQueue(); }   // a market's "Which weeks"
@@ -3327,7 +3382,8 @@ document.addEventListener('change', e => {
 addEventListener('porta-lang', () => { if (CM.on) render(); });   // kinds, marks, days and months are written in the maker's language
 document.addEventListener('toggle', e => { const d = e.target; if (CM.on && d.matches && d.matches('details.cmi,details.cm-more[data-open]')) d.open ? CM.open.add(d.dataset.open) : CM.open.delete(d.dataset.open); }, true);
 document.addEventListener('keydown', e => { if (CM.on && e.key === 'Enter' && e.target && /^c_stopq_(train|bus)$/.test(e.target.id)) { e.preventDefault(); cmStopAdd(document.querySelector(`[data-stopadd="${e.target.id.slice(8)}"]`)); }
-  if (CM.on && e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.pfweb) { e.preventDefault(); e.target.blur(); } });   // the pasted website: Enter reads it
+  if (CM.on && e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.pfweb) { e.preventDefault(); e.target.blur(); }
+  if (CM.on && e.target && e.target.dataset && e.target.dataset.sn && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); if (e.key === 'Enter') return snSave(e.target, true); const id = e.target.dataset.sn; CM.snOpen = null; render(); const b = document.querySelector(`[data-snopen="${CSS.escape(id)}"]`); if (b) b.focus(); } });   // a section's name: Enter saves, Escape closes unsaved   // the pasted website: Enter reads it
 document.addEventListener('click', e => {
   if (!CM.on) return;
   const t = e.target.closest && e.target.closest('button,a[data-cpreview]'); if (!t) return;
@@ -3401,6 +3457,8 @@ document.addEventListener('click', e => {
   if (d.qfirst) { qfFirst(d.qfirst, d.sec); return done(); }   // a card shown first in a list (cTile)
   if (d.hpadd) { CM.hpOpen = true; render(); const x = document.getElementById('l_hp'); if (x) x.focus(); return; }   // the house's point: its map (hpHTML)
   if (d.hpback) return hpBack();
+  if (d.snopen) { CM.snOpen = d.snopen; render(); const x = document.getElementById('c_sn_' + d.snopen); if (x) { x.focus(); x.select(); } return; }   // a section's name for guests: its field (snHTML)
+  if (d.snusual) { const id = d.snusual; snSet(snKeys(cmSecRow(edC(), id)), ''); CM.snOpen = null; render(); const b = document.querySelector(`[data-snopen="${CSS.escape(id)}"]`); if (b) b.focus(); return; }
   if (d.oladd) { CM.olOpen.add(d.oladd); render(); const x = document.getElementById('c_ol_' + d.oladd); if (x) x.focus(); return; }   // a guide's own line: its field, ready to type (olHTML)
   if (d.pladd) { CM.plOpen.add(`${d.pladd}/${d.k}`); render(); const x = document.getElementById(cmId(`${d.pladd}/${d.k}`)); if (x) x.focus(); return; }   // a place's optional field (plForm, PL_MORE)
   if (d.qfadd) { const it = edGet(edC(), edPath(d.qfadd)), m = QF_MORE.find(x => x[0] === d.k); if (it && m && !(d.k in it)) { it[d.k] = m[2](); done(); const x = document.getElementById(cmId(d.qfadd + '/' + (d.k === 'alt' ? 'alt/0/name' : d.k))); if (x) x.focus(); } return; }   // an optional field of a card (cTile)
@@ -3597,6 +3655,18 @@ function cmInit() {
    select, so the block is no taller than the select */
 .cm-langbar{display:flex;flex-direction:column;gap:6px;padding-bottom:18px;border-bottom:1.5px solid var(--line)}
 .cm-langbar .cm-langhint{margin:0}
+/* Guide sections: a section's name for guests under its row (8 Dec 2026, snHTML). Quiet: a text button, 44 px tall to tap;
+   open, the row takes the whole width so the field and its lines are not squeezed into a column */
+.cm-mod{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cm-mod>.mod{flex:1}
+.cm-mod.open{grid-column:1/-1}
+.cm-sn{display:flex;align-items:center;gap:0 10px;flex-wrap:wrap;padding:0 2px 0 14px}
+.cm-sn.open{flex-direction:column;align-items:stretch;gap:4px;padding:8px 0 0}
+.cm-snnow{flex:1 1 150px;min-width:0;font-size:13.5px;line-height:1.35;color:var(--muted);padding:6px 0}
+.cm-snnow b{color:var(--ink);font-weight:600}
+.cm-snb{min-height:44px;margin-left:auto;padding:0 6px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cm-sn.open .cm-snb{align-self:flex-start;margin-left:0;padding:0 6px 0 0}
+.cm-sn .hint{margin:0}
 @media (min-width:900px){.cm-langbar{flex-direction:row;align-items:center;gap:20px;padding-bottom:14px}.cm-langbar .cm-lang{flex:none;flex-wrap:nowrap}.cm-langbar .cm-lang select{width:140px;flex:none}.cm-langbar .cm-langhint{flex:1;min-width:0;font-size:13px;line-height:1.45}}
 .cm-cover{display:flex;flex-direction:column;gap:10px}
 .cm-cover img{width:100%;max-width:420px;aspect-ratio:16/10;object-fit:cover;border-radius:14px;display:block}

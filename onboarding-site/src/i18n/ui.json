@@ -10419,5 +10419,35 @@
 "ca": "Actualitzada. Publica els canvis quan vulguis.",
 "es": "Actualizada. Publica los cambios cuando quieras.",
 "fr": "C’est à jour. Publiez vos modifications quand vous le souhaitez."
+},
+"Rename": {
+"ca": "Canvia el nom",
+"es": "Cambiar el nombre",
+"fr": "Renommer"
+},
+"Name on the guide": {
+"ca": "Nom a la guia",
+"es": "Nombre en la guía",
+"fr": "Nom dans le guide"
+},
+"Use the usual name": {
+"ca": "Torna al nom habitual",
+"es": "Volver al nombre habitual",
+"fr": "Reprendre le nom habituel"
+},
+"Other languages keep their usual name. Switch the language above to rename them too.": {
+"ca": "Els altres idiomes mantenen el nom habitual. Canvia l’idioma de dalt per canviar-los el nom també.",
+"es": "Los demás idiomas mantienen su nombre habitual. Cambia el idioma de arriba para cambiarles el nombre también.",
+"fr": "Les autres langues gardent leur nom habituel. Changez de langue ci-dessus pour les renommer aussi."
+},
+"A word this long does not fit on guests’ phones. Use a shorter word.": {
+"ca": "Una paraula tan llarga no cap als mòbils dels hostes. Fes servir una paraula més curta.",
+"es": "Una palabra tan larga no cabe en los móviles de los huéspedes. Usa una palabra más corta.",
+"fr": "Un mot aussi long ne tient pas sur le téléphone des voyageurs. Choisissez un mot plus court."
+},
+"Guests see": {
+"ca": "Els hostes veuen",
+"es": "Los huéspedes ven",
+"fr": "Les voyageurs voient"
 }
 }

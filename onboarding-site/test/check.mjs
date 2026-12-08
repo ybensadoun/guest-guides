@@ -255,7 +255,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -5679,6 +5679,136 @@ async function gOwnLines() {
     got.mapLabel = await p.$eval('#mapgl', e => e.getAttribute('aria-label')).catch(() => null);
     ok(`own lines, a guest's pages in de at 360, a guide ${name}: ${name === 'with none' ? 'the engine\'s lines' : 'its own lines'} under the titles and as the map's name`, cmpSame(got, want), JSON.stringify(got));
     ok(`own lines, a guest's pages (${name}): no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+}
+
+// ---- A section's name for guests (8 Dec 2026, the backlog's "Rename a section for guests"; editor.js snHTML, onboarding-site/
+// README.md "A section's name for guests"). Guide sections: each section that is on and has a guest name has a quiet
+// "Rename" (44 px to tap on a phone); it opens one field in the row holding the name guests see in the language being edited;
+// Enter or leaving the field saves exactly that language's key (and the tile's short one, Emergencies) into the draft and
+// nothing else; empty, the usual name typed again or "Use the usual name" takes it out again; at most 24 characters, spaces
+// collapsed; a word too wide for a half tile is refused with a line and nothing saved; another language renamed apart. Nothing
+// overlaps at 1280 and 360 px in en, fr, es, ca. Then a guest's Home and the section's page in the shared viewer at 360 px:
+// the name in the language renamed (a 24-character name on the half tile in de and fr, measured as the UX check measures),
+// the usual name in another. Saves are answered here and kept in memory. Pictures in shots/rename-section/.
+async function gRenameSection() {
+  const SH = join(SHOTS, 'rename-section'); mkdirSync(SH, { recursive: true });
+  const GAPP_DIR = join(ROOT, 'onboarding-site/g-app'), L = ['en', 'es', 'fr', 'ca', 'de', 'nl'];
+  const ENG = Object.fromEntries(L.map(l => [l, JSON.parse(readFileSync(join(ROOT, `engine/src/i18n/${l}.json`), 'utf8'))]));
+  const { measure } = await import(pathToFileURL(join(ROOT, 'engine/scripts/ux-measures.mjs')).href);
+  const base = JSON.parse(JSON.stringify(E)); base.draft = null;
+  const SECS = base.content.files.sections.sections, MODS = (base.content.site || {}).modules || {};
+  // The sections that get a Rename: on, and named by a word of the engine (their row's labelKey).
+  const want = SECS.filter(r => MODS[r.id] !== false && r.labelKey && ENG.en[r.labelKey] && ['theHouse', 'garbage', 'houseGuide', 'emergency', 'gettingAround', 'markets', 'barsRestaurants', 'whatToDo', 'events', 'nightlife'].includes(r.labelKey)).map(r => r.id);
+  const viewerOn = ctx => ctx.route(u => u.host === 'editor.test' && (atGuide(u.pathname) || u.pathname.startsWith('/g-app/')), route => { const u = new URL(route.request().url());
+    if (atGuide(u.pathname)) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(GAPP_DIR, 'viewer.html'), 'utf8').replace('__GOOGLE_MAPS_BROWSER_KEY__', '') });
+    const f = join(ROOT, 'onboarding-site', u.pathname); return existsSync(f) ? route.fulfill({ status: 200, contentType: ({ '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' })[(f.match(/\.\w+$/) || [''])[0]] || 'application/octet-stream', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' }); });
+  const noPics = ctx => ctx.route(u => u.host !== 'editor.test' && /\.(jpe?g|png|webp)$/i.test(u.pathname), r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG4 }));
+  // The open row: nothing in it touches anything else, no word wider than its line, nothing wider than the screen.
+  const clear = p => p.evaluate(() => { const hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, bad = [], row = document.querySelector('.cm-mod.open') || document.querySelector('.cm-mod');
+    if (!row) return { bad: ['no row'], wide: false };
+    const parts = [...row.querySelectorAll('.mod b, .mod small, label[for], input[data-sn], .hint:not([hidden]), .cm-snb, .cm-snnow')].filter(e => e.getClientRects().length).map(e => [e, e.getBoundingClientRect()]), rr = row.getBoundingClientRect();
+    for (const [i, [e, r]] of parts.entries()) { for (const [f, q] of parts.slice(i + 1)) if (!e.contains(f) && !f.contains(e) && hit(r, q)) bad.push(`${e.className || e.tagName} / ${f.className || f.tagName}`); if (r.right > rr.right + 1 || r.left < rr.left - 1) bad.push('out: ' + (e.className || e.tagName)); }
+    for (const s of [row.previousElementSibling, row.nextElementSibling]) if (s && hit(rr, s.getBoundingClientRect())) bad.push('touches the next row');
+    for (const [e] of parts) if (e.scrollWidth > e.clientWidth + 1 && e.tagName !== 'INPUT') bad.push('cut: ' + e.textContent.slice(0, 30));
+    return { bad, wide: document.documentElement.scrollWidth > innerWidth }; });
+  const sn = p => p.evaluate(() => { const f = document.querySelector('input[data-sn]'), row = f && f.closest('.cm-mod');
+    return f ? { id: f.dataset.sn, v: f.value, max: f.maxLength, focus: document.activeElement === f, err: !row.querySelector('.cm-snerr').hidden, usual: !!row.querySelector('[data-snusual]'), langLine: !!row.querySelector('.hint:not(.err)') } : null; });
+  const shown = (p, id) => p.$eval(`[data-snopen="${id}"]`, b => { const n = b.closest('.cm-mod').querySelector('.cm-snnow b'); return n ? { text: n.textContent, kids: n.children.length } : null; }).catch(() => 'no row');
+  for (const [w, h, lang] of [[1280, 860, 'en'], [1280, 860, 'fr'], [1280, 860, 'es'], [1280, 860, 'ca'], [360, 780, 'en'], [360, 780, 'fr'], [360, 780, 'es'], [360, 780, 'ca']]) {
+    const tag = `rename, ${w} ${lang}`, full = (w === 1280 && lang === 'en') || (w === 360 && lang === 'fr');
+    const { ctx, p, errors } = await open(browser, base, w, h, { 'porta-lang-v1': lang }, null, w < 500 ? { hasTouch: true, isMobile: true } : {}); await noPics(ctx);
+    let last = null;
+    await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { const q = route.request();
+      if (q.method() === 'PATCH') { try { const j = JSON.parse(q.postData() || '{}'); if (j.draft && j.draft.content) last = j.draft; else if ('draft' in j && !j.draft) last = null; } catch (e) { /* not a draft */ } return route.fulfill({ status: 204, body: '' }); }
+      return route.fallback(); });
+    await p.goto(`http://editor.test/?lang=${lang}#sections`); await ready(p); await settle(p, 900);
+    const EL = await p.$eval('#c_lang', e => e.value).catch(() => 'en'), I = () => (last || { content: base.content }).content.i18n || {};
+    const rows = await p.$$eval('.mods [data-cmod]', els => els.map(e => [e.dataset.cmod, !!(e.closest('.cm-mod') && e.closest('.cm-mod').querySelector('[data-snopen]'))]));
+    ok(`${tag}: a Rename under each section that is on and has a guest name (${want.join(' ')}), none on the map or a section not made`, rows.every(([id, has]) => has === want.includes(id)) && want.every(id => rows.some(r => r[0] === id)), JSON.stringify(rows));
+    if (w === 360) { const hs = await p.$$eval('[data-snopen]', bs => bs.map(b => Math.round(b.getBoundingClientRect().height))); ok(`${tag}: every Rename is at least 44 px tall to tap`, hs.length && hs.every(x => x >= 44), hs.join()); }
+    ok(`${tag}: the language bar is there, without the line about texts following into other languages`, !!(await p.$('.cm-langbar #c_lang')) && !(await p.$('.cm-langbar .cm-langhint')));
+    await p.click('[data-snopen="todo"]'); await settle(p, 300);
+    const o1 = await sn(p);
+    ok(`${tag}: Rename opens one field in the row, ready to type, holding the name guests see in ${EL}, at most 24 characters, the line about other languages under it`, o1 && o1.id === 'todo' && o1.focus && o1.v === ENG[EL].whatToDo && o1.max === 24 && !o1.err && o1.langLine && !o1.usual && !(await p.$('.cm-snnow')) && !(await p.$('dialog[open], .modal')), JSON.stringify(o1));
+    await p.$eval('.cm-mod.open', e => e.scrollIntoView({ block: 'center' }));
+    await (await p.$('.cm-mod.open')).screenshot({ path: join(SH, `editor-open-${w}-${lang}.png`) });
+    if (w === 1280 || lang === 'fr') await p.screenshot({ path: join(SH, `editor-step-${w}-${lang}.png`) });
+    const c1 = await clear(p); ok(`${tag}: the open field: nothing overlaps, no word cut, nothing wider than the screen`, !c1.bad.length && !c1.wide, c1.bad.join(' | '));
+    if (!full) { await p.keyboard.press('Escape'); await settle(p, 300); ok(`${tag}: Escape closes the field, nothing saved`, !(await p.$('input[data-sn]')) && !last); ok(`${tag}: no page errors`, !errors.length, errors.join(' | ')); await ctx.close(); continue; }
+    // Saved by Enter: exactly the key of that language, spaces collapsed; the row says what guests see; the phone shows it.
+    const loads = ctx.viewer || 0;
+    await p.fill('input[data-sn="todo"]', '  Beaches   and coves '); await p.keyboard.press('Enter'); await settle(p, 2500);
+    const exp1 = JSON.parse(JSON.stringify(base.content.i18n || {})); exp1[EL] = { ...(exp1[EL] || {}), whatToDo: 'Beaches and coves' };
+    ok(`${tag}: Enter saves "Beaches and coves" (spaces collapsed) as ${EL}.whatToDo and nothing else in the guide's i18n`, cmpSame(I(), exp1), JSON.stringify(I()[EL] && I()[EL].whatToDo));
+    ok(`${tag}: the rest of the draft is the guide as it was`, !!last && cmpSame({ ...last.content, i18n: null }, { ...base.content, i18n: null }));
+    ok(`${tag}: the field closes; the row says what guests see, the maker's name stays`, !(await p.$('input[data-sn]')) && cmpSame(await shown(p, 'todo'), { text: 'Beaches and coves', kids: 0 }) && (await p.$eval('[data-cmod="todo"]', e => e.closest('label').querySelector('b').textContent)) !== 'Beaches and coves', JSON.stringify(await shown(p, 'todo')));
+    const pill = await p.$eval('#cmPill', e => e.className).catch(() => ''); ok(`${tag}: the step says Changed`, /\bchk\b/.test(pill), pill);
+    if (w === 1280) ok(`${tag}: the phone beside the step shows the guide again with the change`, (ctx.viewer || 0) > loads, `${loads} -> ${ctx.viewer}`);
+    { const row = await p.evaluateHandle(() => document.querySelector('[data-snopen="todo"]').closest('.cm-mod')); await row.evaluate(e => e.scrollIntoView({ block: 'center' })); await row.asElement().screenshot({ path: join(SH, `editor-renamed-${w}-${lang}.png`) }); }
+    const c2 = await clear(p); ok(`${tag}: the renamed row: nothing overlaps, no word cut`, !c2.bad.length && !c2.wide, c2.bad.join(' | '));
+    // The limit: typed past 24 characters, the field keeps 24; a word too wide for a half tile is refused, nothing saved.
+    await p.click('[data-snopen="todo"]'); await settle(p, 300);
+    const o2 = await sn(p); ok(`${tag}: opened again, the field holds the host's name and offers "Use the usual name"`, o2 && o2.v === 'Beaches and coves' && o2.usual, JSON.stringify(o2));
+    await p.fill('input[data-sn="todo"]', ''); await p.type('input[data-sn="todo"]', 'Beaches, coves and walks by the sea');
+    const typed = await p.$eval('input[data-sn="todo"]', e => e.value); ok(`${tag}: no more than 24 characters can be typed`, typed === 'Beaches, coves and walks', typed);
+    await p.fill('input[data-sn="todo"]', 'Sehenswürdigkeiten'); await settle(p, 200);
+    const o3 = await sn(p); await p.keyboard.press('Enter'); await settle(p, 2500);
+    ok(`${tag}: a word too wide for a half tile: the line says so while typing, Enter saves nothing and the field stays open`, o3 && o3.err && !!(await p.$('input[data-sn="todo"]')) && I()[EL].whatToDo === 'Beaches and coves', JSON.stringify({ o3, now: I()[EL].whatToDo }));
+    await (await p.$('.cm-mod.open')).screenshot({ path: join(SH, `editor-too-wide-${w}-${lang}.png`) });
+    const c3 = await clear(p); ok(`${tag}: the field with its line about the word: nothing overlaps, no word cut`, !c3.bad.length && !c3.wide, c3.bad.join(' | '));
+    // Leaving the field saves too; the usual name typed again, or emptied, takes the key out (never an empty string).
+    await p.fill('input[data-sn="todo"]', 'Calas'); await p.$eval('input[data-sn="todo"]', e => e.blur()); await settle(p, 2500);
+    ok(`${tag}: leaving the field saves`, I()[EL].whatToDo === 'Calas', I()[EL].whatToDo);
+    await p.fill('input[data-sn="todo"]', ENG[EL].whatToDo); await p.keyboard.press('Enter'); await settle(p, 2500);
+    ok(`${tag}: the usual name typed again: the key leaves, the guide's i18n is as it was`, cmpSame(I(), base.content.i18n || {}), JSON.stringify(I()[EL]));
+    await p.click('[data-snopen="todo"]'); await settle(p, 300); await p.fill('input[data-sn="todo"]', 'Calas'); await p.keyboard.press('Enter'); await settle(p, 2500);
+    await p.click('[data-snopen="todo"]'); await settle(p, 300); await p.fill('input[data-sn="todo"]', '   '); await p.keyboard.press('Enter'); await settle(p, 2500);
+    ok(`${tag}: emptied: the key leaves (no empty name saved), the guide's i18n is as it was`, cmpSame(I(), base.content.i18n || {}) && !(await p.$('.cm-snnow')), JSON.stringify(I()[EL]));
+    await p.click('[data-snopen="todo"]'); await settle(p, 300); await p.fill('input[data-sn="todo"]', 'Calas'); await p.keyboard.press('Enter'); await settle(p, 2500);
+    await p.click('[data-snopen="todo"]'); await settle(p, 300); await p.click('[data-snusual="todo"]'); await settle(p, 2500);
+    ok(`${tag}: "Use the usual name" takes the key out and closes the field`, cmpSame(I(), base.content.i18n || {}) && !(await p.$('input[data-sn]')), JSON.stringify(I()[EL]));
+    // Emergencies: the page's name and the tile's short one together. A host's text stays text.
+    await p.click('[data-snopen="emergency"]'); await settle(p, 300); await p.fill('input[data-sn="emergency"]', 'Tapas & <i>vins</i>'); await p.keyboard.press('Enter'); await settle(p, 2500);
+    ok(`${tag}: Emergencies renamed: its page's name and its tile's short name, both in ${EL} only`, I()[EL].emergency === 'Tapas & <i>vins</i>' && I()[EL].emergencyTile === 'Tapas & <i>vins</i>' && L.filter(l => l !== EL).every(l => cmpSame(I()[l], (base.content.i18n || {})[l])), JSON.stringify(I()[EL]));
+    ok(`${tag}: the host's text is shown as text, never as markup`, cmpSame(await shown(p, 'emergency'), { text: 'Tapas & <i>vins</i>', kids: 0 }), JSON.stringify(await shown(p, 'emergency')));
+    await p.click('[data-snopen="emergency"]'); await settle(p, 300); await p.click('[data-snusual="emergency"]'); await settle(p, 2500);
+    // Another language: its own usual name in the field, renamed apart; the first language untouched.
+    const other = (base.content.site.languages || L).find(l => l !== EL);
+    await p.click('[data-snopen="todo"]'); await settle(p, 300); await p.fill('input[data-sn="todo"]', 'Calas'); await p.keyboard.press('Enter'); await settle(p, 2500);
+    await p.selectOption('#c_lang', other); await settle(p, 600);
+    ok(`${tag}: in ${other} the row says nothing of the ${EL} name`, !(await p.$('.cm-snnow')));
+    await p.click('[data-snopen="todo"]'); await settle(p, 300); const o4 = await sn(p);
+    ok(`${tag}: in ${other} the field holds that language's usual name`, o4 && o4.v === ENG[other].whatToDo && !o4.usual, JSON.stringify(o4));
+    await p.fill('input[data-sn="todo"]', 'Cales i platges'); await p.keyboard.press('Enter'); await settle(p, 2500);
+    ok(`${tag}: renamed in ${other}: only ${other}.whatToDo changes, ${EL} keeps its own name, the others their usual one`, I()[other].whatToDo === 'Cales i platges' && I()[EL].whatToDo === 'Calas' && L.filter(l => l !== EL && l !== other).every(l => !('whatToDo' in (I()[l] || {}))), JSON.stringify(L.map(l => [l, (I()[l] || {}).whatToDo])));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // A guest's Home and the section's page in the shared viewer at 360 px, Things to do on a half tile: the 24-character name
+  // in de and fr, the usual one in en; measured as the UX check measures (engine/scripts/ux-measures.mjs).
+  const NAMES = { de: 'Wassersport und Ausflüge', fr: 'Randonnées et excursions' };
+  const c = JSON.parse(JSON.stringify(base.content)); c.i18n = c.i18n || {};
+  for (const [l, n] of Object.entries(NAMES)) c.i18n[l] = { ...(c.i18n[l] || {}), whatToDo: n };
+  c.i18n.de = { ...c.i18n.de, emergency: 'Notrufe & <b>Hilfe</b>', emergencyTile: 'Notrufe & <b>Hilfe</b>' };
+  c.files.home = { house: [{ kind: 'section', id: 'message', size: 'half' }, { kind: 'section', id: 'emergency', size: 'half' }], area: [{ kind: 'section', id: 'todo', size: 'half' }, { kind: 'section', id: 'restaurants', size: 'half' }, { kind: 'map', size: 'wide' }] };
+  for (const l of ['de', 'fr', 'en']) for (const w of [360, 390, 430]) {
+    const { ctx, p, errors } = await open(browser, base, w, 800); await noPics(ctx); await viewerOn(ctx);
+    await ctx.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/guides'), route => json(route, [{ content: c, theme: base.theme, status: 'published' }]));
+    await p.goto(`http://editor.test/${base.slug}?lang=${l}#home`); await p.waitForSelector('#view .gt[data-k="todo"]', { timeout: 15000 }).catch(() => {}); await p.evaluate(() => document.fonts.ready); await settle(p, 600);
+    const tile = await p.$eval('#view .gt[data-k="todo"] .gt-t', e => e.textContent).catch(() => null), half = await p.$eval('#view .gt[data-k="todo"]', e => e.classList.contains('s-half')).catch(() => false);
+    const em = l === 'de' ? await p.$eval('#view .gt[data-k="emergency"] .gt-t', e => ({ t: e.textContent, kids: e.children.length })).catch(() => null) : null;
+    const m1 = await p.evaluate(measure);
+    if (w === 360 && l !== 'en') await p.screenshot({ path: join(SH, `guest-home-${w}-${l}.png`), fullPage: true });
+    await p.goto(`http://editor.test/${base.slug}?lang=${l}#s/todo`); await p.waitForSelector('#view h2.title', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+    const title = await p.$eval('#view h2.title', e => e.textContent).catch(() => null), m2 = await p.evaluate(measure);
+    if (w === 360 && l !== 'en') await p.screenshot({ path: join(SH, `guest-page-${w}-${l}.png`) });
+    const name = NAMES[l] || ENG[l].whatToDo;
+    ok(`rename, a guest at ${w} px in ${l}: ${NAMES[l] ? 'the host\'s name' : 'the usual name'} on Home's half tile and as the page's title`, tile === name && title === name && half, JSON.stringify({ tile, title, half }));
+    if (em) ok(`rename, a guest at ${w} px in de: Emergencies' tile takes the host's name, as text`, em.t === 'Notrufe & <b>Hilfe</b>' && !em.kids, JSON.stringify(em));
+    ok(`rename, a guest at ${w} px in ${l}: Home and the page as the UX check measures them: nothing overlaps, no word wider than its line`, !m1.length && !m2.length, [...m1, ...m2].join(' | '));
+    ok(`rename, a guest at ${w} px in ${l}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
 }
