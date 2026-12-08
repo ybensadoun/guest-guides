@@ -238,7 +238,7 @@ function applyEarly(d){
   let nm = String(d.pageTitle || '').split(/\s[-–]\s/)[0].trim();
   while (nm.length > 40 && nm.includes(' | ')) nm = nm.slice(0, nm.lastIndexOf(' | ')).trim();
   WOW.name = nm || String(d.title || '').split('·')[0].trim();
-  if (d.cover) A.coverUrl = d.cover;
+  if (d.cover) { A.coverUrl = d.cover; A.listingCover = String(d.cover).split('?')[0]; }   // the listing's own cover: first of the listing's photos in The look's row, whatever the host picks
   if (d.lat && d.lng) { A.lat = d.lat; A.lng = d.lng; delete A.pos; }   // the listing's own point: ours, no date (loadPlaces)
   addListingPhotos(d);
 }
@@ -329,7 +329,7 @@ function applyDraft(d){
   if (D.rating && !A.ratingAvg) { A.ratingAvg = String(D.rating); A._pre = { ...(A._pre || {}), ratingAvg: 'reviews' }; if (D.reviewCount) A.ratingCount = String(D.reviewCount); }
   if (Array.isArray(D.toConfirm)) A.toConfirm = D.toConfirm.slice(0, 6);
   if (d.lat && d.lng) { A.lat = d.lat; A.lng = d.lng; delete A.pos; }
-  if (d.cover) A.coverUrl = d.cover;
+  if (d.cover) { A.coverUrl = d.cover; A.listingCover = String(d.cover).split('?')[0]; }
   if (d.report) A._report = d.report;
   addListingPhotos(d);
   if (!A.radius) A.radius = '30 min';
@@ -366,6 +366,9 @@ const samePlace = (a, b) => { const x = plainName(a), y = plainName(b); if (!x |
 // The Google ids the host already decided on in the deck (kept or skipped) or added themselves.
 const swTaken = () => new Set([...Object.keys(swipes()).filter(id => !String(id).startsWith('r:')), ...(Array.isArray(A.favDo) ? placeRows('favDo').map(r => r.gid).filter(Boolean) : [])]);
 const addedPlaces = () => (Array.isArray(A.favDo) ? placeRows('favDo').map(r => r.p) : String(A.favDo || '').split(/[,\n]+/)).map(x => x.trim()).filter(Boolean);
+// The names of the places picked in Attractions' rows as this page knows them (Google's, live; else the host's words), so
+// that the research's card of the same place is not offered again.
+const pickedNames = () => (Array.isArray(A.favDo) ? placeRows('favDo') : []).filter(r => r.gid && !String(r.p || '').trim()).map(r => gKnown(r.gid) || String(r.q || '').trim()).filter(Boolean);
 // Markets have their own section: never a card among the attractions (the same words as /api/places).
 const MARKET = /(?<!\p{L})(markets?|mercados?|mercats?|mercadillos?|mercadets?|march[ée]s?|m[äa]rkte?|mercato|mercati|markthal)(?!\p{L})/iu;
 const shownText = x => (typeof x === 'string' ? x : (x && (x[UIL] || x.en || Object.values(x)[0])) || '');
@@ -377,7 +380,7 @@ const shownText = x => (typeof x === 'string' ? x : (x && (x[UIL] || x.en || Obj
 // (worker/card-words.mjs; Yohann, 1 Dec 2026: "the suggestions should follow the language of the user").
 const swKey = it => (it.name && typeof it.name === 'object' && typeof it.name.en === 'string' && it.name.en.trim()) || shownText(it.name);
 function researchCards(){
-  const S = swipes(), chosen = [...Object.values(S).filter(x => !String(x.id).startsWith('r:')).map(x => (SW.mem.get(x.id) || {}).name).filter(Boolean), ...addedPlaces()], max = reachNow(), taken = swTaken();
+  const S = swipes(), chosen = [...Object.values(S).filter(x => !String(x.id).startsWith('r:')).map(x => (SW.mem.get(x.id) || {}).name).filter(Boolean), ...addedPlaces(), ...pickedNames()], max = reachNow(), taken = swTaken();
   const near = it => { const k = kmNum(it.km_from_house); return k == null || k <= max || !!S['r:' + plainName(swKey(it))]; };
   return (((AREA.full || {}).todo || {}).items || []).filter(it => shownText(it.name) && !MARKET.test(shownText(it.name) + ' ' + shownText(it.type)) && !(it.gid && taken.has(String(it.gid))) && !chosen.some(n => samePlace(n, shownText(it.name)) || samePlace(n, swKey(it))) && near(it)).map(it => { const name = shownText(it.name), key = swKey(it);
     return { id: 'r:' + plainName(key), key, name, type: swType(it), km: it.km_from_house, lat: it.lat, lng: it.lng, summary: shownText(it.description),
@@ -732,6 +735,7 @@ function gAsk(){
 const gTyping = () => { const a = document.activeElement, sw = document.getElementById('swipe'); return !!(a && sw && sw.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)); };
 function gPaint(){
   document.querySelectorAll('input[data-gs][data-pl]').forEach(el => { const r = placeRowsRaw(el.dataset.pl)[+el.dataset.i]; if (r && r.gid && !twRow(r) && el.parentElement.querySelector('.pl-at')) plShow(el, r); });
+  document.querySelectorAll('.pl-picked[data-plrow] .pl-pk').forEach(el => { const [k, i] = el.parentElement.dataset.plrow.split(':'), r = placeRowsRaw(k)[+i]; if (r && r.gid) el.outerHTML = plPickHTML(k, r, +i); });
   if (document.getElementById('swipe')) { if (gTyping()) GN.late = true; else refreshSwipe(); }
   if (document.querySelector('.pv-bar')) renderPreview(); else phoneSoon();
 }
@@ -739,17 +743,89 @@ document.addEventListener('focusout', () => { if (GN.late) setTimeout(() => { if
 // A list's rows as the phone and the full-page preview show them: a row with the host's own name is a line of theirs
 // (rowItems); a row picked on Google with no name of the host's is listed by Google's name, beside "Google Maps", as a
 // kept card is (rowPicks), once this page knows it.
+// A row picked (8 Dec 2026) keeps { p: '', gid, q, c }: q, the words the host typed that name the place (placename.js), is
+// shown only while Google's name is not known on this page (after a reload, before gName answers).
 const rowItems = k => placeRows(k).filter(r => String(r.p || '').trim()).map(r => r.p + (r.c ? ': ' + r.c : ''));
-const rowPicks = k => placeRows(k).filter(r => !String(r.p || '').trim() && r.gid && !twRow(r) && gName(r.gid)).map(r => ({ id: r.gid, name: gName(r.gid), c: r.c || '' }));
+const rowPicks = k => placeRows(k).filter(r => !String(r.p || '').trim() && r.gid && !twRow(r) && (gName(r.gid) || String(r.q || '').trim())).map(r => ({ id: r.gid, name: gName(r.gid) || String(r.q).trim(), c: r.c || '' }));
 document.addEventListener('input', e => {
   const t = e.target; if (!t.dataset || !t.dataset.pl) return;
-  const k = t.dataset.pl, rows = placeRowsRaw(k).map(r => ({ ...r })), r = rows[+t.dataset.i], was = r[t.dataset.f]; r[t.dataset.f] = t.value;
-  if (t.dataset.f === 'p') { if (!psKeeps(k, r, was)) { delete r.gid; delete r.at; delete r.km; } if (twRow(r) && !twFold(r.p).includes(twFold(r.town))) twDrop(r); plShow(t, r); }   // another name: no longer the place picked (a town stays while its name is still in the words)
+  const k = t.dataset.pl, rows = placeRowsRaw(k).map(r => ({ ...r })), r = rows[+t.dataset.i]; r[t.dataset.f] = t.value;
+  if (t.dataset.f === 'p') { delete r.gid; delete r.q; delete r.at; delete r.km; if (twRow(r) && !twFold(r.p).includes(twFold(r.town))) twDrop(r); plShow(t, r); }   // another name: no longer the place picked (a town stays while its name is still in the words)
   set(k, rows);
 });
 document.addEventListener('click', e => {
-  const add = e.target.closest('[data-pladd]'); if (add) { const k = add.dataset.pladd; set(k, [...placeRowsRaw(k), { p: '', c: '' }]); render(); return; }
-  const rm = e.target.closest('[data-plrm]'); if (rm) { const k = rm.dataset.plrm, rows = placeRowsRaw(k).filter((_, i) => i !== +rm.dataset.i); set(k, rows.length ? rows : [{ p: '', c: '' }]); render(); }
+  const add = e.target.closest('[data-pladd]'); if (add) { const k = add.dataset.pladd; PL.edit = ''; set(k, [...placeRowsRaw(k), { p: '', c: '' }]); render(); return; }
+  const rm = e.target.closest('[data-plrm]'); if (rm) { const k = rm.dataset.plrm, rows = placeRowsRaw(k).filter((_, i) => i !== +rm.dataset.i); PL.edit = ''; set(k, rows.length ? rows : [{ p: '', c: '' }]); render(); return; }
+  // Change: the row picked becomes a search row again, its field holding the host's own words, the place still kept until
+  // they type; left without a word, it is the place picked again.
+  const ch = e.target.closest('[data-plchg]'); if (ch) { const [k, i] = ch.dataset.plchg.split(':'); PL.edit = ch.dataset.plchg; plRowSwap(k, +i);
+    const el = document.querySelector(`input[data-pl="${k}"][data-i="${i}"]`); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); if (el.value.trim()) psType(el); } }
+});
+/* ---------- A row of the host's lists: being typed, or a place picked (8 Dec 2026) ----------
+   Yohann's test of 8 Dec 2026: "I selected bowling El vendrell, but it's not added to the list"; "How do I know when a place
+   that I've added is saved? [...] you are able to click next with the text box still white"; "I ended up adding l'obrador
+   twice. If it's the same place, it should not be allowed." Before, a pick whose typed words did not name the place emptied
+   the field and asked "Now type its name" (it read as a failure), and a picked row looked like one being typed.
+   - A row being typed: the white field, Google's suggestions under it (and our towns), the line under it.
+   - A place picked: no field any more. Its name as a title (Google's, shown live from this page's memory, or asked again by
+     its id after a reload, gName; never saved), its line (where, how far, "Google Maps"), the mark "Added", the comment
+     under it, and a quiet "Change" that brings the field back for that row. Nothing asks the host to type a name: saved is
+     { p: '', gid, q, c }, q the words typed that name the place (placename.js, '' when none); the build names it from our
+     own directory, else from q, else it waits in the editor for a name. A row saved before with p and gid shows p as its title.
+   - The same place twice is refused at once (plDupOf): a pick of a place already in the list (a row, a kept card of the
+     Attractions deck) or in the other of Eat and drink and Nightlife; a typed name already in the list, when the host leaves
+     the field. The row says so for a moment and stays a search row. */
+const PL = { edit: '', said: 0 };
+const PL_LIST = { favEat: 'Eat and drink', favNight: 'Nightlife' };
+const plPicked = (k, r, i) => !!r && !!r.gid && !twRow(r) && PL.edit !== k + ':' + i;
+function plPickHTML(k, r, i){
+  const s = PS.seen.get(r.gid), own = String(r.p || '').trim(), late = s || own ? '' : gName(r.gid), name = s ? s.name : late || own || String(r.q || '').trim();
+  const where = s ? [s.where, s.km ? numUI(s.km) + '\u00a0km' : ''].filter(Boolean).join(' · ') : '', g = !!(s || late);
+  const link = `<a href="${esc(gmLink(own || name || '', r.gid))}" target="_blank" rel="noopener" translate="no">Google Maps</a>`;
+  return `<div class="pl-pk"${g ? ' data-glive' : ''}><p class="pl-top"><span class="pl-ok"><span aria-hidden="true">✓</span> Added</span><button type="button" class="pl-chg" data-plchg="${k}:${i}" aria-label="Change place ${i + 1}">Change</button></p>
+    ${name ? `<b class="pl-nm" translate="no">${esc(name)}</b>` : '<b class="pl-nm">A place you picked</b>'}<small class="pl-wh">${where ? `<span translate="no">${esc(where)}</span> · ` : ''}${link}</small></div>`;
+}
+function plRowHTML(k, r, i){
+  const ta = `<textarea data-pl="${k}" data-i="${i}" data-f="c" rows="2" placeholder="Your comment: what to order, when to go…" aria-label="Comment on place ${i + 1}">${esc(r.c)}</textarea>`, x = `<button type="button" class="x" data-plrm="${k}" data-i="${i}" aria-label="Remove place ${i + 1}">×</button>`;
+  if (plPicked(k, r, i)) return `<div class="pl-row pl-picked" data-plrow="${k}:${i}">${plPickHTML(k, r, i)}${x}${ta}</div>`;
+  const val = String(r.p || '').trim() ? r.p : r.gid ? r.q || '' : r.p;
+  return `<div class="pl-row" data-plrow="${k}:${i}"><input type="text" data-pl="${k}" data-i="${i}" data-f="p" ${psAttrs(`sug_${k}_${i}`)} value="${esc(val)}" placeholder="Start typing the name" aria-label="Place ${i + 1}"><div class="pl-sug" id="sug_${k}_${i}" role="listbox" aria-label="Places on Google" hidden></div>${plAt(r)}${ta}${x}</div>`;
+}
+// One row drawn again where it is: the rest of the step stays as it is (a comment being typed elsewhere, the scroll).
+function plRowSwap(k, i){ const el = document.querySelector(`[data-plrow="${k}:${i}"]`), r = placeRowsRaw(k)[i]; if (el && r) el.outerHTML = plRowHTML(k, r, i); }
+const plFold = x => plainName(x);
+// Is this place (by its Google id, or by its name) already in this list, or in the other of Eat and drink and Nightlife?
+// The words to say so, or ''.
+function plDupOf(k, i, o){
+  const id = o.gid ? String(o.gid) : '', nm = plFold(o.name);
+  const same = (r, j) => j !== i && !!r && ((id && String(r.gid || '') === id) || (!!nm && [r.p, r.q, r.gid ? gKnown(r.gid) : ''].some(x => plFold(x) === nm)));
+  const rows = key => Array.isArray(A[key]) ? A[key] : [];
+  if (rows(k).some(same)) return 'Already in your list.';
+  const S = swipes(), kept = x => x && x.d === 'yes';
+  if (id && k === 'favDo' && Object.values(S).some(x => kept(x) && x.cat === 'todo' && (String(x.id) === id || String(swGid(x)) === id))) return 'Already in your list.';
+  if (id && k === 'favEat' && Object.values(S).some(x => kept(x) && ['eat', 'coffee', 'drinks'].includes(x.cat) && String(x.id) === id)) return 'Already in your list.';
+  const other = k === 'favEat' ? 'favNight' : k === 'favNight' ? 'favEat' : '';
+  if (other && rows(other).some(r => same(r, -1))) return `Already in ${PL_LIST[other]}.`;
+  return '';
+}
+// Refused: the row says why for a moment, where the host is looking (the line under the field), and stays a search row.
+function plRefuse(el, words){
+  const row = el.closest('.pl-row'), at = row && row.querySelector('.pl-at'); if (!at) return;
+  const n = ++PL.said; at.outerHTML = `<p class="pl-at dup" role="status">${esc(words)}</p>`;
+  el.focus();
+  setTimeout(() => { if (n !== PL.said) return; const now = el.isConnected && el.closest('.pl-row'), a = now && now.querySelector('.pl-at.dup'), r = placeRowsRaw(el.dataset.pl)[+el.dataset.i]; if (a && r) a.outerHTML = plAt(r); }, 4000);
+}
+// A typed name already in the list, when the host leaves the field: not kept.
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.pl || t.dataset.f !== 'p' || t.dataset.gsp) return;
+  const k = t.dataset.pl, i = +t.dataset.i, r = placeRowsRaw(k)[i]; if (!r || r.gid || twRow(r) || !String(r.p || '').trim() || psIsLink(r.p)) return;
+  const dup = plDupOf(k, i, { name: r.p }); if (!dup) return;
+  const rows = placeRowsRaw(k).map(x => ({ ...x })); rows[i].p = ''; set(k, rows); t.value = ''; plRefuse(t, dup); softRefresh(); phoneSoon();
+});
+// Leaving a row opened by Change without a word typed: the place picked again.
+document.addEventListener('focusout', e => {
+  const t = e.target; if (!PL.edit || !t.dataset || !t.dataset.pl || t.dataset.f !== 'p' || PL.edit !== t.dataset.pl + ':' + t.dataset.i) return;
+  setTimeout(() => { if (document.activeElement === t || !PL.edit) return; const [k, i] = PL.edit.split(':'), r = placeRowsRaw(k)[+i]; PL.edit = ''; if (r && r.gid) plRowSwap(k, +i); }, 250);
 });
 
 /* ---------- A place's name, looked up on Google as the host types (the host's lists, and the places in the editor) ---------- */
@@ -758,7 +834,7 @@ document.addEventListener('click', e => {
 // host's own words and the place's Google id, nothing else of Google's (its terms: the id may be kept, not the name or the
 // address); the worker locates it by the id and names it from our own sources. Google's name and address are shown for this
 // session only, from PS.seen, in memory. A name typed and not picked, or a link, the worker searches as before.
-const PS = { el: null, list: [], towns: [], on: -1, timer: 0, turn: 0, seen: new Map(), ask: new Set() };
+const PS = { el: null, list: [], towns: [], on: -1, timer: 0, turn: 0, seen: new Map() };
 // The host's words, with a capital to each word when they typed all in small letters ("ull de llebre": "Ull de Llebre").
 const PS_SMALL = new Set('a al d de del dels des du el els en i la las le les los of the y'.split(' '));
 const psWords = x => { const t = String(x || '').trim().replace(/\s+/g, ' '); return t !== t.toLowerCase() ? t : t.split(' ').map((w, i) => i && PS_SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' '); };
@@ -804,27 +880,21 @@ function psType(el){
   psDraw();   // the towns now; Google's rows of the words before stay under them until its answer replaces them
   PS.timer = setTimeout(() => psAsk(el), 300);
 }
-// A pick keeps of the words typed only those that name the place (placeNameFrom, placename.js): "La Locanda dei Sapori El
-// Vendrell" keeps "La Locanda dei Sapori"; a search phrase ("restaurant La Bisbal del Penedès") keeps nothing, and the field,
-// empty now, asks for the name, the place found still said under it. Left empty, the build looks the name up in our directory.
-const PS_ASK = 'Now type its name';
+// A pick keeps of the words typed only those that name the place (placeNameFrom, placename.js), as q: "La Locanda dei Sapori
+// El Vendrell" keeps "La Locanda dei Sapori"; a search phrase ("restaurant La Bisbal del Penedès") or a few letters ("bow")
+// keep nothing. The row becomes a place picked (plRowHTML): nothing is asked of the host.
 function psPick(i){
   const el = PS.el, nt = PS.towns.length;
   if (i < nt) { const t = PS.towns[i]; if (!t) return; psClose(); return twPick(t, el); }
   const s = PS.list[i - nt]; if (!s) return; psClose();
   PS.seen.set(s.id, s);
   if (el.dataset.gsp) return cmFindById(el.dataset.gsp, s.id, s, el.value);
-  const k = el.dataset.pl, rows = placeRowsRaw(k).map(r => ({ ...r })), r = rows[+el.dataset.i], words = psWords(placeNameFrom(el.value, s));
-  r.p = words; r.gid = s.id; delete r.at; delete r.km;   // at and km: what rows picked before 10 Nov 2026 kept of Google's
-  if (!words) PS.ask.add(k + ':' + s.id);
-  set(k, rows); el.value = words; el.placeholder = words ? 'Start typing the name' : PS_ASK; plShow(el, r); softRefresh(); phoneSoon();
-  if (words) el.closest('.pl-row').querySelector('textarea').focus(); else el.focus();
-}
-// While the host types in the name field of a row picked on Google, the pick stays when the name was asked for (it was empty,
-// now or after a reload: what is typed is its name, until they pick again); a row that had a name is searched again, as before.
-function psKeeps(k, r, was){
-  if (!r.gid || !(PS.ask.has(k + ':' + r.gid) || !String(was || '').trim())) return false;
-  PS.ask.add(k + ':' + r.gid); return true;
+  const k = el.dataset.pl, at = +el.dataset.i, dup = plDupOf(k, at, { gid: s.id });
+  if (dup) return plRefuse(el, dup);
+  const rows = placeRowsRaw(k).map(r => ({ ...r })), r = rows[at];
+  r.p = ''; r.q = psWords(placeNameFrom(el.value, s)); r.gid = s.id; delete r.at; delete r.km; twDrop(r);   // at and km: what rows picked before 10 Nov 2026 kept of Google's
+  PL.edit = ''; set(k, rows); log('place', 'picked'); plRowSwap(k, at); softRefresh(); phoneSoon();
+  const ta = document.querySelector(`textarea[data-pl="${k}"][data-i="${at}"]`); if (ta) ta.focus({ preventScroll: true });
 }
 // Under the name: which place it is, with "Google Maps" opening it by its id, or that it is not matched yet (not while typing:
 // see theme2.css). Google's name and address while this session remembers the pick; after a reload its name, asked again
@@ -832,9 +902,8 @@ function psKeeps(k, r, was){
 function plAt(r){
   if (twRow(r)) return twAt(r);
   const none = !String(r.p || '').trim() || psIsLink(r.p) || window.__placesOff;
-  // No name yet (asked for, or left empty): said under the line once the host has moved on (theme2.css); the build looks it up.
   if (r.gid) { const s = PS.seen.get(r.gid), late = s || String(r.p || '').trim() ? '' : gName(r.gid), link = `<a href="${esc(gmLink(r.p || late, r.gid))}" target="_blank" rel="noopener" translate="no">Google Maps</a>`;   // late: after a reload, a row with no name of the host's has Google's asked again
-    return `<p class="pl-at ok"${s || late ? ' data-glive' : ''}><span aria-hidden="true">✓</span> ${s ? `<span translate="no">${esc([s.name, s.where, s.km ? numUI(s.km) + '\u00a0km' : ''].filter(Boolean).join(' · '))}</span>` : late ? `<span translate="no">${esc(late)}</span>` : 'Matched on'} ${link}${String(r.p || '').trim() ? '' : '<span class="pl-nn">No name yet: type it, or we look it up in an open directory.</span>'}</p>`; }
+    return `<p class="pl-at ok"${s || late ? ' data-glive' : ''}><span aria-hidden="true">✓</span> ${s ? `<span translate="no">${esc([s.name, s.where, s.km ? numUI(s.km) + '\u00a0km' : ''].filter(Boolean).join(' · '))}</span>` : late ? `<span translate="no">${esc(late)}</span>` : 'Matched on'} ${link}</p>`; }
   return `<p class="pl-at${none ? '' : ' miss'}">${none ? '' : 'Not matched on Google. Pick it from the list, or keep it as typed: it may have no map pin.'}</p>`;
 }
 function plShow(el, r){ el.parentElement.querySelector('.pl-at').outerHTML = plAt(r); }
@@ -995,8 +1064,9 @@ const twOf = r => ({ n: r.town, kind: r.kind, prov: r.province, km: twKm(psHouse
 const twAt = r => `<p class="pl-at ok"><span aria-hidden="true">✓</span> <span translate="no">${esc(twLine(twOf(r)))}</span> <span class="pl-cr" translate="no">GeoNames</span></p>`;
 function twPick(t, el){
   if (el.dataset.gsp) return cmTownPick(el.dataset.gsp, t);
-  const k = el.dataset.pl, rows = placeRowsRaw(k).map(r => ({ ...r })), r = rows[+el.dataset.i];
-  delete r.gid; delete r.at; delete r.km; twDrop(r);
+  const k = el.dataset.pl, dup = plDupOf(k, +el.dataset.i, { name: t.n }); if (dup) return plRefuse(el, dup);
+  const rows = placeRowsRaw(k).map(r => ({ ...r })), r = rows[+el.dataset.i];
+  delete r.gid; delete r.q; delete r.at; delete r.km; twDrop(r);
   Object.assign(r, { p: t.n, lat: t.lat, lng: t.lng, kind: t.kind, town: t.n, ...(t.prov ? { province: t.prov } : {}), pos: { from: 'geonames' } });
   set(k, rows); el.value = t.n; el.placeholder = 'Start typing the name'; plShow(el, r); softRefresh(); phoneSoon(); log('town', 'picked');
   el.closest('.pl-row').querySelector('textarea').focus();
@@ -1297,9 +1367,62 @@ document.addEventListener('focusin', e => {
    2026: they replace the layouts and the colour chips). On wide screens the phone sits next to the choices; on smaller ones it stays pinned above them.
    The cover: one of the listing's photos (its own cover by default), the host's own picture, one drawn from the colours,
    or an artistic version of the chosen picture (drawn by the guide builder: the same "cover-art" job and progress bar as
-   in the editor, so it needs the account). ---------- */
-const obOwnCover = () => uploads.find(u => u.kind === 'cover');
+   in the editor, so it needs the account).
+   The row is fixed (Yohann, 8 Dec 2026: "the clicking brings the photo that you clicked on to the front [...] we shouldn't
+   change the order"; "the artistic rendition disappeared"; "the original even disappeared from the list"): "+ Your own",
+   "Drawn", the host's own picture, every artwork made (newest first, A.coverArts), the listing's first cover
+   (A.listingCover), then the listing's photos in the listing's order. A tap only selects. The cover is still one upload of
+   kind 'cover' (the guide builder takes the first, generate-site.py): the host's own picture not picked waits as kind
+   'coverOff' (on this device, and in _uploads once sent: the build reads neither), an artwork not picked is only in
+   A.coverArts ({ path, url, source, at }: the guide's storage and our own address). ---------- */
+const obArtPaths = () => new Set((Array.isArray(A.coverArts) ? A.coverArts : []).map(a => a && a.path));
+const obIsArt = u => !!u && (u.made === 'ai' || (!!u.path && obArtPaths().has(u.path)));
+const obCoverUp = () => uploads.find(u => u.kind === 'cover');   // the cover now, when it is a picture of the host's (their own or an artwork)
+const obOwnCover = () => uploads.find(u => u.kind === 'cover' && !obIsArt(u));
+const obOwnAny = () => obOwnCover() || uploads.find(u => u.kind === 'coverOff');
 const obSized = u => u + (u.includes('?') ? '' : '?im_w=480');
+// Answers from before the fixed row: the listing's first cover was only A.coverUrl (the cover the host has, the best we
+// know), and an artwork in use was only its upload ("Artistic cover.jpg", its file covers/art-<time>.jpg).
+function obCoverMigrate(){
+  let ch = false; const cur = String(A.coverUrl || '').split('?')[0];
+  if (!A.listingCover && /^https:/.test(cur)) { A.listingCover = cur; ch = true; }
+  for (const u of uploads.filter(x => x.kind === 'cover' && x.path && (x.made === 'ai' || /\/covers\/art-[\w-]+\.jpg$/.test(x.path)))) {
+    u.made = 'ai';
+    if (!obArtPaths().has(u.path)) { A.coverArts = [{ path: u.path, url: u.url, source: '', at: u.createdAt || '' }, ...(Array.isArray(A.coverArts) ? A.coverArts : [])]; ch = true; }
+  }
+  if (ch) queueSave();
+}
+// The row's pictures after "+ Your own" and "Drawn", each with what a tap does and whether it is the cover now.
+function obCoverItems(){
+  obCoverMigrate();
+  const up = obCoverUp(), drawn = !up && A.coverChoice === 'drawn', cur = String(A.coverUrl || '').split('?')[0], own = obOwnAny(), out = [];
+  if (own) out.push({ src: srcOf(own), on: up === own, attrs: `data-obown="${esc(own.id)}"`, label: 'Use your own picture as the cover', x: `data-obowndel="${esc(own.id)}"`, xlabel: 'Remove your picture' });
+  for (const a of (Array.isArray(A.coverArts) ? A.coverArts : [])) if (a && a.url) out.push({ src: a.url, on: !!up && up.path === a.path, attrs: `data-obartpick="${esc(a.path)}"`, label: 'Use this artwork as the cover', tag: 'Artwork', x: `data-obartdel="${esc(a.path)}"`, xlabel: 'Remove this artwork' });
+  const pics = [...new Set([A.listingCover, ...(A.listingPhotos || []), cur].filter(p => typeof p === 'string' && /^https:/.test(p)).map(p => p.split('?')[0]))];
+  for (const p of pics) out.push({ src: obSized(p), on: !up && !drawn && p === cur, attrs: `data-obcover="${esc(p)}"`, label: 'Use this photo as the cover' });
+  return out;
+}
+// The row itself, the same markup in the builder and the editor (cmLook): o.up the file field's attributes, o.drawn the drawn
+// cover's ({ attrs, on, style }), o.items the pictures ({ src, on, attrs, label, tag, x, xlabel }). A picture that can be
+// removed (the host's own, an artwork) carries its x in a frame of its own; the others are one button each.
+function coverStripHTML(o){
+  return `<div class="lk-strip" role="group" aria-labelledby="${o.labelId}">
+      <label class="lk-pic lk-up"><input class="sr" type="file" accept="image/*" ${o.up}><b aria-hidden="true">+</b><small>Your own</small></label>
+      <button type="button" class="lk-pic lk-drawn" id="lk_drawn" ${o.drawn.attrs} aria-pressed="${!!o.drawn.on}" aria-label="A cover drawn from the colours" style="${o.drawn.style}">${PV_ART}<small>Drawn</small></button>
+      ${o.items.map((it, i) => { const img = `<img src="${esc(it.src)}" alt="" loading="lazy">`, tag = it.tag ? `<small>${esc(it.tag)}</small>` : '';
+        return it.x ? `<span class="lk-pic lk-it"><button type="button" class="lk-sel" id="lk_pic${i}" ${it.attrs} aria-pressed="${!!it.on}" aria-label="${esc(it.label)}">${img}</button>${tag}<button class="lk-x" type="button" ${it.x} aria-label="${esc(it.xlabel)}">×</button></span>`
+          : `<button type="button" class="lk-pic" id="lk_pic${i}" ${it.attrs} aria-pressed="${!!it.on}" aria-label="${esc(it.label)}">${img}${tag}</button>`; }).join('')}
+    </div>`;
+}
+// Where the row was slid to stays when the step is drawn again (the editor draws the whole step at each pick), and the
+// picture that is the cover is in view when the row first shows.
+const COVS = { x: 0, el: null };
+document.addEventListener('scroll', e => { if (e.target && e.target.classList && e.target.classList.contains('lk-strip')) COVS.x = e.target.scrollLeft; }, true);
+new MutationObserver(() => { const st = document.querySelector('.lk-strip'); if (!st || st === COVS.el) return; COVS.el = st; st.scrollLeft = COVS.x;
+  const on = st.querySelector('[aria-pressed="true"]'), r = on && on.getBoundingClientRect(), q = st.getBoundingClientRect();
+  if (r && (r.right > q.right || r.left < q.left)) st.scrollLeft += r.left - q.left - 8; COVS.x = st.scrollLeft; }).observe(document.documentElement, { childList: true, subtree: true });
+// A tap moves the mark at once, before anything is read or drawn.
+function coverMarkNow(b){ const st = b && b.closest('.lk-strip'); if (!st) return; st.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
 function lookHTML(m){
   setTimeout(() => { lookPaint(); const x = document.querySelector('.lk-strip [aria-pressed="true"]'); if (x) { const st = x.parentElement, r = x.getBoundingClientRect(), q = st.getBoundingClientRect(); if (r.right > q.right) st.scrollLeft += r.left - q.left - 8; } WPS.x = 0; wpsInView(); });   // the drawn cover's colours, once the phone knows them; the cover and the colours chosen in view
   return slimStep(m, 'Already chosen for you. Tap anything to change it.', `<section class="card lk-card" id="lookCard">${lookCardHTML()}</section>`, 'look-page');
@@ -1321,16 +1444,10 @@ const lookPalVars = p => `--a1:${p.acc[0]};--a2:${p.acc[1]};--a3:${p.acc[2]};--a
 async function lookPaint(){ const d = document.querySelector('.lk-drawn'); if (d) d.style.cssText = lookPalVars(await phonePalette()); }
 const lookArtOpen = () => !!(CM.artOpen || CM.artJob || CM.artRes || CM.artErr || CM.artWords != null);
 function lookCoverHTML(){
-  const own = obOwnCover(), drawn = !own && A.coverChoice === 'drawn', cur = String(A.coverUrl || '').split('?')[0];
-  const pics = [...new Set([cur, ...(A.listingPhotos || [])].filter(p => typeof p === 'string' && /^https:/.test(p)).map(p => p.split('?')[0]))].slice(0, 18);
-  const shown = own ? srcOf(own) : !drawn && cur ? obSized(cur) : '';
+  const items = obCoverItems(), up = obCoverUp(), drawn = !up && A.coverChoice === 'drawn', cur = String(A.coverUrl || '').split('?')[0];
+  const shown = up ? srcOf(up) : !drawn && cur ? obSized(cur) : '';
   return `<div class="lk-row"><div class="lk-hd"><b id="l_cover">Cover picture</b></div><p class="hint">Use one of your photos as it is, or have a new one drawn from it.</p>
-    <div class="lk-strip" role="group" aria-labelledby="l_cover">
-      <label class="lk-pic lk-up"><input class="sr" type="file" accept="image/*" data-obcoverfile="1"><b aria-hidden="true">+</b><small>Your own</small></label>
-      <button type="button" class="lk-pic lk-drawn" id="lk_drawn" data-coverchoice="drawn" aria-pressed="${drawn}" aria-label="A cover drawn from the colours" style="${lookPalVars(worldPal(worldNow()))}">${PV_ART}<small>Drawn</small></button>
-      ${own ? `<span class="lk-pic lk-own"><img src="${esc(srcOf(own))}" alt="Your own picture, the cover now"><button class="lk-x" type="button" data-del="${own.id}" aria-label="Remove your picture">×</button></span>` : ''}
-      ${pics.map((p, i) => `<button type="button" class="lk-pic" id="lk_pic${i}" data-obcover="${esc(p)}" aria-pressed="${!own && !drawn && p === cur}" aria-label="Use this photo as the cover"><img src="${esc(obSized(p))}" alt="" loading="lazy"></button>`).join('')}
-    </div>${shown ? `<div class="lk-artrow"><span>Want something unique? We redraw the photo you picked as an artwork.</span><button class="btn small" type="button" id="lk_art" data-lkart="1" aria-expanded="${lookArtOpen()}">Make it artistic</button></div>` : ''}${shown && lookArtOpen() ? lookArtHTML(shown) : ''}</div>`;
+    ${coverStripHTML({ labelId: 'l_cover', up: 'data-obcoverfile="1"', drawn: { attrs: 'data-coverchoice="drawn"', on: drawn, style: lookPalVars(worldPal(worldNow())) }, items })}${shown ?`<div class="lk-artrow"><span>Want something unique? We redraw the photo you picked as an artwork.</span><button class="btn small" type="button" id="lk_art" data-lkart="1" aria-expanded="${lookArtOpen()}">Make it artistic</button></div>` : ''}${shown && lookArtOpen() ? lookArtHTML(shown) : ''}</div>`;
 }
 function lookArtHTML(shown){
   const g = window.__acctGuide && window.__acctGuide(), busy = !!CM.artJob;
@@ -1348,8 +1465,8 @@ function lookArtHTML(shown){
 const lookWorldsHTML = () => `<div class="lk-row" id="lk_worlds"><div class="lk-hd"><b id="l_world">Colours</b></div><p class="hint">Each has its own colours and title font. Tap one to see your guide in it.</p>
     ${lookWorldsRow()}</div>`;
 function lookWorldsRow(){
-  const own = obOwnCover(), cur = String(A.coverUrl || '').split('?')[0], cover = own ? srcOf(own) : A.coverChoice !== 'drawn' && /^https:/.test(cur) ? obSized(cur) : '';
-  const pics = {}; for (const k of ['cover', 'logo']) if (picOf(k)) pics[k] = picWorldNow(k);
+  const up = obCoverUp(), cur = String(A.coverUrl || '').split('?')[0], cover = up ? srcOf(up) : A.coverChoice !== 'drawn' && /^https:/.test(cur) ? obSized(cur) : '';
+  const pics = {}; for (const k of ['cover', 'logo']) if (picOf(k)) pics[k] = picWorldShown(k);
   return worldRowHTML({ sel: worldSel(), cover, pics });
 }
 function lookLogoHTML(){
@@ -1366,33 +1483,79 @@ async function lookWorldPick(id){
   queueSave(); await lookRefresh();
   if (id === 'cover' || id === 'logo') { await picWorld(id); if (worldStore()) await lookRefresh(); }
 }
-async function obDropCovers(){ for (const u of uploads.filter(x => x.kind === 'cover')) { try { await idb.del(u.id); } catch (e) { /* gone from memory anyway */ } } uploads = uploads.filter(x => x.kind !== 'cover'); }
+// The cover upload leaves the cover (the host's own picture always wins in the guide, generate-site.py): their own picture
+// stays in the row (kind 'coverOff'), an artwork stays in A.coverArts. Nothing is deleted.
+async function obDropCovers(){
+  for (const u of uploads.filter(x => x.kind === 'cover')) {
+    if (obIsArt(u)) { try { await idb.del(u.id); } catch (e) { /* gone from memory anyway */ } uploads = uploads.filter(x => x !== u); }
+    else { u.kind = 'coverOff'; await saveUpload(u); }
+  }
+}
+// The host's own picture, gone for good (its x, or another of their own taking its place).
+async function obForgetOwn(){
+  const own = uploads.filter(x => (x.kind === 'cover' && !obIsArt(x)) || x.kind === 'coverOff');
+  for (const u of own) { try { await idb.del(u.id); } catch (e) { /* gone from memory anyway */ } }
+  uploads = uploads.filter(x => !own.includes(x));
+}
+// An artwork becomes the cover: one upload of kind 'cover', already in the guide's storage (made: 'ai', for the credits).
+async function obArtUse(a){
+  await obDropCovers();
+  const rec = { id: a.path.split('/').pop().replace(/\.jpg$/, ''), kind: 'cover', name: 'Artistic cover.jpg', room: '', path: a.path, url: a.url, made: 'ai', createdAt: a.at || new Date().toISOString() };
+  uploads = uploads.filter(x => x.id !== rec.id); uploads.push(rec); await saveUpload(rec);
+}
+// Every artwork made is kept in the row the moment it is drawn, newest first (editor.js artPoll asks here in the builder).
+function obArtKeep(res, source){
+  const g = window.__acctGuide && window.__acctGuide(); if (!g || !res || !res.path || !res.url) return;
+  const path = g.id + '/' + res.path, arts = (Array.isArray(A.coverArts) ? A.coverArts : []).filter(a => a && a.path !== path);
+  A.coverArts = [{ path, url: res.url, source: String(source || '').split('?')[0], at: new Date().toISOString() }, ...arts]; queueSave();
+}
+// The cover changed: saved; the colours, when they come from the cover, read from the new picture before the step and the
+// phone are drawn again (as lookWorldPick), a moment at most: a picture that takes longer arrives by itself (worldArrived).
+async function obCoverChanged(){
+  queueSave();
+  if (worldAsked() === 'cover' && picOf('cover') && picWorldNow('cover') === undefined) await Promise.race([picWorld('cover'), new Promise(r => setTimeout(r, 900))]);
+  worldStore();
+  return lookRefresh();
+}
+// No cover picture of the host's any more: the listing's first cover, else the first photo, else the drawn one.
+function obCoverBack(){
+  const first = A.listingCover || (A.listingPhotos || [])[0] || '';
+  if (first) { A.coverUrl = first; A.coverChoice = 'listing'; } else A.coverChoice = 'drawn';
+}
 document.addEventListener('change', async e => {
   const t = e.target;
   // A colour world: saved (a picture's with its colours and the picture they came from), then the row and the phone redraw
   if (t.name === 'world' && !CM.on && route() === 'look') return lookWorldPick(t.value);
   if (!t.dataset || !t.dataset.obcoverfile || !t.files.length) return;
-  const f = [...t.files]; t.value = ''; await obDropCovers(); delete A.coverChoice; addFiles('cover', f, 1);
+  const f = [...t.files]; t.value = ''; await obForgetOwn(); await obDropCovers(); delete A.coverChoice; await addFiles('cover', f, 1); return obCoverChanged();
 });
 document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('[data-coverchoice],[data-obcover],[data-obart],[data-obartuse],[data-lkart]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('[data-coverchoice],[data-obcover],[data-obown],[data-obowndel],[data-obartpick],[data-obartdel],[data-obart],[data-obartuse],[data-lkart]'); if (!b) return;
   if (b.dataset.lkart) { const open = !lookArtOpen(); CM.artOpen = open; if (!open && !CM.artJob) { CM.artWords = null; CM.artErr = ''; CM.artRes = null; } return lookRefresh(); }
-  // the host's own picture always wins in the guide (generate-site.py), so choosing another cover lets it go
-  if (b.dataset.coverchoice) { await obDropCovers(); A.coverChoice = b.dataset.coverchoice; queueSave(); return lookRefresh(); }
-  if (b.dataset.obcover) { await obDropCovers(); A.coverUrl = b.dataset.obcover; A.coverChoice = 'listing'; queueSave(); return lookRefresh(); }
-  if (b.dataset.obartuse && CM.artRes) {   // the drawing becomes the host's own cover picture, already in the guide's storage
+  const art = p => (Array.isArray(A.coverArts) ? A.coverArts : []).find(a => a && a.path === p);
+  if (b.dataset.coverchoice) { coverMarkNow(b); await obDropCovers(); A.coverChoice = b.dataset.coverchoice; return obCoverChanged(); }
+  if (b.dataset.obcover) { coverMarkNow(b); await obDropCovers(); A.coverUrl = b.dataset.obcover; A.coverChoice = 'listing'; return obCoverChanged(); }
+  if (b.dataset.obown) { const own = uploads.find(u => u.id === b.dataset.obown); if (!own) return; coverMarkNow(b); await obDropCovers(); own.kind = 'cover'; await saveUpload(own); delete A.coverChoice; return obCoverChanged(); }
+  if (b.dataset.obartpick) { const a = art(b.dataset.obartpick); if (!a) return; coverMarkNow(b); await obArtUse(a); delete A.coverChoice; return obCoverChanged(); }
+  if (b.dataset.obowndel) { const was = !!obOwnCover(); await obForgetOwn(); if (was) obCoverBack(); return obCoverChanged(); }
+  if (b.dataset.obartdel) {
+    const p = b.dataset.obartdel, up = obCoverUp(), was = !!up && up.path === p;
+    A.coverArts = (A.coverArts || []).filter(a => a && a.path !== p);
+    if (was) { try { await idb.del(up.id); } catch (err) { /* gone from memory anyway */ } uploads = uploads.filter(x => x !== up); obCoverBack(); }
+    return obCoverChanged();
+  }
+  if (b.dataset.obartuse && CM.artRes) {   // the drawing becomes the cover; it is already in the row (obArtKeep)
     const g = window.__acctGuide && window.__acctGuide(); if (!g) return;
-    await obDropCovers();
-    const rec = { id: CM.artRes.path.split('/').pop().replace(/\.jpg$/, ''), kind: 'cover', name: 'Artistic cover.jpg', room: '', path: g.id + '/' + CM.artRes.path, url: CM.artRes.url, createdAt: new Date().toISOString() };
-    uploads.push(rec); await saveUpload(rec); CM.artRes = null; CM.artOpen = false; queueSave(); toast('Your new cover is set'); return lookRefresh();
+    obArtKeep(CM.artRes, CM.artSrc); await obArtUse(art(g.id + '/' + CM.artRes.path)); delete A.coverChoice;
+    CM.artRes = null; CM.artOpen = false; toast('Your new cover is set'); return obCoverChanged();
   }
   const k = b.dataset.obart, g = window.__acctGuide && window.__acctGuide(); if (!g) return;
   if (k === 'words') { CM.artWords = CM.artWords || ''; await lookRefresh(); const x = document.getElementById('ob_artw'); if (x) x.focus(); return; }
   let words = null;
   if (k === 'draw') { words = ((document.getElementById('ob_artw') || {}).value || '').trim(); CM.artWords = words; if (!words) return toast('Say how it should look first.'); }
   if (k === 'again') words = CM.artLast;
-  // the picture to redraw: the host's own (sent to the guide's storage first) or the listing photo
-  const own = obOwnCover(), cur = String(A.coverUrl || '').split('?')[0];
+  // the picture to redraw: the cover now, the host's own (sent to the guide's storage first) or an artwork, or the listing photo
+  const own = obCoverUp(), cur = String(A.coverUrl || '').split('?')[0];
   try {
     if (own && !own.path) { CM.artJob = { status: 'queued', since: Date.now() }; render(); await window.__acctSendOne(own); }
     const src = own ? `${SB.url}/storage/v1/object/public/guide-assets/${own.path}` : cur;

@@ -998,8 +998,8 @@ def write_host_places(rows, file, delivery=None, before=()):
 fav, night = host_list('favEat'), host_list('favNight')
 # The food delivery apps go with the host's list into its file (a guide with no place of the host's has no Eat and drink:
 # none written, the editor's switches add them). On in no country today (available.json): nothing written.
-if fav: write_host_places(fav, 'restaurants', found_apps('delivery') if part_on('restaurants/delivery') else None)
-if night: write_host_places(night, 'nightlife')   # a place the host put in both lists stays in both: a bar for dinner and for late drinks
+eat_items = write_host_places(fav, 'restaurants', found_apps('delivery') if part_on('restaurants/delivery') else None) if fav else []
+if night: write_host_places(night, 'nightlife', before=eat_items)   # a place already in Eat and drink is not listed again in Nightlife (the maker refuses it as it is added; one pin on the map)
 # Things to do: only what the host chose, the cards they kept in the swipe game and the places they added (Yohann, 30 Oct
 # 2026: nothing goes in that the host has not seen). A place the research found too keeps its description, with the host's
 # comment if any. The rest of the research goes to docs/more-places.json, without the cards they turned down: the worker

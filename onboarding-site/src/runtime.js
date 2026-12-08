@@ -274,7 +274,7 @@ const blDate = s => { try { return new Intl.DateTimeFormat(UIL, { day: 'numeric'
 const blSame = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 // For every step of the build (editor.js PROG_STEPS.build, by index): what it does for this guide.
 function blStepLines(k){
-  const names = ['favEat', 'favNight', 'favDo'].flatMap(placeRows).map(r => String(r.p || '').trim()).filter(x => x && x.length <= 40);
+  const names = ['favEat', 'favNight', 'favDo'].flatMap(placeRows).map(r => String(r.p || '').trim() || (r.gid ? gKnown(r.gid) || String(r.q || '').trim() : '')).filter(x => x && x.length <= 40);   // a place picked: by the name this page knows (start.js gKnown, never saved), else the host's words
   const photos = uploads.filter(u => u.kind === 'photo').length, town = v('town');
   switch (k) {
     case 0: return ['Reading your answers and your photos.'];

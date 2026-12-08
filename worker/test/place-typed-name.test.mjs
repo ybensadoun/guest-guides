@@ -68,7 +68,7 @@ test('hostPlaces: no Google key, or a place Google does not find: a picked row i
   assert.deepEqual(g, { 'gid:Gunknown0005': { name: 'Bar del Port' } });
 });
 
-// The generator: one place once per list, the first comment that is not empty kept; a place in two lists stays in both.
+// The generator: one place once per list, the first comment that is not empty kept; Eat and drink before Nightlife.
 let n = 0;
 function generate(answers, geocode) {
   const src = mkdtempSync(join(tmpdir(), 'gen-twice-')), slug = `zz-test-twice-${process.pid}-${++n}`, site = resolve(ROOT, 'sites', slug);
@@ -84,7 +84,7 @@ function generate(answers, geocode) {
 }
 const pin = (name, gid, k) => ({ name, lat: 41.2 + k / 100, lng: 1.5, km: k, town: 'Vilainventada', ...(gid ? { gid } : {}) });
 
-test('generator: the same place twice in a list is one item, with the first comment; a place in Eat and drink and in Nightlife stays in both', () => {
+test('generator: the same place twice in a list is one item, with the first comment; in Eat and drink and Nightlife, Eat and drink keeps it', () => {
   const g = generate({
     favEat: [{ p: '', gid: 'Gobrador0001', q: 'Obrador' }, { p: '', gid: 'Gobrador0001', q: 'Obrador', c: 'The best bread' }, { p: 'Bar Pepe', c: 'Tapas' }, { p: 'bar pepe', c: 'Other words' }, { p: 'Can Pep' }],
     favNight: [{ p: '', gid: 'Gobrador0001', c: 'Late drinks' }, { p: 'Club Y' }, { p: 'Club Y' }],
@@ -94,8 +94,7 @@ test('generator: the same place twice in a list is one item, with the first comm
   assert.deepEqual(g.eat.items.map(x => x.name.en), ["L'Obrador", 'Bar Pepe', 'Can Pep']);
   assert.equal(g.eat.items[0].description.en, 'The best bread');   // the first comment that is not empty
   assert.equal(g.eat.items[1].description.en, 'Tapas');            // the first one, not the second
-  assert.deepEqual(g.night.items.map(x => x.name.en), ["L'Obrador", 'Club Y']);  // in both lists on purpose: it stays in both
-  assert.equal(g.night.items[0].description.en, 'Late drinks');
+  assert.deepEqual(g.night.items.map(x => x.name.en), ['Club Y']);  // L'Obrador is in Eat and drink already
   assert.deepEqual(g.todo.items.map(x => x.name.en), ['Museu Inventat']);
   assert.equal(g.todo.items[0].description.en, 'On a rainy day');
 });

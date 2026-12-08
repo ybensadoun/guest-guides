@@ -255,7 +255,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'place-why': gPlaceWhy, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -1780,15 +1780,16 @@ async function gBuilder() {
     const fake = (ctx, asked, o = {}) => ctx.route('**/api/places**', r => { const q = new URL(r.request().url()).searchParams, id = q.get('name');
       if (id) { asked.push(`${id}:${q.get('lang')}`); return json(r, o.silent ? { ok: false, message: 'Could not reach Google right now.' } : { ok: true, name: NAMES[id] || 'Place ' + id }); }
       return json(r, q.get('probe') ? { ok: true, enabled: true } : { ok: true, lat: A0.lat, lng: A0.lng, places: [] }); });
-    for (const [w, h, lang, kept, matched] of [[1280, 860, 'ca', 'Un lloc que has guardat', 'Trobat a'], [360, 780, 'es', 'Un sitio que has guardado', 'Encontrado en']]) {
+    for (const [w, h, lang, kept, picked] of [[1280, 860, 'ca', 'Un lloc que has guardat', 'Un lloc que has triat'], [360, 780, 'es', 'Un sitio que has guardado', 'Un lugar que has elegido']]) {
       const { ctx, p, errors } = await open(browser, { ...B, answers }, w, h, { 'porta-lang-v1': lang }), asked = [], tag = `a picked place's name, ${w} px, ${lang}`; await fake(ctx, asked);
       await p.goto('http://editor.test/#favourites'); await ready(p); await settle(p, 250);
-      const line = () => p.$$eval('#pl_favEat .pl-at.ok', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+      // Since 8 Dec 2026 a picked row has no field: its title is the place's name (picked-row group).
+      const line = () => p.$$eval('#pl_favEat .pl-row.pl-picked', els => els.map(e => [e.querySelector('.pl-nm'), e.querySelector('.pl-wh')].map(x => x ? x.textContent.replace(/\s+/g, ' ').trim() : '').join(' / ')));
       const before = await line();
-      ok(`${tag}: while Google's answer is on its way, the row says what it said before`, before.length === 2 && before.every(t => t.startsWith(`✓ ${matched} Google Maps`)) && !asked.length, before.join(' | '));
+      ok(`${tag}: while Google's answer is on its way, the picked row says "${picked}", the row the host named says its name`, before.length === 2 && before[0] === `${picked} / Google Maps` && before[1] === 'Bar Pepe / Google Maps' && !asked.length, before.join(' | '));
       await settle(p, 2200);
-      const after = await line(), field = await p.inputValue('#pl_favEat .pl-row input').catch(() => 'x');
-      ok(`${tag}: then the line under the field says the place's own name, beside "Google Maps"; the field stays the host's (empty)`, /^✓ Local social Can Gordei Google Maps/.test(after[0] || '') && after[1].startsWith(`✓ ${matched} Google Maps`) && field === '', `${after.join(' | ')} | field "${field}"`);
+      const after = await line(), field = await p.$$eval('#pl_favEat .pl-row input[data-f="p"]', els => els.length);
+      ok(`${tag}: then the picked row's title is the place's own name, beside "Google Maps"; no field in either row`, after[0] === 'Local social Can Gordei / Google Maps' && after[1] === 'Bar Pepe / Google Maps' && field === 0, `${after.join(' | ')} | ${field} fields`);
       if (w >= 1000) { const ph = (await inPhone(p, d => d.body.textContent)) || '';
         ok(`${tag}: the phone lists it by that name with the host's comment and "Google Maps", and the host's own "Bar Pepe" as before`, /Local social Can Gordei/.test(ph) && /El millor arròs/.test(ph) && /Google Maps/.test(ph) && /Bar Pepe/.test(ph), ph.replace(/\s+/g, ' ').slice(0, 200)); }
       await p.screenshot({ path: join(SHOTS, `place-name-live-${w}-${lang}.png`), fullPage: w < 1000 });
@@ -1818,9 +1819,9 @@ async function gBuilder() {
     { const { ctx, p, errors } = await open(browser, { ...B, answers }, 1280, 860), asked = []; await fake(ctx, asked, { silent: true });
       await p.goto('http://editor.test/#nearby'); await ready(p); await p.waitForSelector('.sw-picks', { timeout: 5000 }).catch(() => {}); await settle(p, 2300);
       const picks = (await p.textContent('.sw-picks').catch(() => '')) || '';
-      await go(p, '#favourites'); await settle(p, 1700); const at = await p.$$eval('#pl_favEat .pl-at.ok', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+      await go(p, '#favourites'); await settle(p, 1700); const at = await p.$$eval('#pl_favEat .pl-picked .pl-nm', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
       await go(p, '#nearby'); await settle(p, 1700);
-      ok('a picked place\'s name, no answer from Google: "A place you kept" and "Matched on" as before, asked once per place and not again', /A place you kept/.test(picks) && at[0].startsWith('✓ Matched on Google Maps') && asked.map(x => x.split(':')[0]).sort().join() === 'g-do,g-eat,g-kept' && !errors.length, `${asked.join(' ')} | ${at[0]}`);
+      ok('a picked place\'s name, no answer from Google: "A place you kept" and "A place you picked" as before, asked once per place and not again', /A place you kept/.test(picks) && at[0] === 'A place you picked' && asked.map(x => x.split(':')[0]).sort().join() === 'g-do,g-eat,g-kept' && !errors.length, `${asked.join(' ')} | ${at[0]}`);
       await ctx.close(); }
     // The cap: 45 picked rows with no name, 40 questions in the visit.
     { const many = { ...B.answers, favEat: Array.from({ length: 45 }, (_, i) => ({ p: '', c: '', gid: 'g-many-' + i })), favDo: [], swipes: {} };
@@ -1842,16 +1843,16 @@ async function gBuilder() {
     await p.waitForSelector(list, { timeout: 3000 }).catch(() => {});
     ok('half-typed name: the list says the distance with its unit held to the number', /1 km/.test(await p.textContent(list).catch(() => '')), await p.textContent(list).catch(() => ''));
     await p.click(list); await settle(p, 1400);
-    const at = await p.textContent(row + ' .pl-at.ok').catch(() => '');
-    ok('half-typed name: the field no longer keeps "Local Social Can Gor"; it asks for the name, with the place found under it', (await p.inputValue(field)) === '' && /Local social Can Gordei · Avinguda de Can Gordei/.test(at) && /1 km/.test(at) && /Google Maps/.test(at), `${await p.inputValue(field)} | ${at}`);
+    // Since 8 Dec 2026 the row becomes a place picked: no field, the place's name as its title, where it is under it.
+    const at = await p.evaluate(sel => { const r = document.querySelector(sel), t = x => (r.querySelector(x) || {}).textContent || ''; return { field: !!r.querySelector('input[data-f="p"]'), title: t('.pl-nm').trim(), line: t('.pl-wh').replace(/\s+/g, ' ').trim() }; }, row);
+    ok('half-typed name: "Local Social Can Gor" is nowhere in the row; the row is the place picked, its name as its title, where it is under it', !at.field && at.title === 'Local social Can Gordei' && /^Avinguda de Can Gordei, Can Gordei, Spain · 1 km · Google Maps$/.test(at.line), JSON.stringify(at));
     const phone = await p.evaluate(() => { const f = document.getElementById('phoneFrame'); return f && f.contentDocument ? f.contentDocument.body.innerText : ''; });
     ok('half-typed name: the phone lists the place by its own name, not the half-typed words', /Local social Can Gordei/.test(phone) && !/Can Gor(?!dei)/.test(phone), phone.replace(/\s+/g, ' ').slice(0, 160));
     { const A = await stored(p), r = (A.favEat || []).find(x => x.gid === 'g-gordei') || {}, all = JSON.stringify(A);
       ok('half-typed name: only Google\'s id is saved, no name of Google\'s and no half-typed one', r.gid === 'g-gordei' && !String(r.p || '').trim() && !/Gordei|Can Gor/.test(all), JSON.stringify(r)); }
     await p.screenshot({ path: join(SHOTS, 'place-half-typed-1280.png') });
-    await p.locator(field).pressSequentially('Local social Can Gordei', { delay: 15 }); await settle(p, 1400);
     { const A = await stored(p), r = (A.favEat || []).find(x => x.gid === 'g-gordei') || {};
-      ok('half-typed name: the name the host then types is the place\'s, and the pick stays', r.p === 'Local social Can Gordei' && !!(await p.$(row + ' .pl-at.ok')), JSON.stringify(r)); }
+      ok('half-typed name: nothing asks the host for the name: the row is kept as picked, with no words of the host (q empty)', r.q === '' && !!(await p.$(row + '.pl-picked')) && !(await p.$(row + ' input[data-f="p"]')), JSON.stringify(r)); }
     ok('half-typed name: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
   // ---- A place's name, looked up as the host types (Yohann, 30 Oct 2026): the host sees which place it is, the row keeps Google's id ----
@@ -1871,13 +1872,15 @@ async function gBuilder() {
     ok('place lookup: "Google Maps" is written at the foot of Google\'s list', await p.isVisible(row + ' .pl-sug .pl-gm') && (await p.textContent(row + ' .pl-sug .pl-gm')) === 'Google Maps');
     await p.locator(row).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SHOTS, 'place-lookup-360.png') });
     await p.click(list); await settle(p, 150);
-    ok('place lookup: a tap keeps the host\'s words (with capitals), says which place it is with Google Maps, and moves on to the comment', (await p.inputValue(field)) === 'Llul de Llebre' && /Restaurant Ull de Llebre · Carrer Santa Cristina, La Bisbal/.test(await p.textContent(row + ' .pl-at.ok').catch(() => '')) && (await p.textContent(row + ' .pl-at a').catch(() => '')) === 'Google Maps' && /query=Llul%20de%20Llebre&query_place_id=g-ull/.test(await p.getAttribute(row + ' .pl-at a', 'href').catch(() => '')) && (await p.evaluate(() => document.activeElement.tagName)) === 'TEXTAREA' && await hidden(row + ' .pl-sug'));
+    ok('place lookup: a tap makes the row the place picked (its name, where it is, Google Maps by its id) and moves on to the comment', !(await p.$(field)) && (await p.textContent(row + ' .pl-nm').catch(() => '')) === 'Restaurant Ull de Llebre' && /^Carrer Santa Cristina, La Bisbal del Penedès, Spain · 3\u00a0km · Google Maps$/.test(((await p.textContent(row + ' .pl-wh').catch(() => '')) || '').trim()) && (await p.textContent(row + ' .pl-wh a').catch(() => '')) === 'Google Maps' && /query_place_id=g-ull/.test(await p.getAttribute(row + ' .pl-wh a', 'href').catch(() => '')) && (await p.evaluate(() => document.activeElement.tagName)) === 'TEXTAREA' && !(await p.$(row + ' .pl-sug')));
     await settle(p, 1200);
     { const A = await stored(p), r = (A.favEat || []).find(x => x.gid === 'g-ull') || {}, all = JSON.stringify(A);
-      ok('place lookup: a picked suggestion saves the host\'s words and Google\'s id, no name, address or distance of Google\'s', r.p === 'Llul de Llebre' && Object.keys(r).every(k => ['p', 'c', 'gid'].includes(k)) && !/Restaurant Ull de Llebre|Carrer Santa Cristina/.test(all), JSON.stringify(r)); }
+      ok('place lookup: a picked suggestion saves the host\'s words (with capitals) as q and Google\'s id, no name, address or distance of Google\'s', r.p === '' && r.q === 'Llul de Llebre' && Object.keys(r).every(k => ['p', 'c', 'gid', 'q'].includes(k)) && !/Restaurant Ull de Llebre|Carrer Santa Cristina/.test(all), JSON.stringify(r)); }
     await p.locator(row).scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SHOTS, 'place-picked-360.png') });
     await go(p, '#nearby'); await go(p, '#favourites');
-    ok('place lookup: the row keeps the place it picked', !!(await p.$(row + ' .pl-at.ok')));
+    ok('place lookup: the row keeps the place it picked', !!(await p.$(row + '.pl-picked')) && (await p.textContent(row + ' .pl-nm').catch(() => '')) === 'Restaurant Ull de Llebre');
+    await p.click(row + ' [data-plchg]'); await settle(p, 150);
+    ok('place lookup: Change brings the field back with the host\'s words', (await p.inputValue(field).catch(() => '')) === 'Llul de Llebre');
     await p.click(field); await p.keyboard.press('End'); await p.keyboard.type('x'); await settle(p, 100);
     ok('place lookup: another name is no longer the place picked, and nothing nags while typing', !(await p.$(row + ' .pl-at.ok')) && await hidden(row + ' .pl-at.miss'));
     await p.waitForSelector(list, { timeout: 3000 }).catch(() => {});
@@ -1887,7 +1890,10 @@ async function gBuilder() {
     ok('place lookup: a name that was not picked says so once the host moves on, and what it means', /may have no map pin/.test(await p.textContent(row + ' .pl-at.miss').catch(() => '')) && await p.isVisible(row + ' .pl-at.miss'));
     await p.click(field); await p.waitForSelector(list, { timeout: 3000 }).catch(() => {});
     await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await settle(p, 150);
-    ok('place lookup: the list works with the keyboard, and a name left unpicked offers it again on coming back', (await p.inputValue(field)) === 'Llul de Llebrex' && !!(await p.$(row + ' .pl-at.ok')));
+    await settle(p, 1300);
+    { const r = ((await stored(p)).favEat || []).find(x => x.gid) || {};
+      ok('place lookup: the list works with the keyboard, and a name left unpicked offers it again on coming back', !!(await p.$(row + '.pl-picked')) && /^g-(ull|long)$/.test(r.gid || ''), JSON.stringify(r)); }
+    await p.click(row + ' [data-plchg]'); await settle(p, 150);
     const before = asked.length; await p.fill(field, 'https://maps.app.goo.gl/abc123'); await settle(p, 500);
     ok('place lookup: a link is kept as it is: no search, no list, no warning', asked.length === before && await hidden(row + ' .pl-sug') && !(await p.$(row + ' .pl-at.ok')) && !(await p.$(row + ' .pl-at.miss')));
     await p.fill(field, 'nowhere'); await settle(p, 500); await p.click(row + ' textarea'); await settle(p, 300);
@@ -1900,8 +1906,8 @@ async function gBuilder() {
     const { ctx, p, errors } = await open(browser, G, 360, 780);
     await ctx.route('**/api/places**', r => json(r, { ok: true, enabled: true, places: [] }));
     await p.goto('http://editor.test/#favourites'); await ready(p); await settle(p, 300);
-    const at = await p.$$eval('#pl_favEat .pl-at.ok', els => els.map(e => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), a: (e.querySelector('a') || {}).href || '' })));
-    ok('place lookup, after a reload: a picked row says it is matched, with Google Maps by its id, and an older row shows nothing of Google\'s address', at.length === 2 && at.every(x => x.t === '✓ Matched on Google Maps') && /query_place_id=g-ull/.test(at[0].a) && /query_place_id=g-old/.test(at[1].a), JSON.stringify(at));
+    const at = await p.$$eval('#pl_favEat .pl-row.pl-picked', els => els.map(e => ({ t: e.querySelector('.pl-nm').textContent.trim(), w: e.querySelector('.pl-wh').textContent.replace(/\s+/g, ' ').trim(), a: (e.querySelector('.pl-wh a') || {}).href || '' })));
+    ok('place lookup, after a reload: a row picked in an earlier session is a place picked with its own name and Google Maps by its id, and an older row shows nothing of Google\'s address', at.length === 2 && at[0].t === 'Ull de Llebre' && at[1].t === 'Restaurant Old Pick' && at.every(x => x.w === 'Google Maps') && /query_place_id=g-ull/.test(at[0].a) && /query_place_id=g-old/.test(at[1].a), JSON.stringify(at));
     await p.locator('#pl_favEat .pl-row >> nth=1').scrollIntoViewIfNeeded(); await p.screenshot({ path: join(SHOTS, 'place-matched-360.png') });
     ok('place lookup, after a reload: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
@@ -1919,28 +1925,31 @@ async function gBuilder() {
     await p.click('[data-pladd="favEat"]'); await settle(p, 150);
     const n1 = await p.$$eval(rows, r => r.length);
     await pick(n1, 'La Locanda dei Sapori El Vendrell');
-    ok(`name of a pick, builder, ${tag}: the name typed with its town keeps the name, as typed, and the town goes`, (await p.inputValue(field(n1))) === 'La Locanda dei Sapori' && /Restaurant La Locanda dei Sapori · Carrer de Mar, El Vendrell, Spain · 9\u00a0km/.test(await p.textContent(at(n1)).catch(() => '')), await p.inputValue(field(n1)));
+    const pk = n => p.evaluate(sel => { const r = document.querySelector(sel), t = x => ((r && r.querySelector(x)) || {}).textContent || ''; return { picked: !!r && r.classList.contains('pl-picked'), title: t('.pl-nm').trim(), line: t('.pl-wh').replace(/\s+/g, ' ').trim(), focused: !!r && document.activeElement === r.querySelector('textarea'), seen: !!r && r.getBoundingClientRect().top >= 0 && r.querySelector('.pl-wh').getBoundingClientRect().bottom <= innerHeight }; }, `${rows}:nth-child(${n})`);
+    const k1 = await pk(n1);
+    ok(`name of a pick, builder, ${tag}: the name typed with its town is a place picked, Google's name as its title, where it is under it`, k1.picked && k1.title === 'Restaurant La Locanda dei Sapori' && /^Carrer de Mar, El Vendrell, Spain · 9\skm · Google Maps$/.test(k1.line), JSON.stringify(k1));
     await p.$eval(`${rows}:nth-child(${n1})`, e => e.scrollIntoView({ block: 'center' })); await settle(p, 600); await p.screenshot({ path: join(SHOTS, `builder-name-kept-${w}.png`) });
     await p.click('[data-pladd="favEat"]'); await settle(p, 150);
     const n2 = n1 + 1; await pick(n2, 'restaurant La Bisbal del Penedès');
-    const asked = await p.evaluate(([f, a]) => { const i = document.querySelector(f), l = document.querySelector(a); return { value: i.value, focused: document.activeElement === i, ph: i.placeholder, line: l && l.textContent.replace(/\s+/g, ' ').trim(), seen: !!l && l.getBoundingClientRect().bottom <= innerHeight && l.getBoundingClientRect().top >= 0, below: !!l && l.getBoundingClientRect().top >= i.getBoundingClientRect().bottom }; }, [field(n2), at(n2)]);
-    ok(`name of a pick, builder, ${tag}: a search phrase is not kept: the field is empty, focused, says what to do, and the place found stays in view under it`, asked.value === '' && asked.focused && asked.ph === 'Now type its name' && /Restaurant la Societat · Carrer Major, La Múnia, Spain · 18 km Google Maps/.test(asked.line || '') && asked.seen && asked.below, JSON.stringify(asked));
-    ok(`name of a pick, builder, ${tag}: nothing in the row overlaps, nothing sticks out, the placeholder is whole`, !(await rowClash(p, `${rows}:nth-child(${n2})`, ['input', '.pl-at', 'textarea', '.x', '.pl-sug:not([hidden])'])).length && await phFits(p, field(n2)), (await rowClash(p, `${rows}:nth-child(${n2})`, ['input', '.pl-at', 'textarea', '.x'])).join('; '));
+    const asked = await pk(n2);
+    ok(`name of a pick, builder, ${tag}: a search phrase is not kept: the row is the place picked under Google's name, in view, the comment focused; nothing is asked`, asked.picked && asked.title === 'Restaurant la Societat' && /^Carrer Major, La Múnia, Spain · 18\skm · Google Maps$/.test(asked.line) && asked.focused && asked.seen && !(await p.$(field(n2))), JSON.stringify(asked));
+    ok(`name of a pick, builder, ${tag}: nothing in the picked row overlaps, nothing sticks out`, !(await rowClash(p, `${rows}:nth-child(${n2})`, ['.pl-ok', '.pl-chg', '.pl-nm', '.pl-wh', 'textarea', '.x'])).length, (await rowClash(p, `${rows}:nth-child(${n2})`, ['.pl-ok', '.pl-chg', '.pl-nm', '.pl-wh', 'textarea', '.x'])).join('; '));
     await p.$eval(`${rows}:nth-child(${n2})`, e => e.scrollIntoView({ block: 'center' })); await settle(p, 600); await p.screenshot({ path: join(SHOTS, `builder-name-asked-${w}.png`) });
     await settle(p, 1200);
     { const A = await stored(p), r1 = (A.favEat || []).find(x => x.gid === 'g-loc') || {}, r2 = (A.favEat || []).find(x => x.gid === 'g-soc') || {}, all = JSON.stringify(A);
-      ok(`name of a pick, builder, ${tag}: the rows keep the host's name or none, and Google's id; never the search phrase, never Google's name`, r1.p === 'La Locanda dei Sapori' && r2.p === '' && !/Bisbal del Pened|Restaurant la Societat|Restaurant La Locanda|Carrer/.test(all), JSON.stringify([r1, r2])); }
+      ok(`name of a pick, builder, ${tag}: the rows keep the host's words that name the place or none (q), and Google's id; never the search phrase, never Google's name`, r1.p === '' && r1.q === 'La Locanda dei Sapori' && r2.p === '' && r2.q === '' && !/Bisbal del Pened|Restaurant la Societat|Restaurant La Locanda|Carrer/.test(all), JSON.stringify([r1, r2])); }
     await p.click(`${rows}:nth-child(${n2}) textarea`); await settle(p, 250);
-    ok(`name of a pick, builder, ${tag}: left empty, the row says so under the place found, once the host moves on`, /No name yet: type it, or we look it up in an open directory\./.test(await p.textContent(at(n2)).catch(() => '')) && await p.isVisible(`${at(n2)} .pl-nn`));
+    ok(`name of a pick, builder, ${tag}: left, the row stays the place picked and asks the host nothing`, !!(await p.$(`${rows}:nth-child(${n2}).pl-picked`)) && !(await p.$(`${rows}:nth-child(${n2}) .pl-nn`)) && !/No name yet/.test(await p.textContent(`${rows}:nth-child(${n2})`)));
     await go(p, '#send'); await settle(p, 300);
     const rv = await p.$$eval('.rv-nn', els => els.map(e => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), links: [...e.querySelectorAll('a')].map(a => a.getAttribute('href')) }))).catch(() => []);
     ok(`name of a pick, builder, ${tag}: Review lists the places with no name, in one sentence, with a link to their step`, rv.length === 1 && /^Places we will name for you\s*You picked these on the map without typing a name: we find their names when we build your guide, and any we cannot find waits in your editor\./.test(rv[0].t) && !/open directory/.test(rv[0].t) && rv[0].links.join() === '#favourites', JSON.stringify(rv));
     ok(`name of a pick, builder, ${tag}: Review, nothing overlaps`, !(await rowClash(p, '.rv-nn', ['b', '.hint', 'a'])).length, (await rowClash(p, '.rv-nn', ['b', '.hint', 'a'])).join('; '));
     await p.$eval('.rv-nn', e => e.scrollIntoView({ block: 'center' })).catch(() => {}); await settle(p, 300); await p.screenshot({ path: join(SHOTS, `review-nameless-${w}.png`) });
     await go(p, '#favourites'); await settle(p, 250);
-    await p.locator(field(n2)).click(); await p.locator(field(n2)).pressSequentially('Cal Societat', { delay: 15 }); await p.keyboard.press('Escape'); await settle(p, 1300);
+    await p.click(`${rows}:nth-child(${n2}) [data-plchg]`); await settle(p, 150);
+    await p.locator(field(n2)).pressSequentially(' Cal Societat', { delay: 15 }); await p.keyboard.press('Escape'); await settle(p, 1300);
     { const A = await stored(p), r2 = (A.favEat || []).find(x => x.p === 'Cal Societat') || {};
-      ok(`name of a pick, builder, ${tag}: the name typed when asked keeps the place picked`, r2.gid === 'g-soc' && !!(await p.$(`${at(n2)}.ok`)), JSON.stringify(r2)); }
+      ok(`name of a pick, builder, ${tag}: after Change, a name typed is another place: the host's own, no longer the pick`, !r2.gid && !(A.favEat || []).some(x => x.gid === 'g-soc') && !(await p.$(`${at(n2)}.ok`)), JSON.stringify(r2)); }
     ok(`name of a pick, builder, ${tag}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
@@ -5491,6 +5500,235 @@ async function gLookWorlds() {
     ok('look-worlds, editor, old layout: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
 }
+// The look, Cover picture: one fixed row (Yohann's test of 8 Dec 2026: "the clicking brings the photo that you clicked on to
+// the front [...] we shouldn't change the order"; "the artistic rendition disappeared"; "the original even disappeared").
+// "+ Your own", "Drawn", the host's own picture, every artwork (newest first), the listing's first cover, the listing's
+// photos in their order. A tap only selects; the phone and "From your cover" follow the picture picked. Then the editor's
+// row, the same. Pictures: the listing's cover in four colours, the other photos teal, an artwork purple (all faked).
+async function gCoverRow() {
+  const SH = join(SHOTS, 'cover-row'); mkdirSync(SH, { recursive: true });
+  const TEAL = pngOf([[0, 128, 128], [0, 128, 128], [0, 128, 128], [240, 200, 60]]), PURPLE = pngOf([[120, 40, 150], [120, 40, 150], [200, 120, 220], [120, 40, 150]]);
+  const coverKey = String(B.answers.coverUrl || '').split('?')[0], listed = (B.answers.listingPhotos || []).map(x => String(x).split('?')[0]);
+  const ART = n => ({ path: `${B.id}/covers/art-${n}.jpg`, url: `${SB}/storage/v1/object/public/guide-assets/${B.id}/covers/art-${n}.jpg`, source: coverKey, at: `2026-12-08T10:0${n}:00.000Z` });
+  const pictures = ctx => ctx.route(/\.(jpe?g|png|webp)(\?.*)?$/i, route => { const u = route.request().url();
+    return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: /covers\/art-/.test(u) ? PURPLE : u.includes(coverKey) ? PNG4 : TEAL }); });
+  // The row as it is: each picture's key (what a tap picks) and whether it is the cover now.
+  const strip = p => p.$$eval('.lk-strip [aria-pressed]', els => els.map(e => ({ k: e.dataset.obcover || e.dataset.obartpick || e.dataset.obown || e.dataset.coverpic || e.dataset.coverchoice || e.dataset.cover || '', on: e.getAttribute('aria-pressed') === 'true' })));
+  const keys = r => r.map(x => x.k).join('|'), sel = r => (r.find(x => x.on) || {}).k;
+  const phoneCover = p => inPhone(p, d => (d.querySelector('.pv-cover') || {}).style ? d.querySelector('.pv-cover').style.backgroundImage : '');
+  const paper = p => inPhone(p, d => getComputedStyle(d.querySelector('.pv')).backgroundColor);
+  // The pictures this device holds for the cover (IndexedDB, as runtime.js keeps them): kind, path, made.
+  const held = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('porta', 1); r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').getAll(); q.onsuccess = () => res(q.result.filter(u => /cover/i.test(u.kind)).map(u => ({ kind: u.kind, path: u.path || '', made: u.made || '' }))); q.onerror = () => res([]); }; r.onerror = () => res([]); }));
+  // The artwork job, faked: "Do it for me" queues it, the next look says it is done with a drawing at path.
+  const artJob = (ctx, path) => ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), route => { const req = route.request(), u = new URL(req.url());
+    if (req.method() === 'POST' && /cover-art/.test(req.postData() || '')) return json(route, [{ id: 'art-job', status: 'queued' }]);
+    if (/id=eq\.art-job/.test(u.search)) return json(route, [{ status: 'done', message: 'Your artistic cover is ready', result: { path, url: `${SB}/storage/v1/object/public/guide-assets/${B.id}/${path}` } }]);
+    return route.fallback(); });
+  ok('cover row: the builder\'s host has a listing cover and at least 4 other photos to try it with', !!coverKey && listed.filter(x => x !== coverKey).length >= 4, `${coverKey} ${listed.length}`);
+  for (const [w, h] of [[1280, 860], [360, 780]]) for (const lang of ['en', 'fr']) {
+    const tag = `cover row, builder, ${w} px, ${lang}`, G = { ...B, answers: { ...B.answers, coverArts: [ART(1)] } };
+    const { ctx, p, errors } = await open(browser, G, w, h, { 'porta-lang-v1': lang }); await pictures(ctx);
+    await p.goto('http://editor.test/#look'); await ready(p); await settle(p, 1200);
+    const r0 = await strip(p), others = listed.filter(x => x !== coverKey);
+    const want = ['drawn', ART(1).path, ...[...new Set([coverKey, ...listed])]];
+    ok(`${tag}: the row is "+ Your own", Drawn, the artwork, the listing's first cover, then the listing's photos in their order, every one of them`, keys(r0) === want.join('|'), keys(r0).slice(0, 300));
+    ok(`${tag}: the listing's cover is the cover now`, sel(r0) === coverKey, sel(r0));
+    const a0 = await stored(p);
+    ok(`${tag}: the listing's first cover is kept in the answers (listingCover)`, a0.listingCover === coverKey, a0.listingCover);
+    // two picks: a photo further on, then the artwork
+    const third = others[2];
+    await p.click(`[data-obcover="${third}"]`); await settle(p, 1500);
+    const r1 = await strip(p), a1 = await stored(p);
+    ok(`${tag}: a tap on the fourth photo selects it and nothing moves (same pictures, same order)`, keys(r1) === keys(r0) && sel(r1) === third && a1.coverUrl === third, `${sel(r1)} ${keys(r1) === keys(r0)}`);
+    ok(`${tag}: the phone shows that photo, and From your cover is read from it (its colours, the picture they came from)`, /url\(/.test(await phoneCover(p)) && (await phoneCover(p)).includes(third) && a1.world === 'cover' && a1.worldSrc === third && (await p.$eval('.wps input:checked', e => e.value).catch(() => '')) === 'cover', `${await phoneCover(p)} ${a1.worldSrc}`);
+    await p.click(`[data-obartpick="${ART(1).path}"]`); await settle(p, 1500);
+    const r2 = await strip(p), a2 = await stored(p), up2 = (await held(p)).filter(u => u.kind === 'cover');
+    ok(`${tag}: a tap on the artwork selects it, nothing moves, and it becomes the one cover picture (an upload of the guide's storage, marked as made with AI)`, keys(r2) === keys(r0) && sel(r2) === ART(1).path && up2.length === 1 && up2[0].path === ART(1).path && up2[0].made === 'ai', JSON.stringify(up2));
+    ok(`${tag}: the phone shows the artwork at once and its colours are the artwork's, not the photo's`, (await phoneCover(p)).includes('covers/art-1') && a2.world === 'cover' && /^up:/.test(a2.worldSrc || '') && JSON.stringify(a2.worldOwn) !== JSON.stringify(a1.worldOwn), `${await phoneCover(p)} ${a2.worldSrc} ${JSON.stringify(a2.worldOwn)}`);
+    await p.click(`[data-obcover="${others[0]}"]`); await settle(p, 1500);
+    const r3 = await strip(p), up3 = (await held(p)).filter(u => u.kind === 'cover').length;
+    ok(`${tag}: another photo after the artwork: the artwork stays in the row, the first cover too, nothing moves`, keys(r3) === keys(r0) && sel(r3) === others[0] && up3 === 0 && r3.some(x => x.k === ART(1).path) && r3.some(x => x.k === coverKey), `${sel(r3)} uploads ${up3}`);
+    if (lang === 'en') await p.$eval('#lookCard', e => e.scrollIntoView({ block: 'start' })), await settle(p, 300), await p.screenshot({ path: join(SH, `builder-after-picks-${w}.png`) });
+    // nothing overlaps in the row's pictures (the x, the tag, the picture)
+    const clash = await p.evaluate(() => { const out = []; for (const t of document.querySelectorAll('.lk-it')) { const x = t.querySelector('.lk-x').getBoundingClientRect(), s = t.querySelector('small'); if (s) { const r = s.getBoundingClientRect(); if (Math.min(x.right, r.right) - Math.max(x.left, r.left) > 0 && Math.min(x.bottom, r.bottom) - Math.max(x.top, r.top) > 0) out.push('tag under x'); }
+      const b = t.getBoundingClientRect(); if (x.right > b.right + 0.5 || x.top < b.top - 0.5) out.push('x out of its picture'); } return out; });
+    ok(`${tag}: in the row nothing overlaps (an artwork's x and its "Artwork" mark)`, !clash.length && (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, clash.join('; '));
+    // an artwork drawn now ("Make it artistic", "Do it for me"): kept in the row as it arrives, before the one made earlier; nothing else moves
+    await artJob(ctx, 'covers/art-2.jpg');
+    await p.click('#lk_art'); await settle(p, 300); await p.click('[data-obart="auto"]'); await settle(p, 3500);
+    const r4 = await strip(p);
+    ok(`${tag}: a new artwork comes in the row before the other artworks, and nothing else moves`, keys(r4) === ['drawn', ART(2).path, ...keys(r0).split('|').slice(1)].join('|') && sel(r4) === others[0], keys(r4).slice(0, 200));
+    // removed with its x: out of the row, nothing asked; removing the cover now falls back to the listing's first cover
+    await p.click(`[data-obartpick="${ART(2).path}"]`); await settle(p, 1200);
+    await p.click(`[data-obartdel="${ART(2).path}"]`); await settle(p, 1200);
+    const r5 = await strip(p), a5 = await stored(p);
+    ok(`${tag}: the x takes the artwork out of the row; it was the cover, so the listing's first cover is the cover again`, keys(r5) === keys(r0) && sel(r5) === coverKey && a5.coverUrl === coverKey && !(a5.coverArts || []).some(a => a.path === ART(2).path) && !(await p.$('.dialog, [role="dialog"]:not([hidden])')), `${sel(r5)} ${keys(r5) === keys(r0)}`);
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // The host's own picture: in the row after Drawn, kept when another picture is picked, removed with its x.
+  { const { ctx, p, errors } = await open(browser, B, 1280, 860); await pictures(ctx);
+    await p.goto('http://editor.test/#look'); await ready(p); await settle(p, 1000);
+    const r0 = await strip(p);
+    await p.setInputFiles('[data-obcoverfile]', { name: 'mine.png', mimeType: 'image/png', buffer: PURPLE }); await settle(p, 1800);
+    const r1 = await strip(p), own = (r1[1] || {}).k;
+    ok('cover row, builder: an upload of the host\'s own comes right after Drawn, as the cover; the rest stays in its order', !!own && r1[1].on && keys(r1) === ['drawn', own, ...keys(r0).split('|').slice(1)].join('|'), keys(r1).slice(0, 200));
+    ok('cover row, builder: the phone shows the host\'s picture at once', /^url\("blob:/.test(await phoneCover(p)), await phoneCover(p));
+    await p.click(`[data-obcover="${coverKey}"]`); await settle(p, 1500);
+    const r2 = await strip(p), kinds = (await held(p)).map(u => u.kind);
+    ok('cover row, builder: another photo picked: the host\'s own picture stays in the row, set aside (the build reads only a cover upload)', keys(r2) === keys(r1) && sel(r2) === coverKey && kinds.join() === 'coverOff', kinds.join());
+    await p.click(`[data-obown="${own}"]`); await settle(p, 1500);
+    ok('cover row, builder: picked again, it is the cover again, nothing moves', keys(await strip(p)) === keys(r1) && sel(await strip(p)) === own && (await held(p)).filter(u => u.kind === 'cover').length === 1);
+    await p.click(`[data-obowndel="${own}"]`); await settle(p, 1500);
+    const r4 = await strip(p);
+    ok('cover row, builder: its x takes it out; it was the cover, so the listing\'s first cover is the cover again', keys(r4) === keys(r0) && sel(r4) === coverKey && !(await held(p)).length, keys(r4).slice(0, 120));
+    ok('cover row, builder, own picture: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // The colours while a new cover is read, and when it cannot be read: the colours the host had, never Stone, never Bauhaus.
+  { const { ctx, p, errors } = await open(browser, B, 1280, 860); let slow = false, broken = false;
+    await ctx.route(/\.(jpe?g|png|webp)(\?.*)?$/i, async route => { const u = route.request().url();
+      const hd = await route.request().allHeaders(), read = hd['sec-fetch-mode'] === 'cors' || !!hd.origin;   // the picture read for its colours (preview.js worldFromImage), not a thumbnail
+      if (slow && read && u.includes(slow)) await new Promise(r => setTimeout(r, 2500));
+      return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: broken && read && u.includes(broken) ? Buffer.from('89504e470d0a1a0a', 'hex') : u.includes(coverKey) ? PNG4 : TEAL }); });
+    await p.goto('http://editor.test/#look'); await ready(p); await settle(p, 1200);
+    const a0 = await stored(p), pp0 = await paper(p), cv0 = await p.$eval('#lk_world_cover + .wp-ph', e => e.style.cssText).catch(() => '');
+    const other = listed.filter(x => x !== coverKey)[3]; slow = other;
+    await p.click(`[data-obcover="${other}"]`); await p.waitForTimeout(1100);
+    const mid = { paper: await paper(p), card: await p.$eval('#lk_world_cover + .wp-ph', e => e.style.cssText).catch(() => ''), sel: await p.$eval('.wps input:checked', e => e.value).catch(() => ''), mark: sel(await strip(p)) };
+    ok('cover row, colours: while a new cover is read, the phone and From your cover keep the colours the host had (never Stone), the new photo already marked', mid.paper === pp0 && mid.card === cv0 && mid.sel === 'cover' && mid.mark === other, JSON.stringify(mid).slice(0, 200));
+    await until(async () => (await stored(p)).worldSrc === other, 6000); await settle(p, 300);
+    const a1 = await stored(p), cv1 = await p.$eval('#lk_world_cover + .wp-ph', e => e.style.cssText).catch(() => ''), pp1 = await paper(p);
+    ok('cover row, colours: then the new cover\'s colours, read from it', a1.world === 'cover' && a1.worldSrc === other && JSON.stringify(a1.worldOwn) !== JSON.stringify(a0.worldOwn), `${a1.worldSrc}`);
+    const third = listed.filter(x => x !== coverKey)[4]; slow = false; broken = third;
+    await p.click(`[data-obcover="${third}"]`); await settle(p, 2500);
+    const a2 = await stored(p), r = await p.$$eval('.wps input[name="world"]', els => els.map(e => e.value));
+    ok('cover row, colours: a cover that cannot be read keeps the colours the host had (stored and shown, From your cover still picked), says nothing', a2.world === 'cover' && JSON.stringify(a2.worldOwn) === JSON.stringify(a1.worldOwn) && r[0] === 'cover' && (await p.$eval('.wps input:checked', e => e.value).catch(() => '')) === 'cover' && (await p.$eval('#lk_world_cover + .wp-ph', e => e.style.cssText).catch(() => '')) === cv1 && (await paper(p)) === pp1 && !(await p.$('.toast:not(:empty)')), `${a2.world} ${JSON.stringify(a2.worldOwn)} ${await paper(p)}`);
+    ok('cover row, colours: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // ---- The editor's row: the same, with the guide's own photos ----
+  for (const [w, h] of [[1280, 860], [360, 780]]) {
+    const { ctx, p, errors } = await open(browser, E, w, h); await pictures(ctx);
+    await p.goto('http://editor.test/#look'); await ready(p); await settle(p, 1500);
+    const H0 = ((E.content.files || {}).house || {}), r0 = await strip(p), tag = `cover row, editor, ${w} px`;
+    const pics = r0.filter(x => x.k && x.k !== 'themed');
+    ok(`${tag}: the same row as the builder's ("+ Your own", Drawn, then the pictures), the guide's cover first and selected, every photo shown`, r0[0].k === 'themed' && pics[0].k === H0.photo && pics[0].on && pics.length >= 4 && !(await p.$('[data-allpics]')), keys(r0).slice(0, 200));
+    await p.click(`[data-coverpic="${pics[3].k}"]`); await settle(p, 2000);
+    const r1 = await strip(p);
+    ok(`${tag}: a tap selects the fourth picture and nothing moves; the cover the guide was built with keeps its place`, keys(r1) === keys(r0) && sel(r1) === pics[3].k, `${sel(r1)} ${keys(r1).slice(0, 160)}`);
+    const seen = await p.evaluate(() => { const st = document.querySelector('.lk-strip'), on = st.querySelector('[aria-pressed="true"]'), r = on.getBoundingClientRect(), q = st.getBoundingClientRect(); return r.left >= q.left - 1 && r.right <= q.right + 1; });
+    ok(`${tag}: the step drawn again, the row stays where the host slid it: the picture picked is in view`, seen);
+    await artJob(ctx, 'covers/art-77.jpg');
+    await p.click('[data-art="auto"]'); await settle(p, 3500);
+    const r2 = await strip(p);
+    ok(`${tag}: an artwork drawn comes after Drawn, marked "Artwork", nothing else moves`, keys(r2) === ['themed', 'covers/art-77.jpg', ...pics.map(x => x.k)].join('|') && /Artwork/.test(await p.textContent('.lk-strip .lk-it').catch(() => '')), keys(r2).slice(0, 160));
+    await p.click('[data-coverpic="covers/art-77.jpg"]'); await settle(p, 2000);
+    await p.click(`[data-coverpic="${pics[1].k}"]`); await settle(p, 2000);
+    const r3 = await strip(p);
+    ok(`${tag}: the artwork used, then another photo: the artwork stays in the row, nothing moves`, keys(r3) === keys(r2) && sel(r3) === pics[1].k, keys(r3).slice(0, 160));
+    if (w === 1280) await p.$eval('#l_cover', e => e.scrollIntoView({ block: 'start' })), await settle(p, 300);
+    await p.screenshot({ path: join(SH, `editor-after-picks-${w}.png`) });
+    ok(`${tag}: no sideways scroll, no page errors`, (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0 && !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+}
+// A place picked from Google's suggestions (Yohann's test of 8 Dec 2026: "I selected bowling El vendrell, but it's not added
+// to the list"; "How do I know when a place that I've added is saved?"; "I ended up adding l'obrador twice"). A pick makes
+// the row a place picked: no field, the place's name (Google's, live, never saved), where it is, "Added", the comment, a quiet
+// Change; saved { p: '', gid, q, c }. The same place twice is refused at once. A fake Google: never a real call.
+async function gPickedRow() {
+  const SH = join(SHOTS, 'picked-row'); mkdirSync(SH, { recursive: true });
+  const BOW = { id: 'g-bow', name: 'Bowling El Vendrell', where: 'Carrer de la Bolera, El Vendrell, Spain', km: 2 }, OBR = { id: 'g-obr', name: "L'Obrador", where: 'Carrer Major, Calafell, Spain', km: 4 };
+  const KEPT = { id: 'g-kept', name: 'Castell de Tamarit', where: 'Tamarit, Spain', km: 9 };
+  const places = route => { const q = new URL(route.request().url()).searchParams, t = (q.get('suggest') || '').toLowerCase(), id = q.get('name');
+    if (id) return json(route, { ok: true, name: { 'g-bow': BOW.name, 'g-obr': OBR.name, 'g-kept': KEPT.name }[id] || 'Place ' + id });
+    return json(route, t ? { ok: true, places: /bow/.test(t) ? [BOW] : /obra/.test(t) ? [OBR] : /tamar|castell/.test(t) ? [KEPT] : [] } : q.get('probe') ? { ok: true, enabled: true } : { ok: true, lat: A0.lat, lng: A0.lng, places: [] }); };
+  const answers = { ...B.answers, favDo: [{ p: '', c: '' }], favEat: [{ p: '', c: '' }], favNight: [{ p: '', c: '' }], modules: { ...(B.answers.modules || {}), nightlife: true }, swipes: { 'g-kept': { id: 'g-kept', d: 'yes', cat: 'todo', c: '' } } };
+  const rowSel = (k, n) => `#pl_${k} .pl-row:nth-child(${n})`;
+  const pickIn = async (p, k, n, words) => { const f = rowSel(k, n) + ' input'; await p.locator(f).click(); await p.locator(f).fill(''); await p.locator(f).pressSequentially(words, { delay: 25 });
+    await p.waitForSelector(rowSel(k, n) + ' .pl-sug button', { timeout: 3000 }).catch(() => {}); await settle(p, 150); await p.click(rowSel(k, n) + ' .pl-sug button'); await settle(p, 500); };
+  const look = (p, k, n) => p.evaluate(sel => { const r = document.querySelector(sel); if (!r) return null; const t = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
+    return { picked: r.classList.contains('pl-picked'), field: !!r.querySelector('input[data-f="p"]'), title: t(r.querySelector('.pl-nm')), line: t(r.querySelector('.pl-wh')), mark: t(r.querySelector('.pl-ok')), change: t(r.querySelector('[data-plchg]')), at: t(r.querySelector('.pl-at')),
+      bg: getComputedStyle(r).backgroundColor, comment: !!r.querySelector('textarea'), focus: document.activeElement && document.activeElement.tagName, open: !!r.querySelector('.pl-sug:not([hidden])') }; }, rowSel(k, n));
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'fr'], [1280, 860, 'fr'], [360, 780, 'en']]) {
+    const tag = `picked row, ${w} px, ${lang}`, fr = lang === 'fr';
+    const { ctx, p, errors } = await open(browser, { ...B, answers }, w, h, { 'porta-lang-v1': lang }); await ctx.route('**/api/places**', places);
+    // ---- Attractions: "bow", picked as Bowling El Vendrell ----
+    await p.goto('http://editor.test/#nearby'); await ready(p); await settle(p, 800);
+    await p.$eval('#pl_favDo', e => e.scrollIntoView({ block: 'center' })); await settle(p, 200);
+    const typedBg = await p.$eval(rowSel('favDo', 1), e => getComputedStyle(e).backgroundColor);
+    await pickIn(p, 'favDo', 1, 'bow');
+    const b1 = await look(p, 'favDo', 1);
+    ok(`${tag}: "bow" picked as Bowling El Vendrell: the row is a place picked, no field any more, the place's name as its title, where it is and "Google Maps", the mark "${fr ? 'Ajouté' : 'Added'}", the comment and Change`,
+      !!b1 && b1.picked && !b1.field && b1.title === BOW.name && /Carrer de la Bolera, El Vendrell, Spain · 2\skm · Google Maps/.test(b1.line) && b1.mark === (fr ? '✓ Ajouté' : '✓ Added') && b1.change === (fr ? 'Modifier' : 'Change') && b1.comment && !b1.open && b1.bg !== typedBg, JSON.stringify(b1));
+    ok(`${tag}: the suggestions are closed and the comment has the focus`, !!b1 && !b1.open && b1.focus === 'TEXTAREA', b1 && b1.focus);
+    await settle(p, 1200);
+    { const A = await stored(p), r = (A.favDo || [])[0] || {};
+      ok(`${tag}: saved: { p: '', gid, q: '' } (the letters typed do not name it), nothing of Google's`, r.gid === BOW.id && r.p === '' && r.q === '' && Object.keys(r).every(k => ['p', 'c', 'gid', 'q'].includes(k)) && !/Bowling|Bolera/.test(JSON.stringify(A)), JSON.stringify(r)); }
+    if (w >= 1000) { const ph = (await inPhone(p, d => d.body.innerText)) || '';
+      ok(`${tag}: the phone's Things to do lists it at once by its name, never "bow"`, ph.includes(BOW.name) && !/(^|\n)\s*bow\s*($|\n)/i.test(ph), ph.replace(/\s+/g, ' ').slice(0, 200)); }
+    const clash = await rowClash(p, rowSel('favDo', 1), ['.pl-ok', '.pl-chg', '.pl-nm', '.pl-wh', 'textarea', '.x']);
+    ok(`${tag}: in the picked row nothing overlaps or sticks out`, !clash.length, clash.join('; '));
+    await p.$eval(rowSel('favDo', 1), e => e.scrollIntoView({ block: 'center' })); await settle(p, 300); await p.screenshot({ path: join(SH, `attractions-picked-${w}-${lang}.png`) });
+    // the place kept as a card of the deck: refused in the rows
+    await p.click('[data-pladd="favDo"]'); await settle(p, 200);
+    await pickIn(p, 'favDo', 2, 'tamarit');
+    const k2 = await look(p, 'favDo', 2);
+    ok(`${tag}: a place already kept in the deck is refused at once: the row says "${fr ? 'Déjà dans votre liste.' : 'Already in your list.'}" and stays a search row`, !!k2 && !k2.picked && k2.field && k2.at === (fr ? 'Déjà dans votre liste.' : 'Already in your list.') && !((await stored(p)).favDo || []).some(r => r && r.gid === KEPT.id), JSON.stringify(k2));
+    // Change: the field comes back with the host's own words, the place still kept; left without a word, picked again
+    await p.click(rowSel('favDo', 1) + ' [data-plchg]'); await settle(p, 300);
+    const c1 = await look(p, 'favDo', 1), focused = await p.evaluate(() => document.activeElement && document.activeElement.dataset && document.activeElement.dataset.f);
+    ok(`${tag}: Change brings the search field back for that row, focused, the place still kept until a word is typed`, !!c1 && c1.field && !c1.picked && focused === 'p' && ((await stored(p)).favDo || [])[0].gid === BOW.id, JSON.stringify(c1));
+    await p.keyboard.press('Escape'); await p.click('#pl_favDo .lab', { force: true }).catch(() => {}); await settle(p, 600);
+    const c2 = await look(p, 'favDo', 1);
+    ok(`${tag}: left without a word, the row is the place picked again`, !!c2 && c2.picked && c2.title === BOW.name, JSON.stringify(c2));
+    // ---- Eat and drink: "obrador" twice, then in Nightlife ----
+    await go(p, '#favourites'); await settle(p, 500);
+    await pickIn(p, 'favEat', 1, 'obrador');
+    const o1 = await look(p, 'favEat', 1);
+    await settle(p, 1200);
+    { const r = ((await stored(p)).favEat || [])[0] || {};
+      ok(`${tag}: "obrador" picked as L'Obrador: a place picked, saved with the words that name it (q "Obrador"), not Google's name`, !!o1 && o1.picked && o1.title === OBR.name && r.gid === OBR.id && r.p === '' && r.q === 'Obrador', JSON.stringify(r)); }
+    await p.click('[data-pladd="favEat"]'); await settle(p, 200);
+    await pickIn(p, 'favEat', 2, 'obrador');
+    const o2 = await look(p, 'favEat', 2), eat = (await stored(p)).favEat || [];
+    ok(`${tag}: the same place picked again in Eat and drink is refused at once, the row stays a search row, the list holds it once`, !!o2 && !o2.picked && o2.field && o2.at === (fr ? 'Déjà dans votre liste.' : 'Already in your list.') && eat.filter(r => r && r.gid === OBR.id).length === 1, JSON.stringify(o2));
+    const clash2 = await rowClash(p, rowSel('favEat', 2), ['input', '.pl-at', 'textarea', '.x']);
+    ok(`${tag}: the refused row: nothing overlaps or sticks out`, !clash2.length, clash2.join('; '));
+    await p.$eval(rowSel('favEat', 2), e => e.scrollIntoView({ block: 'center' })); await settle(p, 200); await p.screenshot({ path: join(SH, `eat-refused-${w}-${lang}.png`) });
+    // a typed name twice (capitals and accents apart), when the second is left
+    await p.locator(rowSel('favEat', 2) + ' input').fill(''); await p.locator(rowSel('favEat', 2) + ' input').pressSequentially('Cal Pèp', { delay: 15 }); await p.keyboard.press('Escape');
+    await p.click(rowSel('favEat', 2) + ' textarea'); await settle(p, 300);
+    await p.click('[data-pladd="favEat"]'); await settle(p, 200);
+    await p.locator(rowSel('favEat', 3) + ' input').pressSequentially('cal pep', { delay: 15 }); await p.keyboard.press('Escape');
+    await p.click(rowSel('favEat', 3) + ' textarea'); await settle(p, 400);
+    const t3 = await look(p, 'favEat', 3), eat3 = (await stored(p)).favEat || [];
+    ok(`${tag}: a name typed twice in one list (capitals and accents apart) is refused when the second field is left: said in the row, not kept`, !!t3 && t3.at === (fr ? 'Déjà dans votre liste.' : 'Already in your list.') && (await p.inputValue(rowSel('favEat', 3) + ' input')) === '' && eat3.filter(r => r && plainKey(r.p) === 'calpep').length === 1, JSON.stringify(t3));
+    await go(p, '#nightlife'); await settle(p, 500);
+    await pickIn(p, 'favNight', 1, 'obrador');
+    const n1 = await look(p, 'favNight', 1);
+    ok(`${tag}: the place picked in Eat and drink is refused in Nightlife: "${fr ? 'Déjà dans Manger et boire.' : 'Already in Eat and drink.'}"`, !!n1 && !n1.picked && n1.at === (fr ? 'Déjà dans Manger et boire.' : 'Already in Eat and drink.') && !((await stored(p)).favNight || []).some(r => r && r.gid === OBR.id), JSON.stringify(n1));
+    await p.$eval(rowSel('favNight', 1), e => e.scrollIntoView({ block: 'center' })); await settle(p, 200); await p.screenshot({ path: join(SH, `night-refused-${w}-${lang}.png`) });
+    // ---- Review: the place the build names from our directory is said; the one named by the host's words is not ----
+    await go(p, '#send'); await settle(p, 400);
+    const rv = await p.$$eval('.rv-nn a', as => as.map(a => a.getAttribute('href'))).catch(() => []);
+    ok(`${tag}: Review lists under "Places we will name for you" only the step with a place picked from a few letters (Attractions), not Eat and drink (named by "Obrador")`, rv.join() === '#nearby', rv.join());
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // After a reload: a picked row shows Google's name asked again by its id (gName), else the host's words; an older row (p and
+  // gid) shows its p; nothing waits, nothing asks the host for a name.
+  { const G = { ...B, answers: { ...B.answers, favEat: [{ p: '', gid: 'g-obr', q: 'Obrador', c: 'The bread' }, { p: 'Ull de Llebre', gid: 'g-ull', c: '' }, { p: '', gid: 'g-bow', q: '', c: '' }] } };
+    const { ctx, p, errors } = await open(browser, G, 1280, 860), asked = []; await ctx.route('**/api/places**', r => { const id = new URL(r.request().url()).searchParams.get('name'); if (id) asked.push(id); return places(r); });
+    await p.goto('http://editor.test/#favourites'); await ready(p); await settle(p, 300);
+    const now = [await look(p, 'favEat', 1), await look(p, 'favEat', 2), await look(p, 'favEat', 3)];
+    ok('picked row, after a reload: every picked row shows as one at once: the host\'s words while Google is asked, the older row its own name, "A place you picked" when there are none', now.every(x => x && x.picked && !x.field) && now[0].title === 'Obrador' && now[1].title === 'Ull de Llebre' && now[2].title === 'A place you picked', now.map(x => x && x.title).join(' | '));
+    await settle(p, 2200);
+    const later = [await look(p, 'favEat', 1), await look(p, 'favEat', 3)];
+    ok('picked row, after a reload: then Google\'s names, asked by the id once each, none for the row with a name of the host\'s', later[0].title === OBR.name && later[1].title === BOW.name && asked.sort().join() === 'g-bow,g-obr', `${later.map(x => x.title).join(' | ')} | ${asked.join()}`);
+    { const A = await stored(p); ok('picked row, after a reload: nothing of Google\'s saved', !/L'Obrador|Bowling/.test(JSON.stringify(A)) && (A.favEat || [])[0].q === 'Obrador'); }
+    ok('picked row, after a reload: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+}
 async function gLayout() {
   for (const [G, tag] of [[B, 'builder'], [E, 'editor']]) {
     const { ctx, p, errors } = await open(browser, G, 1280, 860);
@@ -5546,6 +5784,32 @@ async function gLayout() {
     }
     ok(`${tag}: on each of the ${order.length} steps the bar's count, Back and Next follow the list's order`, !bad.length, bad.slice(0, 4).join('; '));
     await ctx.close(); }
+  // The top bar with a long house name (Yohann's test of 8 Dec 2026: "aved to your account", the save state's first letter
+  // cut on a desktop). At 900, 1024 and 1280 px, in English and French: the save state's words are whole or gone (the dot
+  // alone), never cut; the houses name gives way first, ending in "…"; nothing overlaps; and the same once the name grows
+  // after the page has drawn (a ResizeObserver, not only a resize of the window).
+  { const LONG = 'Casa rural Can Vilaseca de la Muntanya del Penedès, amb piscina';
+    const G = { ...B, answers: { ...B.answers, guideName: LONG } };
+    const measure = p => p.evaluate(() => { const h = document.querySelector('header.top'), s = h.querySelector('.save'), w = s.querySelector('span:last-child'), hs = h.querySelector('#acctbar .houses > summary'), nb = hs && hs.querySelector('b');
+      const els = [...h.querySelectorAll('.brand, .houses > summary, .save, .lpick, .logoutTop, .loginTop')].filter(e => e.getClientRects().length), R = e => e.getBoundingClientRect(), clash = [];
+      for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = R(els[i]), b = R(els[j]); if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) clash.push(els[i].className + ' / ' + els[j].className); }
+      const tight = h.classList.contains('tight'), sr = R(s), wr = R(w);
+      return { tight, words: w.textContent, whole: tight ? getComputedStyle(w).position === 'absolute' : w.scrollWidth <= w.clientWidth + 1 && wr.left >= sr.left - 1 && wr.right <= sr.right + 1, clash, over: h.scrollWidth - h.clientWidth, rows: new Set(els.map(e => Math.round((R(e).top + R(e).bottom) / 2 / 8))).size,
+        name: nb ? { cut: nb.scrollWidth > nb.clientWidth + 1, dots: getComputedStyle(nb).textOverflow, w: Math.round(R(hs).width) } : null }; });
+    for (const lang of ['en', 'fr']) for (const w of [900, 1024, 1280]) {
+      const tag = `top bar, ${w} px, ${lang}, a long house name`;
+      const { ctx, p, errors } = await open(browser, G, w, 860, { 'porta-lang-v1': lang });
+      await p.goto('http://editor.test/#guide'); await ready(p); await settle(p, 1800);
+      const m = await measure(p);
+      ok(`${tag}: the save state's words are whole ("${m.words}") or gone with the dot alone, never cut; nothing overlaps; one row; nothing wider than the header`, m.whole && !m.clash.length && m.over <= 0 && m.rows === 1, JSON.stringify(m));
+      ok(`${tag}: the houses name gives way first, ending in "…"`, !!m.name && m.name.cut && m.name.dots === 'ellipsis' && (w < 1024 || !m.tight), JSON.stringify(m.name) + (m.tight ? ' tight' : ''));
+      if (w === 900) await p.screenshot({ path: join(SHOTS, `top-bar-900-${lang}.png`), clip: { x: 0, y: 0, width: 900, height: 90 } });
+      await p.evaluate(() => { const b = document.querySelector('#acctbar .houses > summary b'); if (b) b.textContent += ' i jardí, a prop de Vilafranca'; document.getElementById('saveState').lastElementChild.textContent = 'Saved on this device, not yet to your account'; }); await settle(p, 400);
+      const m2 = await measure(p);
+      ok(`${tag}: a longer name and longer words after the page has drawn: still whole or the dot alone, nothing overlaps, one row`, m2.whole && !m2.clash.length && m2.over <= 0 && m2.rows === 1, JSON.stringify(m2));
+      ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+      await ctx.close(); }
+  }
   // The bar's three parts on the step's column, the header in one row, Review and send with the phone, Copy link.
   for (const [G, tag, steps] of [[B, 'builder', ['#guide', '#look', '#place', '#send']], [E, 'editor', ['#wifi', '#housepage', '#publish']]]) {
     const { ctx, p } = await open(browser, G, 1280, 860);

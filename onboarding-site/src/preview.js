@@ -47,6 +47,12 @@ function picEntry(key, src, seed){
 const picWorldEntry = kind => { const pic = picOf(kind); if (!pic) return null; return picEntry(pic.key, pic.src, A.world === kind && A.worldSrc === pic.key ? A.worldOwn : null); };
 const picWorld = kind => { const e = picWorldEntry(kind); return e ? e.p : Promise.resolve(null); };
 const picWorldNow = kind => { const e = picWorldEntry(kind); return e ? e.w : null; };   // undefined: still reading
+// The colours the host had from that kind of picture (A.worldOwn), kept while a new picture is read and when it cannot be
+// read (Yohann, 8 Dec 2026: an artwork picked "is also not really taking [...] the colors"; before, the moment of reading
+// showed Stone and a picture that could not be read quietly made the guide Bauhaus).
+const picWorldKept = kind => A.world === kind && WK.worldOf(A.worldOwn) ? A.worldOwn : null;
+// A picture's world as the small phone shows it: read, else the colours kept, else the colours drawn last while it is read.
+const picWorldShown = kind => { const w = picWorldNow(kind); return w || picWorldKept(kind) || (w === undefined ? WORLD_LAST : null); };
 // Old answers: "Colours: from my cover picture / my logo" (answers.colorsFrom) becomes that phone, once. The old layout
 // (answers.mood) is no longer read: every guide has the same tiles.
 function worldMigrate(){
@@ -69,7 +75,7 @@ function worldAsked(){
 // The phone selected: what the host asked for, Bauhaus when nothing, or when its picture is gone or cannot be read.
 function worldSel(){
   const w = worldAsked();
-  if (w === 'cover' || w === 'logo') return picOf(w) && picWorldNow(w) !== null ? w : 'bauhaus';
+  if (w === 'cover' || w === 'logo') return picOf(w) && (picWorldNow(w) !== null || picWorldKept(w)) ? w : 'bauhaus';
   return isWorldId(w) ? w : 'bauhaus';
 }
 // What the stored answer says once a picture is read: its world and the picture (A.world, A.worldOwn, A.worldSrc), or
@@ -80,7 +86,7 @@ function worldStore(){
   const k = worldAsked(); if (k !== 'cover' && k !== 'logo') return false;
   const pic = picOf(k), w = pic ? picWorldNow(k) : null;
   if (w === undefined) return false;
-  if (w === null) { if (!A.world) return false; A.world = 'bauhaus'; delete A.worldOwn; delete A.worldSrc; queueSave(); return true; }
+  if (w === null) { if (!A.world || picWorldKept(k)) return false; A.world = 'bauhaus'; delete A.worldOwn; delete A.worldSrc; queueSave(); return true; }   // colours the host had stay
   if (A.world === k && A.worldSrc === pic.key && JSON.stringify(A.worldOwn) === JSON.stringify(w)) return false;
   A.world = k; A.worldOwn = w; A.worldSrc = pic.key; queueSave(); return true;
 }
@@ -106,9 +112,9 @@ function worldNow(){
   const s = worldSel();
   if (s !== 'cover' && s !== 'logo') return WORLD_LAST = s;
   const w = picWorldNow(s);
-  if (w === undefined) return WORLD_LAST;
+  if (w === undefined) return picWorldKept(s) || WORLD_LAST;
   if (!CM.on) worldStore();
-  return WORLD_LAST = w || 'bauhaus';
+  return WORLD_LAST = w || picWorldKept(s) || 'bauhaus';
 }
 // A world's tokens after the contrast rule, and the title font of its base.
 const worldTok = w => WK.worldTokens(WK.worldOf(w) || WK.WORLDS.bauhaus);
@@ -135,7 +141,8 @@ function worldFontsLoad(){
 }
 // The row of small phones, one per world, the host's own guide in each (builder and editor, the same markup).
 // o: { sel: the id selected or null, cover: the cover picture's address or '', name: the radio name, pics: { cover, logo }:
-// the picture's world (undefined while read: Stone for that moment) or absent when there is no such picture }.
+// the picture's world (undefined while read: o.wait, the colours shown last, for that moment; never Stone by default) or
+// absent when there is no such picture }.
 const WP_TICK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.4l2.3 2.3 4.7-5"/></svg>';
 function worldPhone(id, w, cover, on){
   const t = worldTok(w), b = WK.WORLDS[worldBase(w)];
@@ -147,7 +154,7 @@ function worldPhone(id, w, cover, on){
 }
 function worldRowHTML(o){
   worldFontsLoad();
-  const phones = [...['cover', 'logo'].filter(k => k in o.pics && o.pics[k] !== null).map(k => worldPhone(k, o.pics[k] === undefined ? 'stone' : o.pics[k], o.cover, o.sel === k)),
+  const phones = [...['cover', 'logo'].filter(k => k in o.pics && o.pics[k] !== null).map(k => worldPhone(k, o.pics[k] === undefined ? o.wait || WORLD_LAST : o.pics[k], o.cover, o.sel === k)),
     ...WORLD_IDS.map(id => worldPhone(id, id, o.cover, o.sel === id))];
   return `<div class="wps" role="radiogroup" aria-labelledby="l_world">${phones.join('')}</div>`;
 }

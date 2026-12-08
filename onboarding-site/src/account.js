@@ -194,13 +194,17 @@ header.top>#acctbar{grid-area:2/1/3/4}
 /* Signed out (Log in alone in the row): on the first line beside the language, where the first page has it (21 Nov 2026) */
 @media (max-width:899px){header.top:has(>#acctbar>.loginTop:only-child){grid-template-columns:minmax(0,auto) minmax(8px,1fr) auto auto;column-gap:8px}
   header.top>#acctbar:has(>.loginTop:only-child){grid-area:1/4}}
+/* From 900 px (Yohann's test of 8 Dec 2026: "aved to your account", its first letter cut): the save state keeps its whole
+   words (min-width) and the houses name gives way first, ending in "…" (minmax(0,auto)); an empty column between them
+   takes what is left. When the name would be cut to almost nothing, fitTop (i18n.js) leaves the dot alone instead. */
 @media (min-width:900px){
-  header.top{grid-template-columns:auto auto minmax(8px,1fr) auto auto}
-  header.top>.save{grid-area:1/3}header.top>.lpick{grid-area:1/4}
+  header.top{grid-template-columns:auto minmax(0,auto) minmax(8px,1fr) auto auto auto}
+  header.top>.save{grid-area:1/4}header.top>.lpick{grid-area:1/5}
+  header.top:not(.tight)>.save{min-width:max-content}header.top>.brand{min-width:max-content}   /* the logo never breaks onto two lines to make room: the houses name gives way, then the save words (build screen, fr, 1280 px, 8 Dec 2026) */
   header.top>#acctbar{display:contents}
   header.top>#acctbar>.houses{grid-area:1/2;margin:0 0 0 10px}
-  header.top>#acctbar>.houses>summary{max-width:300px}
-  header.top>#acctbar>button{grid-area:1/5}
+  header.top>#acctbar>.houses>summary{max-width:300px;min-width:0}
+  header.top>#acctbar>button{grid-area:1/6}
 }
 #acctbar:empty{display:none}
 #acctbar button,#acct .ac-login{font:600 13px/1 inherit;font-family:inherit;min-height:40px;padding:9px 14px;border-radius:999px;border:1px solid var(--line,#ccc);background:var(--paper,#fff);color:inherit;cursor:pointer}
@@ -571,7 +575,7 @@ const cleanForAccount = () => {
   // A button pressed in one of our emails (?e=<type>, kept by mailClick above): counted with the house, no tracker.
   if (mailClick) { A._mail = p._mail = [...(A._mail || []), mailClick].slice(-30); mailClick = null; try { sessionStorage.removeItem('porta-mail-e'); } catch (e) {} }
   p._remote = uploads.filter(u => u.remote).map(u => { const r = { ...u }; delete r.blob; return r; });
-  p._uploads = uploads.filter(u => !u.remote && u.path).map(u => ({ kind: u.kind, path: u.path, room: u.room || '', label: u.roomLabel || '', name: u.name || '' }));
+  p._uploads = uploads.filter(u => !u.remote && u.path).map(u => ({ kind: u.kind, path: u.path, room: u.room || '', label: u.roomLabel || '', name: u.name || '', ...(u.made ? { made: u.made } : {}) }));   // made: 'ai', an artwork as the cover (the guide's credits say so)
   return p;
 };
 async function wipeLocal(){
@@ -580,7 +584,7 @@ async function wipeLocal(){
 async function adoptRemote(remote){
   const r = { ...remote }, photos = r._remote || [], own = (r._uploads || []).filter(u => u && u.path); delete r._remote; delete r._uploads;
   for (const u of uploads.filter(x => x.remote || x.path)) { try { await idb.del(u.id); } catch (e) {} }
-  const sent = own.map(u => ({ id: u.path.split('/').pop().replace(/\.jpg$/, ''), kind: u.kind, name: u.name || '', room: u.room || '', path: u.path, url: `${SB.url}/storage/v1/object/public/guide-assets/${u.path}`, createdAt: '' }));
+  const sent = own.map(u => ({ id: u.path.split('/').pop().replace(/\.jpg$/, ''), kind: u.kind, name: u.name || '', room: u.room || '', path: u.path, url: `${SB.url}/storage/v1/object/public/guide-assets/${u.path}`, createdAt: '', ...(u.made ? { made: u.made } : {}) }));
   A = r; uploads = [...uploads.filter(u => !u.remote && !u.path), ...photos, ...sent];
   for (const u of [...photos, ...sent]) await saveUpload(u);
 }

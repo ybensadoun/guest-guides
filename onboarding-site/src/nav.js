@@ -76,8 +76,10 @@ function moduleHTML(m){
 }
 function sendHTML(){
   const miss = sendMissing(), open = visible().filter(m => ['pre', 'new', 'chk'].includes(statusOf(m).k) && !['Optional', 'Searching'].includes(statusOf(m).label));   // Attractions still searching is not the host's to do (runtime.js statusOf)
-  // Places picked on Google with no name (psPick in start.js): never published under the words typed to find them.
-  const nameless = [['favEat', 'favourites'], ['favNight', 'nightlife'], ['favDo', 'nearby']].filter(([k]) => (Array.isArray(A[k]) ? A[k] : []).some(r => r && r.gid && !String(r.p || '').trim()))
+  // Places picked on Google with no words of the host's that name them (psPick in start.js, q empty, as "bow" for Bowling El
+  // Vendrell): the build names them from our own directory, and one it cannot name waits in the editor. A pick whose typed
+  // words name it (q) is named for sure, so it is not listed (8 Dec 2026).
+  const nameless = [['favEat', 'favourites'], ['favNight', 'nightlife'], ['favDo', 'nearby']].filter(([k]) => (Array.isArray(A[k]) ? A[k] : []).some(r => r && r.gid && !String(r.p || '').trim() && !String(r.q || '').trim()))
     .map(([, id]) => visible().find(m => m.id === id)).filter(Boolean);
   // The same three columns as every step, the phone included: a host about to send sees the first draft of what they send.
   return `<div class="split has-phone">${railHTML('send')}<div class="col">

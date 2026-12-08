@@ -246,9 +246,20 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .pl-at:empty{display:none}
 .pl-at a{white-space:nowrap}
 .pl-row input:focus~.pl-at.miss{display:none}
-/* A place picked with no name yet: one line under what was found, once the host has left the field (its placeholder asks meanwhile) */
-.pl-at .pl-nn{display:block;margin-top:2px;color:var(--ink)}
-.pl-row input:focus~.pl-at .pl-nn{display:none}
+/* A place picked (8 Dec 2026): no field any more, its name as a title, where it is, the mark "Added" and a quiet Change; a
+   white card with a green edge, so it never reads as a row still being typed (start.js plRowHTML) */
+.pl-row.pl-picked{background:var(--surface);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ok) 55%,var(--line))}
+.pl-pk{grid-column:1;grid-row:1;min-width:0}
+.pl-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 6px}
+.pl-ok{display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 9px;border-radius:999px;background:color-mix(in srgb,var(--ok) 16%,var(--surface));color:var(--ink);font-size:13px;font-weight:700;line-height:1.2}
+.pl-ok>span{color:var(--ok);font-weight:800}
+.pl-chg{min-height:32px;padding:4px 2px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pl-nm{display:block;font-size:16px;line-height:1.3;overflow-wrap:break-word}
+.pl-wh{display:block;margin-top:3px;color:var(--muted);font-size:13px;line-height:1.4;overflow-wrap:break-word}
+.pl-wh a{color:inherit;white-space:nowrap}
+.pl-picked textarea{background:var(--sunk);grid-column:1/-1}   /* the comment the row's whole width: nothing sits beside it */
+/* The same place twice: said for a moment under the field */
+.pl-at.dup{color:var(--ink);font-weight:700}
 .plan{display:flex;flex-direction:column;gap:12px}
 .plan-row{display:flex;flex-direction:column;gap:6px;padding:12px;background:var(--sunk);border-radius:var(--r-s)}
 
@@ -289,8 +300,12 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .lk-strip{display:flex;gap:8px;overflow-x:auto;padding:5px;margin:-5px;scrollbar-width:thin}
 .lk-pic{flex:none;position:relative;width:96px;aspect-ratio:4/3;padding:0;border:0;border-radius:10px;overflow:hidden;cursor:pointer;background:var(--sunk);color:var(--ink);font:inherit}
 .lk-pic img{width:100%;height:100%;object-fit:cover;display:block}
-.lk-pic[aria-pressed=true],.lk-own{box-shadow:0 0 0 2px var(--surface),0 0 0 5px var(--ink)}
-.lk-pic:focus-visible{outline:3px solid var(--focus,var(--sea));outline-offset:2px}
+.lk-pic[aria-pressed=true],.lk-it:has(>.lk-sel[aria-pressed=true]){box-shadow:0 0 0 2px var(--surface),0 0 0 5px var(--ink)}
+.lk-pic:focus-visible,.lk-sel:focus-visible{outline:3px solid var(--focus,var(--sea));outline-offset:2px}
+/* A picture that can be removed (the host's own, an artwork): the frame holds the picture's button and its x */
+.lk-it>.lk-sel{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;cursor:pointer}
+.lk-it>.lk-sel:focus-visible{outline-offset:-3px}
+.lk-pic>small{pointer-events:none}
 .lk-pic small{position:absolute;left:6px;bottom:5px;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:99px;background:rgba(18,18,18,.72);color:#fff}
 .lk-drawn svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .lk-drawn .a-sky{fill:var(--a1)}.lk-drawn .a-sun{fill:var(--a3)}.lk-drawn .a-far{fill:color-mix(in srgb,var(--a1) 72%,var(--pi))}
@@ -416,7 +431,7 @@ h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 header.top .lpick{margin-left:10px}
 header.top .brand{flex:0 1 auto;min-width:0}
 header.top .save{flex:1 1 0;min-width:8px;overflow:hidden;justify-content:flex-end;margin-left:8px}
-header.top .save>span:last-child{white-space:nowrap}
+header.top .save>span:last-child{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* never cut at its start (8 Dec 2026): the words shrink from their end, and fitTop leaves the dot alone first */
 /* No room for the words (phones, longer languages): the coloured dot alone, the words still read out (i18n.js fitTop) */
 header.top.tight .save>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 

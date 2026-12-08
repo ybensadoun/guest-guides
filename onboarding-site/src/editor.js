@@ -956,8 +956,45 @@ document.addEventListener('keydown', e => {
 // Under the colours, one quiet line (Yohann, 27 Nov 2026, from his meeting with hosts: "tip to change the style every once
 // in a while - example xmas could be"): the look can change for a season, and guests see it at the next Publish. Only
 // here, where a guide exists: the builder's The look stays one screen and its host has no guide to restyle yet.
-const cmPhotos = c => { const f = c.files || {}, out = [], add = x => { if (typeof x === 'string' && x && !out.includes(x)) out.push(x); };
-  add((f.house || {}).photo); ((f['house-page'] || {}).photos || []).forEach(add); (((f.message || {}).blocks) || []).forEach(b => (b.photos || []).forEach(add)); return out.slice(0, 18); };
+// The cover row (8 Dec 2026, Yohann on the builder's: "we shouldn't change the order"; the editor had the same faults: the
+// cover now was put first, so a tap moved the photo tapped to the front, and a cover that was not one of the guide's photos,
+// an upload or an artwork, was gone from the row once another was picked; it showed 6, then "Show all"). Now the builder's
+// row (start.js coverStripHTML), in a fixed order: the host's own upload, every artwork (the editor's and the builder's,
+// newest first), the cover the guide was built with, then the house page's photos and the welcome's, in their order.
+// Where it is kept: theme.covers ({ own, arts, first }: paths in the guide's storage), written only when the host changes the
+// cover or an artwork is drawn, so opening the step changes nothing.
+const edCovers = () => { const th = CM.g.theme = CM.g.theme || {}; return th.covers && typeof th.covers === 'object' ? th.covers : {}; };
+const edCoversSet = o => { const th = CM.g.theme = CM.g.theme || {}; th.covers = { ...edCovers(), ...o }; };
+const edRel = p => { const g = CM.g && CM.g.id ? CM.g.id + '/' : ''; return g && String(p || '').startsWith(g) ? String(p).slice(g.length) : ''; };
+function edCoverArts() {
+  const own = (edCovers().arts || []).filter(x => typeof x === 'string' && x), b = (Array.isArray(A.coverArts) && A._house === CM.g.id ? A.coverArts : []).map(a => a && edRel(a.path)).filter(Boolean);
+  return [...new Set([...own, ...b])];
+}
+function edCoverOwn() { const o = edCovers().own; return typeof o === 'string' && o ? o : ''; }
+function edCoverFirst(h) { const f = edCovers().first; if (typeof f === 'string' && f) return f; const p = h.photo || ''; return p && !edArt(p) && !edCoverArts().includes(p) && p !== edCoverOwn() ? p : ''; }
+// Before the cover changes: the cover the guide was built with is remembered, so it keeps its place in the row.
+function edCoverRemember() { const h = edF().house || {}; if (!edCovers().first) { const f = edCoverFirst(h); if (f) edCoversSet({ first: f }); } }
+const cmPhotos = c => { const f = c.files || {}, h = f.house || {}, out = [], add = x => { if (typeof x === 'string' && x && !out.includes(x)) out.push(x); };
+  const own = edCoverOwn(), arts = edCoverArts();
+  add(own); arts.forEach(add); add(edCoverFirst(h)); ((f['house-page'] || {}).photos || []).forEach(add); (((f.message || {}).blocks) || []).forEach(b => (b.photos || []).forEach(add)); add(h.photo);
+  return out.map(p => ({ src: edImg(p), on: edCoverPhoto(h) && h.photo === p, attrs: `data-coverpic="${esc(p)}"`, label: p === own ? 'Use your own picture as the cover' : arts.includes(p) ? 'Use this artwork as the cover' : 'Use this photo as the cover',
+    ...(p === own ? { x: 'data-edcoverdel="own"', xlabel: 'Remove your picture' } : arts.includes(p) ? { tag: 'Artwork', x: `data-edcoverdel="${esc(p)}"`, xlabel: 'Remove this artwork' } : {}) })); };
+// An artwork drawn in the editor: in the row at once, the newest first.
+function edArtKeep(res) { if (!res || !res.path) return; edCoversSet({ arts: [res.path, ...edCoverArts().filter(x => x !== res.path)] }); cmQueue(); }
+// The x on the host's own picture or an artwork: out of the row; when it was the cover, the cover the guide was built with
+// (else the first photo, else the drawn cover) takes its place.
+function edCoverDel(what) {
+  const h = edF().house = edF().house || {}, was = what === 'own' ? edCoverOwn() : what;
+  edCoverRemember();
+  if (what === 'own') edCoversSet({ own: '' }); else edCoversSet({ arts: edCoverArts().filter(x => x !== what) });
+  if (h.photo === was) {
+    const next = edCoverFirst(h) !== was && edCoverFirst(h) || ((edC().files['house-page'] || {}).photos || [])[0] || '';
+    shFollow(was, next);
+    if (next) { h.photo = next; h.cover = 'photo'; } else h.cover = 'themed';
+    edCoverMade(next); cmQueue(); render(); return edWorldFollow('cover');
+  }
+  cmQueue(); render();
+}
 function cmLook(c) {
   const th = CM.g.theme, css = th.css || '', blk = edBlockOf(css), h = (c.files || {}).house || {}, s = c.site || {};
   const fam = n => { const x = (edCssVar(blk, n) || edCssVar(css, n)).match(/"([^"]+)"/); return x ? x[1] : ''; };
@@ -966,9 +1003,8 @@ function cmLook(c) {
   const fonts = (name, kind, sel) => `<div class="cm-fontlist" role="radiogroup" aria-label="${kind === 'display' ? 'Font for titles' : 'Font for text'}">${[['', 'Its own'], ...ED_FONTS].map(([id, nm]) => `<label class="chip"><input type="radio" name="${name}" data-design="${kind}" value="${id}"${sel === id ? ' checked' : ''}><span${id ? ` style="font-family:'${nm}',system-ui"` : ''}>${esc(nm)}</span></label>`).join('')}</div>`;
   edFontsLoad();
   return `<div class="f full"><span class="lab">${n(1)}Your logo</span><p class="hint">Optional. It shows on the welcome card and becomes the icon on guests’ phones. Without one, the guide shows no logo.</p><div class="cm-row cm-logo">${s.logo ? `<img src="${esc(edImg(s.logo))}" alt="Your logo">` : ''}<label class="btn small cm-file"><input class="sr" type="file" accept="image/*" data-phset="site/logo" data-kind="logo">${s.logo ? 'Change the logo' : 'Add a logo'}</label>${s.logo ? '<button class="btn small" type="button" data-logodel>Remove</button>' : ''}</div></div>
-    <div class="f full"><span class="lab">${n(2)}Cover picture</span><p class="hint">Pick one of your photos, upload a picture, or let us draw an artistic version of your cover photo.</p>
-      ${pics.length ? `<div class="cm-pics">${(CM.allPics ? pics : pics.slice(0, 6)).map(p => `<button type="button" class="cm-pic" data-coverpic="${esc(p)}" aria-pressed="${edCoverPhoto(h) && h.photo === p}" aria-label="Use this photo as the cover"><img src="${esc(edImg(p))}" alt="" loading="lazy"></button>`).join('')}</div>${pics.length > 6 && !CM.allPics ? `<button class="btn small cm-allpics" type="button" data-allpics>Show all ${pics.length} photos</button>` : ''}` : ''}
-      <div class="cm-row"><label class="btn small cm-file"><input class="sr" type="file" accept="image/*" data-phset="files/house/photo">Upload a picture</label><button class="btn small" type="button" data-cover="themed" aria-pressed="${!edCoverPhoto(h)}">Drawn from the colours</button></div>
+    <div class="f full"><span class="lab" id="l_cover">${n(2)}Cover picture</span><p class="hint">Pick one of your photos, upload a picture, or let us draw an artistic version of your cover photo.</p>
+      ${coverStripHTML({ labelId: 'l_cover', up: 'data-phset="files/house/photo"', drawn: { attrs: 'data-cover="themed"', on: !edCoverPhoto(h), style: lookPalVars(worldPal(edWorldNow(c))) }, items: pics })}
       ${edCoverPhoto(h) ? cropHTML(h) : ''}
       ${h.photo ? `<div class="cm-art"><div class="cm-arthd"><img src="${esc(edImg(h.photo))}" alt=""><span><b>An artistic version of this photo</b><small>“Do it for me” makes an artistic rendering of the house, in the photo’s own colours.</small></span></div>
         <div class="cm-row"><button class="btn small primary" type="button" data-art="auto"${busy ? ' disabled' : ''}>Do it for me</button><button class="btn small" type="button" data-art="words"${busy ? ' disabled' : ''}>With my own words</button></div>
@@ -1004,7 +1040,7 @@ const edPicWorldNow = kind => { const pic = edPicOf(kind); return pic ? picEntry
 function edWorldsRow(c = edC()) {
   const th = CM.g.theme || {}, h = (c.files || {}).house || {}, pics = {};
   for (const k of ['cover', 'logo']) if (edPicOf(k)) pics[k] = th.worldFrom === k && WK.worldOf(th.world) && typeof th.world === 'object' ? th.world : edPicWorldNow(k);
-  return worldRowHTML({ sel: edWorldSel(c), cover: edCoverPhoto(h) ? edImg(h.photo) : '', pics });
+  return worldRowHTML({ sel: edWorldSel(c), cover: edCoverPhoto(h) ? edImg(h.photo) : '', pics, wait: edWorldNow(c) });
 }
 // A picture's colours arrived: the row shows them (only the row: nothing else on the step moves).
 function edWorldArrived() { if (route() === 'look') wpsSwap(edWorldsRow()); }
@@ -1027,6 +1063,7 @@ function edWorldApply(w, from) {
 async function edWorldFollow(kind) {
   if ((CM.g.theme || {}).worldFrom !== kind) return;
   const w = edPicOf(kind) ? await edPicWorld(kind) : null;
+  if (!w && edPicOf(kind)) return render();   // a picture that cannot be read: the colours the host had stay (8 Dec 2026; before, Bauhaus)
   edWorldApply(w || 'bauhaus', w ? kind : undefined);
 }
 // The fonts' names in their own typeface: one stylesheet for the list, loaded once.
@@ -1037,7 +1074,7 @@ function edFontsLoad() {
 }
 /* --- Artistic cover: the guide builder redraws one of the host's photos (job "cover-art"); the host keeps it or not --- */
 async function artStart(source, prompt, gid = CM.g && CM.g.id) {
-  CM.artJob = { status: 'queued', since: Date.now() }; CM.artErr = ''; CM.artRes = null; CM.artLast = prompt || null; render();
+  CM.artJob = { status: 'queued', since: Date.now() }; CM.artErr = ''; CM.artRes = null; CM.artLast = prompt || null; CM.artSrc = source; render();
   try {
     await ensureFresh();
     const r = await sb('/rest/v1/guide_jobs', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { guide_id: gid, kind: 'cover-art', params: { source, prompt: prompt || null } } });
@@ -1049,7 +1086,7 @@ async function artPoll() {
   try {
     const r = (await sb('/rest/v1/guide_jobs?select=status,message,result&id=eq.' + j.id))[0];
     if (r) progSet(j, r);
-    if (r && r.status === 'done') { CM.artRes = r.result; CM.artJob = null; return render(); }
+    if (r && r.status === 'done') { CM.artRes = r.result; CM.artJob = null; if (CM.on) edArtKeep(r.result); else obArtKeep(r.result, CM.artSrc); return render(); }   // every artwork made stays in the cover row (start.js coverStripHTML)
     if (r && r.status === 'failed') { CM.artErr = r.message || 'The drawing did not work. Try again.'; CM.artJob = null; return render(); }
   } catch (e) { /* asked again below */ }
   setTimeout(artPoll, 2500);
@@ -3415,8 +3452,9 @@ async function edPhotoInput(t) {
   try {
     for (const f of files) {
       const name = await edUpload(f, t.dataset.kind);
+      if (t.dataset.phset === 'files/house/photo') edCoverRemember();   // the cover the guide was built with keeps its place in the row
       if (t.dataset.phadd) { const p = edPath(t.dataset.phadd); let a = edGet(edC(), p); if (!Array.isArray(a)) { edSet(edC(), p, []); a = edGet(edC(), p); } a.push(name); }
-      else { const was = edGet(edC(), edPath(t.dataset.phset)); edSet(edC(), edPath(t.dataset.phset), name); if (t.dataset.phset === 'files/house/photo' || t.dataset.phset === 'site/logo') shFollow(was, name); if (t.dataset.phset === 'files/house/photo') { edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(name); edWorldFollow('cover'); } }
+      else { const was = edGet(edC(), edPath(t.dataset.phset)); edSet(edC(), edPath(t.dataset.phset), name); if (t.dataset.phset === 'files/house/photo' || t.dataset.phset === 'site/logo') shFollow(was, name); if (t.dataset.phset === 'files/house/photo') { edCoversSet({ own: name }); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(name); edWorldFollow('cover'); } }
       if (t.dataset.phset === 'site/logo') { setSave('busy', 'Making the icons for phones…'); edC().site.icons = await edIconsFrom(f, 'contain'); edWorldFollow('logo'); }
     }
     cmQueue(); render();
@@ -3670,15 +3708,15 @@ document.addEventListener('click', e => {
   if (d.pflook) return pfStart(d.pflook);
   if (d.pfagain) { const it = edGet(edC(), edPath(d.pfagain)), j = it && CM.pf[it.id]; return pfStart(d.pfagain, (j && j.website) || ''); }
   if (d.cover) { edSet(edC(), ['files', 'house', 'cover'], d.cover); edCoverMade(d.cover === 'photo' ? ((edC().files || {}).house || {}).photo : ''); return done(); }
-  if (d.allpics !== undefined) { CM.allPics = true; return render(); }
-  if (d.coverpic) { shFollow(((edC().files || {}).house || {}).photo, d.coverpic); edSet(edC(), ['files', 'house', 'photo'], d.coverpic); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(d.coverpic); done(); return edWorldFollow('cover'); }
+  if (d.edcoverdel) return edCoverDel(d.edcoverdel);
+  if (d.coverpic) { edCoverRemember(); shFollow(((edC().files || {}).house || {}).photo, d.coverpic); edSet(edC(), ['files', 'house', 'photo'], d.coverpic); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(d.coverpic); done(); return edWorldFollow('cover'); }
   if (d.art) {
     const src = edImg(((edC().files || {}).house || {}).photo || '');
     if (d.art === 'words') { CM.artWords = CM.artWords || ''; render(); setTimeout(() => { const x = document.getElementById('c_artw'); if (x) x.focus(); }, 0); return; }
     if (d.art === 'draw') { const w = (document.getElementById('c_artw') || {}).value || ''; CM.artWords = w; return w.trim() ? artStart(src, w.trim()) : toast('Say how it should look first.'); }
     return artStart(src, d.art === 'again' ? CM.artLast : null);
   }
-  if (d.artuse !== undefined && CM.artRes) { shFollow(((edC().files || {}).house || {}).photo, CM.artRes.path); edSet(edC(), ['files', 'house', 'photo'], CM.artRes.path); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(CM.artRes.path); CM.artRes = null; toast('Your new cover is set. Preview to see it.'); done(); return edWorldFollow('cover'); }
+  if (d.artuse !== undefined && CM.artRes) { edCoverRemember(); edArtKeep(CM.artRes); shFollow(((edC().files || {}).house || {}).photo, CM.artRes.path); edSet(edC(), ['files', 'house', 'photo'], CM.artRes.path); edSet(edC(), ['files', 'house', 'cover'], 'photo'); edCoverMade(CM.artRes.path); CM.artRes = null; toast('Your new cover is set. Preview to see it.'); done(); return edWorldFollow('cover'); }
   if (d.daytog && /^files\/garbage\/fractions\/\d+$/.test(d.daytog)) CM.rubHouse.add(d.daytog);   // a kind's days: it stays collected at the house, even with none ticked
   if (d.daytog) { const o = edGet(edC(), edPath(d.daytog)); if (o) { const s = new Set(o.days || []); s.has(d.d) ? s.delete(d.d) : s.add(d.d); o.days = ED_DAYS.map(x => x[0]).filter(x => s.has(x)); done(); } return; }
   if (d.cflag) { const it = edGet(edC(), edPath(d.cflag)); if (it) { const s = new Set(it.flags || []); s.has(d.f) ? s.delete(d.f) : s.add(d.f); it.flags = [...s]; done(); } return; }
@@ -3949,12 +3987,6 @@ function cmInit() {
 .cm-cover img.off{opacity:.35;filter:grayscale(1)}
 .cm-logo img{width:88px;height:88px;object-fit:contain;background:#fff;border-radius:14px;border:1px solid var(--line)}
 .cm-n{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:8px;border-radius:50%;background:var(--ink);color:var(--paper);font-size:13px;vertical-align:1px}
-.cm-pics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.cm-allpics{margin-bottom:10px;align-self:flex-start}
-.cm-pic{padding:0;border:0;border-radius:12px;overflow:hidden;cursor:pointer;background:var(--sunk);aspect-ratio:4/3}
-.cm-pic img{width:100%;height:100%;object-fit:cover;display:block}
-.cm-pic[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
-.cm-pic:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .btn[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .cm-crop{margin-top:16px}   /* which part of the cover shows (cropHTML) */
 .cm-cropw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:8px}

@@ -127,15 +127,22 @@ function uiRedoIn(doc){
 }
 const uiTitle = document.title;
 // The header holds the name, the save state and the picker on one line: the save state's words go when they do not fit.
+// From 900 px the houses name shares the row and gives way first (account.js): the words go only when it would be cut
+// below HOUSES_MIN. Measured again whenever a part of the row changes size (the houses menu arriving, a longer name, a
+// language), not only on resize (Yohann's test of 8 Dec 2026: "aved to your account").
+const HOUSES_MIN = 120;
 function fitTop(){
   const h = document.querySelector('header.top'); if (!h) return;
   h.classList.remove('tight');
-  const s = h.querySelector('.save'), p = h.querySelector('.lpick'), b = h.querySelector('.brand');
-  const need = s ? [...s.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) + 7 : 0;   // the dot, the gap and the words
-  if (s && p && b && need > s.getBoundingClientRect().width + 1) h.classList.add('tight');
+  const s = h.querySelector('.save'), p = h.querySelector('.lpick'), b = h.querySelector('.brand'); if (!s || !p || !b) return;
+  const need = [...s.children].reduce((w, c) => w + Math.max(c.getBoundingClientRect().width, c.scrollWidth), 0) + 7;   // the dot, the gap and the words, whole
+  const hs = h.querySelector('#acctbar>.houses>summary'), name = hs && hs.querySelector('b'), squeezed = !!name && name.scrollWidth > name.clientWidth + 1 && hs.getBoundingClientRect().width < HOUSES_MIN;
+  if (need > s.getBoundingClientRect().width + 1 || h.scrollWidth > h.clientWidth + 1 || squeezed) h.classList.add('tight');
 }
 addEventListener('resize', fitTop);
 new MutationObserver(() => requestAnimationFrame(fitTop)).observe(document.getElementById('saveState') || document.body, { childList: true, subtree: true, characterData: true });
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => requestAnimationFrame(fitTop)), top = document.querySelector('header.top');
+  if (top) { ro.observe(top); new MutationObserver(() => { top.querySelectorAll('.brand,.save,.lpick,#acctbar,#acctbar>*,#acctbar>.houses>summary').forEach(e => ro.observe(e)); requestAnimationFrame(fitTop); }).observe(top, { childList: true, subtree: true }); top.querySelectorAll('.brand,.save,.lpick').forEach(e => ro.observe(e)); } }
 // The address keeps ?lang= whenever the page changes it (steps, sign-in), so it can be copied and shared at any time.
 function uiUrl(u){
   try {

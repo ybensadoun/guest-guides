@@ -10552,5 +10552,55 @@
 "ca": "S’estan afegint els altres idiomes.",
 "es": "Se están añadiendo tus otros idiomas.",
 "fr": "Vos autres langues sont en cours d’ajout."
+},
+"Added": {
+"ca": "Afegit",
+"es": "Añadido",
+"fr": "Ajouté"
+},
+"Change place {n}": {
+"ca": "Canvia el lloc {n}",
+"es": "Cambiar el lugar {n}",
+"fr": "Modifier le lieu {n}"
+},
+"A place you picked": {
+"ca": "Un lloc que has triat",
+"es": "Un lugar que has elegido",
+"fr": "Un lieu que vous avez choisi"
+},
+"Already in your list.": {
+"ca": "Ja és a la teva llista.",
+"es": "Ya está en tu lista.",
+"fr": "Déjà dans votre liste."
+},
+"Already in Eat and drink.": {
+"ca": "Ja és a Menjar i beure.",
+"es": "Ya está en Comer y beber.",
+"fr": "Déjà dans Manger et boire."
+},
+"Already in Nightlife.": {
+"ca": "Ja és a Vida nocturna.",
+"es": "Ya está en Vida nocturna.",
+"fr": "Déjà dans Vie nocturne."
+},
+"Artwork": {
+"ca": "Il·lustració",
+"es": "Ilustración",
+"fr": "Illustration"
+},
+"Use your own picture as the cover": {
+"ca": "Fes servir la teva imatge com a portada",
+"es": "Usar tu imagen como portada",
+"fr": "Utiliser votre image comme couverture"
+},
+"Use this artwork as the cover": {
+"ca": "Fes servir aquesta il·lustració com a portada",
+"es": "Usar esta ilustración como portada",
+"fr": "Utiliser cette illustration comme couverture"
+},
+"Remove this artwork": {
+"ca": "Treu aquesta il·lustració",
+"es": "Quitar esta ilustración",
+"fr": "Retirer cette illustration"
 }
 }
