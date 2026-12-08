@@ -1,6 +1,7 @@
 // The events module's rules, with no guide in them (README.md says each rule, who decided it and when): where an event's
-// date stands now, which events are upcoming and in which order, and which one Home's tile names. Pure, no imports
-// (tests: engine/scripts/events-plan.test.mjs).
+// date stands now, which events are upcoming and in which order, which ones the page's filters keep, and which one Home's
+// tile names. Pure: its only import is the shared tag tests, pure too (tests: engine/scripts/events-plan.test.mjs).
+import { TAG_FEATS, hasTag } from '../../feats.js';
 //
 // Local events: each event's next date that is not past, soonest first.
 // A date may say when it starts ("time": "18:00", shown in its date line) and when it ends on its last day ("until").
@@ -44,6 +45,22 @@ export function upcoming(items, now = new Date()) {
 // under December with today's events, not first on the page under "November", a month that is over (found 16 Nov 2026).
 // x: an event of upcoming(), with its days from today.
 export const listedMonth = (x, now = new Date()) => (x.days <= 0 ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` : x.o.start.slice(0, 7));
+
+// The page's two filters, those of Things to do (README rule 12; Yohann, 29 Oct 2026: "add the same filters to Local events
+// (kids especially, and dogs)"; built 8 Dec 2026). Only what the source or the host said, nothing guessed: "Great for kids"
+// is the tag kidsfun, the older tag kids (written by hand before the filter) or the kind kids ("for children and
+// families"); "Dog friendly" is the tag dogs. The tests are the places' own (../../feats.js).
+export const EV_FEATS = { kidsfun: e => TAG_FEATS.kidsfun(e) || hasTag(e, 'kids') || e.type === 'kids', dogs: TAG_FEATS.dogs };
+// ups: upcoming(), what the page lists; featf: what the guest chose (state.js, by section id). A filter is offered only
+// when some upcoming event has it (feats, in EV_FEATS's order) and counted over the upcoming events (n); a chosen one no
+// longer offered is ignored (fsel); several keep the events that have all of them (list, in upcoming()'s order: the
+// page's months follow it, and a month left with none shows no heading).
+export function eventFilters(ups, featf) {
+  const feats = Object.keys(EV_FEATS).filter(k => ups.some(x => EV_FEATS[k](x.e)));
+  const fsel = (featf || []).filter(k => feats.includes(k));
+  const n = Object.fromEntries(feats.map(k => [k, ups.filter(x => EV_FEATS[k](x.e)).length]));
+  return { feats, fsel, n, list: fsel.length ? ups.filter(x => fsel.every(k => EV_FEATS[k](x.e))) : ups };
+}
 
 // An event's Google Maps button (README rule 5; 21 Nov 2026): the event's own pin, not a search for its words alone.
 // In order: the place the host matched on Google, by its id (the only thing of Google's we keep; the words are what

@@ -5,7 +5,8 @@
 // node --test engine/scripts/events-plan.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evState, upcoming, nextEvent, listedMonth, mapsLink, MOMENT_KINDS, MOMENT_MIN } from '../src/modules/events/plan.js';
+import { evState, upcoming, nextEvent, listedMonth, mapsLink, MOMENT_KINDS, MOMENT_MIN, EV_FEATS, eventFilters } from '../src/modules/events/plan.js';
+import { TAG_FEATS } from '../src/feats.js';   // the places' own tests (modules/places/plan.js FEATS), shared
 
 const D = (y, m, d, h = 12, mi = 0) => new Date(y, m - 1, d, h, mi);
 const SAT = D(2026, 11, 14, 11, 30);
@@ -144,4 +145,51 @@ test('mapsLink: the event\'s own pin: the host\'s match on Google, the host\'s l
   // Neither a pin nor words: no button, never "undefined, undefined".
   assert.equal(mapsLink({ name: { en: 'New event' }, lat: 41.27, lng: 1.48, nomap: true }), '');
   assert.equal(mapsLink({}), '');
+});
+
+test('EV_FEATS: Great for kids and Dog friendly, only what the source or the host said (8 Dec 2026)', () => {
+  const k = EV_FEATS.kidsfun, d = EV_FEATS.dogs;
+  assert.deepEqual(Object.keys(EV_FEATS), ['kidsfun', 'dogs']);   // the order of Things to do's two filters
+  assert.ok(k({ tags: ['kidsfun'] }) && k({ tags: ['free', 'kids'] }) && k({ type: 'kids' }));   // the tag, the older tag, the kind
+  assert.ok(!k({ tags: ['free'] }) && !k({ type: 'festa' }) && !k({}) && !k({ tags: ['adults'] }));   // nothing guessed
+  assert.ok(d({ tags: ['dogs'] }) && !d({ tags: ['kidsfun'] }) && !d({ type: 'kids' }) && !d({}));
+  // The places' own tests, not a second copy of the rule (places-plan.test.mjs checks FEATS uses them too).
+  assert.equal(EV_FEATS.dogs, TAG_FEATS.dogs);
+  for (const x of [{ tags: ['kidsfun'] }, { tags: ['dogs'] }, {}]) assert.equal(TAG_FEATS.kidsfun(x), k(x));
+});
+
+test('eventFilters: offered when an upcoming event has one, counted over the upcoming, several keep those with all (8 Dec 2026)', () => {
+  const ev = (id, start, more = {}) => ({ id, type: 'festa', dates: [day(start)], ...more });
+  const items = [ev('a', '2026-11-20', { tags: ['kidsfun'] }), ev('b', '2026-12-05', { tags: ['dogs', 'kids'] }), ev('c', '2026-12-10', { type: 'kids' }),
+    ev('d', '2027-01-03'), ev('past', '2026-11-01', { tags: ['dogs'] })];
+  const ups = upcoming(items, SAT), ids = r => r.list.map(x => x.e.id);
+  // Nothing chosen: every upcoming event, in upcoming()'s order; a past event counts for nothing.
+  const all = eventFilters(ups, undefined);
+  assert.deepEqual(all.feats, ['kidsfun', 'dogs']); assert.deepEqual(all.n, { kidsfun: 3, dogs: 1 });
+  assert.deepEqual(all.fsel, []); assert.equal(all.list, ups);
+  assert.deepEqual(ids(eventFilters(ups, ['kidsfun'])), ['a', 'b', 'c']);
+  assert.deepEqual(ids(eventFilters(ups, ['dogs'])), ['b']);
+  assert.deepEqual(ids(eventFilters(ups, ['dogs', 'kidsfun'])), ['b']);
+  // The counts stay over the upcoming events whatever is chosen (as the places' chips).
+  assert.deepEqual(eventFilters(ups, ['dogs']).n, { kidsfun: 3, dogs: 1 });
+  // A filter no upcoming event has is not offered, and a choice of it is ignored: the dog-friendly event is past.
+  const noDogs = upcoming(items.filter(x => x.id !== 'b'), SAT), r = eventFilters(noDogs, ['dogs']);
+  assert.deepEqual(r.feats, ['kidsfun']); assert.deepEqual(r.fsel, []); assert.equal(r.list, noDogs);
+  // Both chosen and none has both: an empty list (the page says so in one line).
+  const two = upcoming([ev('k', '2026-11-20', { tags: ['kidsfun'] }), ev('g', '2026-11-21', { tags: ['dogs'] })], SAT);
+  assert.deepEqual(ids(eventFilters(two, ['kidsfun', 'dogs'])), []);
+  // No event with a tag: nothing offered, the list as it was.
+  const none = upcoming([ev('x', '2026-11-20'), ev('y', '2026-12-01', { tags: ['free'] })], SAT), n0 = eventFilters(none, ['kidsfun']);
+  assert.deepEqual(n0.feats, []); assert.deepEqual(n0.fsel, []); assert.equal(n0.list, none);
+  assert.deepEqual(eventFilters([], ['kidsfun']), { feats: [], fsel: [], n: {}, list: [] });
+});
+
+test('eventFilters: the months stay as they are, only the list shrinks (8 Dec 2026)', () => {
+  const ev = (id, start, end, tags) => ({ id, type: 'tradition', tags, dates: [day(start, end)] });
+  const items = [ev('nativity', '2026-11-28', '2027-01-10', ['kids']), ev('fair', '2026-11-28', '2026-12-23'), ev('kings', '2027-01-05', '2027-01-05', ['kidsfun']), ev('feb', '2027-02-07', '2027-02-07')];
+  const now = D(2026, 12, 1), ups = upcoming(items, now);
+  const months = list => list.map(x => `${x.e.id} ${listedMonth(x, now)}`);
+  assert.deepEqual(months(ups), ['nativity 2026-12', 'fair 2026-12', 'kings 2027-01', 'feb 2027-02']);
+  // Kids: the nativity is still under December (it runs), the Three Kings under January; February has none, so no heading.
+  assert.deepEqual(months(eventFilters(ups, ['kidsfun']).list), ['nativity 2026-12', 'kings 2027-01']);
 });

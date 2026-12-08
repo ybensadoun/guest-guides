@@ -315,6 +315,7 @@
   "ff_kidsfun": "Kindvriendelijk",
   "ff_dogs": "Honden welkom",
   "ff_veggie": "Vegetarisch",
+  "evNoneBoth": "Geen evenement heeft allebei. Haal een filter weg.",
   "todayDone": "Alles is voorbij voor vandaag",
   "todayOpenN": "{n} nu open",
   "nEvents": "{n} evenementen",

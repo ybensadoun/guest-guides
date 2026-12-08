@@ -5483,7 +5483,7 @@ async function resetAll(){
 (function(){
   const st = document.createElement('style'); st.textContent = '#ver{text-align:center;font-size:10px;opacity:.45;padding:18px 0 96px;letter-spacing:.02em}'; document.head.appendChild(st);
   // "Start over" is at the end of Review and send (#resetAll): a floating copy sat on top of the step bar.
-  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 08 Dec 2026, 12:58 (Madrid time, after commit 9247538)'; document.body.appendChild(d);
+  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 08 Dec 2026, 13:28 (Madrid time, after commit 10db158)'; document.body.appendChild(d);
 })();
 
 /* ---------- The "Places nearby" search needs a Google key on our side. Without it the step keeps only the fields to add places by hand. ---------- */
@@ -6900,9 +6900,19 @@ function cItem(base, it, i, what) {
   const ev = base === EV_PATH, kr = ev ? evKind(p, it) : '';   // an event's kind: one line right under its name
   return cCard(p, cName(it), meta, `<div class="grid">${first ? find : ''}${keys.includes('name') ? '' : kr}${keys.map(k => cf(cLabel(k), `${p}/${k}`, it[k], cOpt(it, k)) + (k === 'name' ? kr : '')).join('')}
     ${'stalls_approx' in it ? cf('Stalls (about)', `${p}/stalls_approx`, it.stalls_approx, { type: 'number', half: true }) : ''}${first ? '' : find}${pin}
-    ${'schedule' in it || base.includes('markets') ? cSchedule(`${p}/schedule`, it.schedule) : ''}${'dates' in it || base.includes('events') ? cDates(`${p}/dates`, it.dates) : ''}</div>
+    ${'schedule' in it || base.includes('markets') ? cSchedule(`${p}/schedule`, it.schedule) : ''}${'dates' in it || base.includes('events') ? cDates(`${p}/dates`, it.dates) : ''}${ev ? evMarks(p, it) : ''}</div>
     ${what === 'contact' ? '' : check}${base === 'files/restaurants/items' ? cPin(p, it) : ''}<div><button class="btn small danger" type="button" data-cdel="${p}">Delete this ${esc(what)}</button></div>`, null, ev ? evTile(it.type) : '');
 }
+// An event's marks, after its dates (8 Dec 2026; Yohann, 29 Oct 2026: "add the same filters to Local events (kids
+// especially, and dogs), and let hosts tag their own places with them in the editor"): the two filters the Local events page
+// offers (engine modules/events/plan.js EV_FEATS), in the engine's own words as a place's marks (plMark). "Great for kids"
+// is pressed for the tag kidsfun, the older tag kids or the kind kids; switched on it writes kidsfun, switched off it takes
+// both tags away. An event of the kind kids stays pressed: the kind already says it is for children, so a tap changes
+// nothing unless a tag is there too (then the tag goes). Click: data-cevtag.
+const EV_MARKS = ['kidsfun', 'dogs'];
+const evKidsTag = it => ['kidsfun', 'kids'].some(k => (it.tags || []).includes(k));
+const evMarkOn = (it, k) => (k === 'kidsfun' ? evKidsTag(it) || it.type === 'kids' : (it.tags || []).includes(k));
+const evMarks = (p, it) => `<div class="f full"><span class="lab">Marks</span><div class="chips pl-marks">${EV_MARKS.map(k => `<button class="chip" type="button" data-cevtag="${p}" data-m="${k}" aria-pressed="${evMarkOn(it, k)}"><span translate="no">${esc(plMark(['t', k]))}</span></button>`).join('')}</div></div>`;
 const cKm = it => it.km_from_house != null && it.km_from_house !== '' ? numUI(it.km_from_house) + ' km' : '';   // the decimal sign of the maker's language (numUI, start.js)
 const cOpt = (it, k) => ({ long: C_LONG.includes(k) || String(edIs18(it[k]) ? edShown(it[k]) : it[k]).length > 32, type: ['url', 'web', 'gmaps', 'map'].includes(k) ? 'url' : k === 'phone' ? 'tel' : 'text' });
 // "Find it on Google" and "Or move the pin"; first: a place with no pin yet starts with the search.
@@ -10162,6 +10172,11 @@ document.addEventListener('click', e => {
     if (open && matchMedia('(pointer:fine)').matches) setTimeout(() => { const q = document.getElementById(cmId(p + '/kq')); if (q) q.focus({ preventScroll: true }); }, 0);
     return; }
   if (d.ckind) { kPick(d.ckind)(d.ckind, d.k); return done(); }   // a place's, a market's or an event's kind
+  // An event's marks (evMarks): kids on writes kidsfun, off takes kidsfun and the older kids away; the kind kids alone: nothing to take away.
+  if (d.cevtag) { const it = edGet(edC(), edPath(d.cevtag)); if (it) { const tg = [...(it.tags || [])];
+    if (d.m === 'kidsfun') { if (evKidsTag(it)) it.tags = tg.filter(x => x !== 'kidsfun' && x !== 'kids'); else if (it.type !== 'kids') it.tags = [...tg, 'kidsfun']; else return; }
+    else { const j = tg.indexOf(d.m); j >= 0 ? tg.splice(j, 1) : tg.push(d.m); it.tags = tg; }
+    done(); } return; }
   if (d.ctag) { const it = edGet(edC(), edPath(d.ctag)); if (it) { const tg = [...(it.tags || [])], j = tg.indexOf(d.m); j >= 0 ? tg.splice(j, 1) : tg.push(d.m); it.tags = tg; if (d.m === 'kidsfun') CM.kidsHand.add(d.ctag); done(); } return; }
   if (d.csmadd) { const it = edGet(edC(), edPath(d.csmadd)); if (it) { (it.setMenus = it.setMenus || []).push({ kind: 'menuDia', price: '' }); done(); const x = document.getElementById(cmId(`${d.csmadd}/setMenus/${it.setMenus.length - 1}/price`)); if (x) x.focus(); } return; }
   if (d.csmdel) { const q = edPath(d.csmdel), it = edGet(edC(), q.slice(0, -2)); if (it && Array.isArray(it.setMenus)) { it.setMenus.splice(q[q.length - 1], 1); if (!it.setMenus.length) delete it.setMenus; done(); } return; }

@@ -17,6 +17,7 @@ const fromSchedule = ctx => /\/engine\/src\/schedule\.js$/.test(ctx.parentURL ||
 registerHooks({ resolve: (spec, ctx, next) => (fromSchedule(ctx) && spec === './i18n.js' ? { url: 'data:text/javascript,' + encodeURIComponent(I18N), shortCircuit: true }
   : fromSchedule(ctx) && spec === './kinds.json' ? { url: 'data:text/javascript,' + encodeURIComponent('export default ' + KINDS), shortCircuit: true } : next(spec, ctx)) });
 const { readSpots, shownNow, stateOf, FEATS, FEAT_LISTS, listOf, listPlan, wikiLink } = await import('../src/modules/places/plan.js');
+const { TAG_FEATS } = await import('../src/feats.js');
 
 const D = (y, m, d, h = 12, mi = 0) => new Date(y, m - 1, d, h, mi);
 const SAT = D(2026, 11, 14, 11, 30), MON = D(2026, 11, 16, 15, 30);
@@ -90,6 +91,8 @@ test('stateOf: open now, later today, closed or not today, not known', () => {
 
 test('FEATS: the feature filters, and which list offers which', () => {
   assert.deepEqual(FEAT_LISTS, { eat: ['menuDia', 'tasting', 'dogs', 'veggie'], todo: ['kidsfun', 'dogs'], night: [] });
+  // Kids and dogs are the tests Local events uses too, written once (engine/src/feats.js, 8 Dec 2026).
+  assert.equal(FEATS.kidsfun, TAG_FEATS.kidsfun); assert.equal(FEATS.dogs, TAG_FEATS.dogs);
   // By the list's kind, not its name: the two sections the design names, a section that says its own, and any other
   // list of places (the generator's day trips) is a list of things to do.
   assert.equal(listOf({ id: 'restaurants' }), 'eat'); assert.equal(listOf({ id: 'todo' }), 'todo'); assert.equal(listOf({ id: 'nightlife' }), 'night');

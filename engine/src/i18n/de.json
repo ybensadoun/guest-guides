@@ -315,6 +315,7 @@
   "ff_kidsfun": "Toll für Kinder",
   "ff_dogs": "Hundefreundlich",
   "ff_veggie": "Vegetarisch",
+  "evNoneBoth": "Keine Veranstaltung hat beides. Nimm einen Filter weg.",
   "todayDone": "Für heute alles vorbei",
   "todayOpenN": "{n} jetzt geöffnet",
   "nEvents": "{n} Veranstaltungen",

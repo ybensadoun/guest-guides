@@ -4049,6 +4049,48 @@ async function gEventKinds() {
       ok('event kinds, the maker in Spanish: the names and the field in Spanish, nothing overlapping; "procesión" leaves "Celebración religiosa"; "cabalgata" the parade and Christmas', !!g0 && g0.names.includes('Celebración religiosa') && g0.names.includes('Para niños') && g0.ph === 'Busca un tipo' && !c0.length && !!g1 && cmpSame(g1.keys, ['religious']) && cmpSame(g1.names, ['Celebración religiosa']) && !!g2 && cmpSame(g2.keys, ['parade', 'christmas']), JSON.stringify([g1 && g1.names, g2 && g2.keys, c0]));
       ok('event kinds (Spanish): no page errors', !errors.length, errors.join(' | '));
       await ctx.close(); }
+    // An event's marks (8 Dec 2026): "Great for kids" and "Dog friendly" after its dates, before "Check before going", in the
+    // engine's own words (en, and fr for the words). Kids is pressed for the tag kidsfun, the older tag kids or the kind kids;
+    // on it writes kidsfun, off it takes both away; the kind kids alone stays pressed and a tap writes nothing. Three events
+    // of a copy of the test guide: no tag, the older tag, the kind.
+    { const G = JSON.parse(JSON.stringify(E)), EVS = G.content.files.events.items, P = i => `files/events/items/${i}`;
+      ok('event marks: the test guide has three events to mark', EVS.length >= 3, String(EVS.length));
+      Object.assign(EVS[0], { type: 'fair', tags: ['free'] }); Object.assign(EVS[1], { type: 'festa', tags: ['kids', 'free'] }); Object.assign(EVS[2], { type: 'kids', tags: [] });
+      const marks = (p, i) => p.evaluate(sel => { const c = document.querySelector(sel); if (!c) return null; const f = [...c.querySelectorAll('.f')].find(x => x.querySelector('[data-cevtag]')); if (!f) return null;
+        const dates = [...c.querySelectorAll('.f')].find(x => x.querySelector('.cm-sch')), check = c.querySelector('[data-cflag][data-f="check"]'), after = (a, b) => !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+        const bs = [...f.querySelectorAll('[data-cevtag]')], r = bs.map(b => b.getBoundingClientRect()), cr = c.getBoundingClientRect(), bad = [];
+        bs.forEach((b, j) => { if (r[j].right > cr.right + 0.5 || r[j].left < cr.left - 0.5) bad.push('outside: ' + b.textContent); const s = b.querySelector('span'); if (s.scrollWidth > s.clientWidth + 1) bad.push('cut: ' + s.textContent); });
+        for (let a = 0; a < r.length; a++) for (let b = a + 1; b < r.length; b++) if (Math.min(r[a].right, r[b].right) - Math.max(r[a].left, r[b].left) > 1 && Math.min(r[a].bottom, r[b].bottom) - Math.max(r[a].top, r[b].top) > 1) bad.push('overlap');
+        if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways scroll');
+        return { lab: f.querySelector('.lab').textContent.trim(), words: bs.map(b => b.textContent.trim()), keys: bs.map(b => b.dataset.m), on: bs.map(b => b.getAttribute('aria-pressed') === 'true'), order: after(dates, f) && after(f, check), bad }; }, `details.cmi[data-open="${P(i)}"]`);
+      const tap = async (p, i, k) => { await p.click(`details.cmi[data-open="${P(i)}"] [data-cevtag][data-m="${k}"]`); await settle(p, 200); };
+      for (const [w, h, tag, lang] of [[360, 780, '360 px', 'en'], [1280, 860, 'desktop', 'en'], [360, 780, '360 px, French', 'fr']]) {
+        const { ctx, p, errors } = await open(browser, G, w, h, lang === 'en' ? {} : { 'porta-lang-v1': lang }), saved = [];
+        await ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), route => { if (route.request().method() !== 'PATCH') return route.fallback(); saved.push(route.request().postData() || ''); return route.fulfill({ status: 204, body: '' }); });
+        // The tags the last saved draft holds; want: wait (up to 6 s) for a save that holds them, as saves are spaced out.
+        const last = i => { for (const b of saved.slice().reverse()) { try { const j = JSON.parse(b); if (j.draft) return j.draft.content.files.events.items[i].tags; } catch (e) { /* not a draft */ } } return undefined; };
+        const tags = async (i, want) => { await settle(p, 1300); for (let k = 0; want && k < 24 && !cmpSame(last(i), want); k++) await p.waitForTimeout(200); return last(i); };
+        await p.goto('http://editor.test/#events'); await ready(p); await settle(p, 400);
+        for (const i of [0, 1, 2]) { await p.click(`details.cmi[data-open="${P(i)}"] > summary`); await settle(p, 200); }
+        const m0 = await marks(p, 0), m1 = await marks(p, 1), m2 = await marks(p, 2);
+        const WORDS = lang === 'fr' ? ['Idéal pour les enfants', 'Chiens acceptés'] : ['Great for kids', 'Dog friendly'];   // the engine's t_kidsfun, t_dogs, as a place's marks
+        ok(`event marks, ${tag}: Marks after the dates, before Check before going, the engine's words (${m0 && m0.words.join(', ')})`, !!m0 && m0.lab === (lang === 'fr' ? 'Étiquettes' : 'Marks') && cmpSame(m0.keys, ['kidsfun', 'dogs']) && cmpSame(m0.words, WORDS) && m0.order, JSON.stringify(m0));
+        ok(`event marks, ${tag}: kids pressed for the older tag kids and for the kind kids, not for an event with neither`, !!m1 && !!m2 && cmpSame(m0.on, [false, false]) && cmpSame(m1.on, [true, false]) && cmpSame(m2.on, [true, false]), JSON.stringify([m0 && m0.on, m1 && m1.on, m2 && m2.on]));
+        ok(`event marks, ${tag}: nothing overlaps, no word cut, no sideways scroll`, ![m0, m1, m2].some(m => !m || m.bad.length), JSON.stringify([m0, m1, m2].map(m => m && m.bad)));
+        await p.locator(`details.cmi[data-open="${P(1)}"] .f:has([data-cevtag])`).screenshot({ path: join(SHOTS, `event-marks-${w === 360 ? '360' : 'desktop'}${lang === 'en' ? '' : '-' + lang}.png`), style: '#navbar{visibility:hidden}' });
+        if (lang === 'en') {
+          await tap(p, 0, 'kidsfun'); const t1 = await tags(0, ['free', 'kidsfun']), k1 = await marks(p, 0);
+          await tap(p, 0, 'kidsfun'); const k2 = await marks(p, 0);   // saved with the next change (saves are spaced out): its tags are checked in t3
+          await tap(p, 0, 'dogs'); const t3 = await tags(0, ['free', 'dogs']), k3 = await marks(p, 0);
+          ok(`event marks, ${tag}: kids on writes exactly kidsfun, off takes it away, dogs writes dogs`, cmpSame(t1, ['free', 'kidsfun']) && !!k1 && k1.on[0] && !!k2 && !k2.on[0] && cmpSame(t3, ['free', 'dogs']) && !!k3 && cmpSame(k3.on, [false, true]), JSON.stringify([t1, k2 && k2.on, t3]));
+          await tap(p, 1, 'kidsfun'); const t4 = await tags(1, ['free']), k4 = await marks(p, 1);
+          ok(`event marks, ${tag}: kids off on the older tag takes kids away, nothing else`, cmpSame(t4, ['free']) && !!k4 && cmpSame(k4.on, [false, false]), JSON.stringify(t4));
+          const n = saved.length; await tap(p, 2, 'kidsfun'); await settle(p, 1300); const k5 = await marks(p, 2), t5 = await tags(2);
+          ok(`event marks, ${tag}: the kind kids alone stays pressed and a tap writes nothing`, !!k5 && k5.on[0] && saved.length === n && (t5 === undefined || cmpSame(t5, [])), JSON.stringify([k5 && k5.on, saved.length - n, t5]));
+        }
+        ok(`event marks, ${tag}: no page errors`, !errors.length, errors.join(' | '));
+        await ctx.close(); }
+    }
     // One sheet of the eighteen icons as they are used: 18 px in the maker's 28 px tile (a row), 24 px in its 40 px tile (the
     // grid), and in the guide's row dot with the guide's own rules (engine app.css .dot, .events .mrow .dot svg); new ones marked.
     { const { ctx, p } = await run(1280, 860); await p.goto('http://editor.test/#events'); await ready(p); await settle(p, 300);

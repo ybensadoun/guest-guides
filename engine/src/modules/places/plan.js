@@ -4,6 +4,7 @@
 // guide, and engine/scripts/places-plan.test.mjs tests them. Only schedule.js is used (hours, statuses, seasons:
 // season.js); the order by distance is engine/src/lists.js, handed in as sort.
 import { statusLabel, runsOn, offSeason, hiddenNow, noHours } from '../../schedule.js';
+import { TAG_FEATS } from '../../feats.js';
 
 // Every section with a list of items (except markets and events) gives its places to the map and to its list, with the
 // guide's shared readers (content.js: slots for the schedule rows, slug for the map's groups). A place of a "spots" section
@@ -46,13 +47,13 @@ export function stateOf(s, now) {
 }
 
 // Feature filters, only the ones some place of the list has; several can be on at once. Which list offers which: by the
-// list's kind (listOf, FEAT_LISTS below; README rule 12).
+// list's kind (listOf, FEAT_LISTS below; README rule 12). Kids and dogs are the tests Local events uses too (../../feats.js).
 export const FEATS = {
   menuDia: s => (s.setMenus || []).some(x => x.kind === 'menuDia'),
   tasting: s => (s.setMenus || []).some(x => /^tasting/.test(x.kind)),
-  dogs: s => (s.tags || []).includes('dogs'),
+  dogs: TAG_FEATS.dogs,
   veggie: s => (s.tags || []).includes('veggie'),
-  kidsfun: s => (s.tags || []).includes('kidsfun')
+  kidsfun: TAG_FEATS.kidsfun
 };
 // The kind of a list of places, as kinds.json names its lists: "eat" (Eat and drink), "todo" (Things to do and any other
 // list of places: the generator's essentials, kids, day trips), "night" (Nightlife). A section may say its own ("list" in

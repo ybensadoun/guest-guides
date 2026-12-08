@@ -30,6 +30,7 @@ import { brandsJob, refreshBrands, applyToFiles, brandsList, hsStations, brandsP
 import { makeTranslate } from './translate.mjs';   // the translation's parts, asked side by side, a cut answer asked again in halves
 import { makeDraftLane, firstDraftJob, storageFor } from './first-draft.mjs';   // job first-draft: a guide from the answers, nothing paid, in a lane of its own
 import { finishOf, finishMerge, finishSave, FINISH_FAILED } from './finish-merge.mjs';   // "Finish my guide" on a first draft: the build merged with the host's draft
+import { gainTags } from './event-tags.mjs';   // an automatic event found again gains "for kids" or "dogs" when a source now says so
 import { makeAlert } from './alert.mjs';   // a problem recorded and, within limits, emailed to the owner (we are told when something breaks)
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
@@ -427,7 +428,7 @@ async function translateJob(j, jp) {
    translated into the guide's languages, and the result goes back in the job. Nothing is added to the guide here:
    the host keeps or skips each suggestion in the editor, and what they keep goes into their draft. */
 // What every events search returns, and how it looks for them wherever the guide is: the area's own traditions first.
-const EVENT_SHAPE = 'Same shape as the example: {"items":[...]}. "type" is one of: castells, festa, carnival, parade, food, fair, film, music, historical, tradition, sports (races, matches, regattas), theatre (theatre and dance), art (exhibitions), fireworks, religious (processions, pilgrimages, patron saints), christmas (Christmas to Three Kings), kids (for children and families), flowers (flowers and gardens). Every event MUST have numeric lat and lng (the venue, or the centre of its town), a "url" (its official page) and "sources" (the pages you used). "name" says which event it is without the town (the guide shows the town under it). "dates": start and end as YYYY-MM-DD; "status" is "confirmed" only when an official source gives that year\'s dates, otherwise "expected" (worked out from earlier years). "scale" says how big it is: "local" (one village, neighbourhood or club, e.g. a colla\'s own diada), "town" (a town\'s own main festival), "regional" (people come from around the area) or "major" (known across the region or the country). Add "time" (when it starts, HH:MM, 24 h) when a source gives it, and "until" (when it ends on its last day) when a source gives that too; otherwise leave them out, never guess. Leave out events whose dates have all passed.';
+const EVENT_SHAPE = 'Same shape as the example: {"items":[...]}. "type" is one of: castells, festa, carnival, parade, food, fair, film, music, historical, tradition, sports (races, matches, regattas), theatre (theatre and dance), art (exhibitions), fireworks, religious (processions, pilgrimages, patron saints), christmas (Christmas to Three Kings), kids (for children and families), flowers (flowers and gardens). Every event MUST have numeric lat and lng (the venue, or the centre of its town), a "url" (its official page) and "sources" (the pages you used). "name" says which event it is without the town (the guide shows the town under it). "dates": start and end as YYYY-MM-DD; "status" is "confirmed" only when an official source gives that year\'s dates, otherwise "expected" (worked out from earlier years). "scale" says how big it is: "local" (one village, neighbourhood or club, e.g. a colla\'s own diada), "town" (a town\'s own main festival), "regional" (people come from around the area) or "major" (known across the region or the country). Add "time" (when it starts, HH:MM, 24 h) when a source gives it, and "until" (when it ends on its last day) when a source gives that too; otherwise leave them out, never guess. In "tags", put "kidsfun" only when a source says the event is for children or families, and "dogs" only when a source says dogs are welcome; never guess either, and without such a source leave them out. Leave out events whose dates have all passed.';
 const LOCAL_EVENTS = 'First work out which kinds of local events this area is known for and where their dates are published, then search there, town by town within the radius: for example castells (human towers) in Catalonia and the colles\' own schedules, Semana Santa processions, ferias, romerías and flamenco in Andalusia, Moros y Cristianos and fallas in the Valencia region, fiestas patronales everywhere; the coordinating body or federation of that tradition, the regional and county tourism agendas, the town halls\' agendas and the local press. Some agenda websites block automated reading: when a page cannot be read, find the same dates on the organisers\' own sites, the town halls\' pages or the local press.';
 const FIND = {
   'find-todo': { file: 'todo', key: 'items', what: 'things to do', rule: 'Find 6 to 10 more things to do within the radius: sights, nature, fun, culture, wine. Same shape as the example: {"items":[...]} with lat, lng, an icon and group as in the example. ' + HOURS_RULE },
@@ -518,7 +519,7 @@ const evWords = it => { const town = String(it.town || '').toLowerCase().normali
 const sameEvent = (a, b) => { if (typeof a.lat === 'number' && typeof b.lat === 'number' && hav(a.lat, a.lng, b.lat, b.lng) > 3) return false; const w = evWords(a); return [...evWords(b)].some(x => w.has(x)); };
 // Adds what was found to one copy of the events file (the live guide, or the draft) and says what changed.
 function mergeEvents(file, found, today, R, scales = {}) {
-  const auto = file.auto || {}, items = file.items = file.items || [], out = { added: [], updated: [], dropped: [], small: [] };
+  const auto = file.auto || {}, items = file.items = file.items || [], out = { added: [], updated: [], tagged: [], dropped: [], small: [] };
   const removed = (auto.removed || []).map(r => typeof r === 'string' ? { name: r } : r);
   const end = dayStr(new Date(Date.parse(today) + EV_DAYS * 864e5));
   for (const f of found) {
@@ -531,6 +532,7 @@ function mergeEvents(file, found, today, R, scales = {}) {
       same.dates = dates.filter((d, i) => !dates.slice(0, i).some(e => e.start === d.start));
       for (const k of ['url', 'sources', 'venue']) if (f[k] && !same[k]) same[k] = f[k];
       if (f.scale) same.scale = f.scale;
+      if (gainTags(same, f).length) out.tagged.push(nameOf(same.name));   // for kids or dogs, found by a later search: gained, never removed (event-tags.mjs)
       if (key(same.dates) !== was) out.updated.push(nameOf(same.name));
       continue;
     }
@@ -622,7 +624,7 @@ async function refreshEvents(g, { apply = true, say = () => {} } = {}) {
   }
   return { ...res, found: found.length };
 }
-const evLine = r => [r.added.length ? `added ${r.added.join(', ')}` : '', r.updated.length ? `new dates for ${r.updated.join(', ')}` : '', r.dropped.length ? `past, removed: ${r.dropped.join(', ')}` : '', (r.small || []).length ? `too small to travel to or too far, removed: ${r.small.join(', ')}` : ''].filter(Boolean).join('; ') || 'nothing new';
+const evLine = r => [r.added.length ? `added ${r.added.join(', ')}` : '', r.updated.length ? `new dates for ${r.updated.join(', ')}` : '', (r.tagged || []).length ? `now marked for kids or dogs: ${r.tagged.join(', ')}` : '', r.dropped.length ? `past, removed: ${r.dropped.join(', ')}` : '', (r.small || []).length ? `too small to travel to or too far, removed: ${r.small.join(', ')}` : ''].filter(Boolean).join('; ') || 'nothing new';
 async function autoEventsJob(j, jp) {
   const g = (await rest('/rest/v1/guides?select=id,content,answers&id=eq.' + j.guide_id))[0];
   const since = new Date(Date.now() - 864e5).toISOString();

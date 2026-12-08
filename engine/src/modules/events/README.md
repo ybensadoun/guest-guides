@@ -24,13 +24,14 @@ Local events page and What's on are the reference: the move was checked pixel fo
 | 9 | Automatic events (the host's "Keep events up to date"): the next three months searched each month and right away when the host switches it on; by car every event within 10 km however small and only the main ones (regional or major) further out, up to the guide's radius; automatic events that do not fit are removed; the host's own events are never touched. This is the worker's code, not the guide's. | `worker/README.md` ("Automatic events"); `../CLAUDE.md` ("Monthly check": refreshes automatic events) |
 | 10 | Events never ask for Google's live line. | `engine/src/gcard.js` (its comment: "never events") |
 | 11 | A date in a row's line never breaks inside itself: its pieces are kept whole (`row.js` `dateParts`: one day and its hour, some days of one month, or the two dates of a range), on the Local events page and in What's on. | Yohann's test guide of 22 Nov 2026 ("11-13" over "Dec" in What's on); built 24 Nov 2026 by the What's on conversation, on the main conversation's order |
+| 12 | **Kids and dogs are filters, as in Things to do**: above the list, "Great for kids" and "Dog friendly", the places' own chips with the same look and behaviour (`ff_kidsfun`, `ff_dogs`; places README rules 12 and 22). Only what the source or the host said, nothing guessed: "Great for kids" is an event whose `tags` hold `kidsfun` or the older `kids` (written by hand before the filter), or whose kind is `kids`; "Dog friendly" one whose `tags` hold `dogs` (`plan.js` `EV_FEATS`, the places' tests in `engine/src/feats.js`). A chip shows only when some upcoming event (what the page lists) has it, with its count over the upcoming events; both chosen keep the events that have both; a chosen filter no longer offered is ignored. The months and the order stay as they are, only the list shrinks, and a month left with no event shows no heading. Both chosen and none has both: one quiet line, "No event has both. Take one filter off." (`evNoneBoth`). What's on, Home's tile and the agenda never follow the filters. A guide with no such event shows the page as before, byte for byte. The research gives `kidsfun` and `dogs` only when a source says so (`EVENT_SHAPE`), an automatic event found again gains them and never loses them (`worker/event-tags.mjs`), and the host marks each event in the editor (Marks, after its dates). | Yohann, 29 Oct 2026 ("Kids and dogs as filters, not sections ... add the same filters to Local events (kids especially, and dogs), and let hosts tag their own places with them in the editor"); built 8 Dec 2026 |
 
 ## Its data
 
 One file per guide, `content/events.json` (its `_doc` describes it). Each event: `id`, `type` (its kind), `name` (six
 languages), `name_local`, `town`, `venue`, `lat`, `lng`, `km_from_house`, `url`, `dates` (`[{ start, end, time, until,
 status }]`, `start` and `end` as YYYY-MM-DD), `description`, `scale` (automatic events: local, town, regional or major),
-`auto` (found by the automatic search), `sources`, `tags`, `flags`, `verify`. The file's `auto` holds the host's settings
+`auto` (found by the automatic search), `sources`, `tags` (among others `kidsfun` and `dogs`, the page's filters; the older `kids` counts as `kidsfun`: rule 12), `flags`, `verify`. The file's `auto` holds the host's settings
 for automatic events (`on`, `skip`, `want`, `removed`, `reach`, `last`). Read by `content.js` with the other sections.
 
 A real end time comes first, the assumed one (rule 2) is only the fallback: the research is told to give `time` and `until`
@@ -44,9 +45,9 @@ Where it comes from: the area research at the build (`worker/guide-worker.mjs` `
 
 ## Its look
 
-The page: the title and its lead, then a list (`.mlist.events`) with a month's name (`.evm`) before its first event (this month for one already running, rule 1), each
+The page: the title and its lead, then the filters "Great for kids" and "Dog friendly" when an upcoming event has one (`.gchips.fchips`, the places' chips, rule 12), then a list (`.mlist.events`) with a month's name (`.evm`) before its first event (this month for one already running, rule 1), each
 event a row (`.mrow`: the kind's icon in its colour, the name, the town and the dates, "On now", "Today", "Ended" (with
-its hour under it when the event states it), "In 3 days" or "Expected" on the right; an ended one quiet, `.mrow.ev-over`; opened: the description, the "Expected" note, Google Maps, Website).
+its hour under it when the event states it), "In 3 days" or "Expected" on the right; an ended one quiet, `.mrow.ev-over`; opened: the description, the "Expected" note, Google Maps, Website). Both filters on and no event with both: one quiet line (`p.empty`) in place of the list.
 
 On Home, the entry tile, wide, with "Today: <name>" or "Next: <name>, <date>", when a guide places it (`content/home.json`); its colour and
 icon by the section's id (`ui.js` `SECTION_LOOK.events`).
@@ -55,7 +56,7 @@ icon by the section's id (`ui.js` `SECTION_LOOK.events`).
 
 | Part | Where | In the module? |
 |---|---|---|
-| The rules, pure and tested: a date's state, the upcoming events, the month one is listed under, the next one | `plan.js` (tests: `engine/scripts/events-plan.test.mjs`) | Yes |
+| The rules, pure and tested: a date's state, the upcoming events, the month one is listed under, the filters (`EV_FEATS`, `eventFilters`), the next one | `plan.js` (tests: `engine/scripts/events-plan.test.mjs`) | Yes |
 | An event's row, its dates in words, its status ("On now", "Ended"), the note of an assumed end, the date badge | `row.js` | Yes |
 | The guide's Local events section | `data.js` | Yes |
 | The page | `page.js` | Yes |
@@ -63,14 +64,15 @@ icon by the section's id (`ui.js` `SECTION_LOOK.events`).
 | What it offers on Home: its entry tile, wide only | `offers.js` (read by the frame through `views/home.js`, and by the node scripts through `../offers.js`) | Yes |
 | What Home, the section view and What's on call | `index.js`, listed in `../index.js` | Yes |
 | The kinds' icons and colours | `kinds.js` (`EVENT_ICON`, `EVENT_TONE`, for `row.js`; moved from `views/section.js` on 14 Nov 2026) | Yes. Kept written as they are (one line per kind, the colours on one line): the maker's build (`onboarding-site/src/build.py`), its checks (`onboarding-site/test/check.mjs`) and `worker/test/event-kinds.test.mjs` read them as text in this file. |
+| The filters' taps, the guest's choices | `engine/src/main.js` (`data-featf`), `engine/src/state.js` (`featf`, by section id), shared with the lists of places | No: shared |
 | A page's title, lead, opened rows kept | `engine/src/views/section.js` (`sectionFrame`) | No: shared with every section's page |
 | What it gives What's on: the upcoming events, six weeks ahead, as its own row with What's on's date badge | `agenda.js` (17 Nov 2026; the feed: `../whatson/README.md`) | Yes |
 | What's on | `../whatson/` | A module of its own, fed by this one, which names no module |
 | Its styles | `engine/src/styles/app.css` (`.mlist.events`, `.evm`, `.mrow`, `.dbadge`, `.gt[data-k="events"]`, the tones `--tone-*`) | Not yet: they move with the one tile system (plan, proposal 4) |
-| Its words | `engine/src/i18n/<lang>.json`: `events`, `eventsLead`, `nextEvent`, `todayEvent`, `evEnded`, `evEndShort`, `evEndDay`, `expected`, `expectedNote`, `onNow`, `today`, `tomorrow`, `inDays`, `website` | Not yet |
+| Its words | `engine/src/i18n/<lang>.json`: `events`, `eventsLead`, `nextEvent`, `todayEvent`, `evEnded`, `evEndShort`, `evEndDay`, `ff_kidsfun`, `ff_dogs` and `evNoneBoth` (the filters), `expected`, `expectedNote`, `onNow`, `today`, `tomorrow`, `inDays`, `website` | Not yet |
 | From the host's answers to the file | `engine/scripts/generate-site.py` | Not yet |
-| The research, automatic events and their refresh, Find more, how far events reach | `worker/guide-worker.mjs` (`EVENT_SHAPE`, `searchEvents`, `mergeEvents`, `refreshEvents`, `autoEventsJob`, `firstEvents`, `find-events`), `worker/research-brief.mjs` (`eventsInReach`), `worker/monthly.mjs` | No: the worker's |
-| The maker's step Local events, its kinds, "Keep events up to date" | `onboarding-site/src/editor.js` (`EV_KINDS`, `EV_WORDS`) | No: the maker's |
+| The research, automatic events and their refresh, Find more, how far events reach | `worker/guide-worker.mjs` (`EVENT_SHAPE`, `searchEvents`, `mergeEvents` with `worker/event-tags.mjs`, `refreshEvents`, `autoEventsJob`, `firstEvents`, `find-events`), `worker/research-brief.mjs` (`eventsInReach`), `worker/monthly.mjs` | No: the worker's |
+| The maker's step Local events, its kinds, its marks (Great for kids, Dog friendly), "Keep events up to date" | `onboarding-site/src/editor.js` (`EV_KINDS`, `EV_WORDS`, `evMarks`) | No: the maker's |
 
 ## Still Ca La Kimberly's own
 
