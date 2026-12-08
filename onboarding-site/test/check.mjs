@@ -255,7 +255,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'languages-after': gLanguagesAfter };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -1311,17 +1311,20 @@ async function gBuildReady() {
     ok(`${tag}: each of the ${n} lines fits in two lines, no word cut`, n >= 12 && !bad.length, bad.join(' | '));
     const clear = await heroClear(p), x = await wide(p);
     ok(`${tag}: nothing touches the doorway, no sideways scroll, no page errors`, !clear.length && x <= 0 && !errors.length, [...clear, x > 0 ? x + ' px too wide' : '', ...errors].filter(Boolean).join(' | '));
-    if (w === 1280) ok(`${tag}: the build's steps beside the bar, the languages step on`, /6/.test(await p.textContent('.bsteps li.now').catch(() => '')) && await p.isVisible('.bside'), await p.textContent('.bsteps li.now').catch(() => 'none'));
+    // The host's language first (Yohann, 7 Dec 2026): the step says so and how many come after it (5 of the six), never "6 languages".
+    if (w === 1280) ok(`${tag}: the build's steps beside the bar, the languages step on: the host's language first, 5 more after`, (lang === 'fr' ? /Votre langue d’abord, puis 5 de plus/ : /Your language first, then 5 more/).test(await p.textContent('.bsteps li.now').catch(() => '')) && await p.isVisible('.bside'), await p.textContent('.bsteps li.now').catch(() => 'none'));
     await ctx.close(); }
-  // The time left: translation takes about 2 minutes a language beyond the guide's own (measured 11 Nov 2026), and past its
-  // usual time the screen never says a number it cannot keep.
-  for (const [langs, want] of [[['en'], /about 2 min left/], [SIX, /about 10 min left/]]) {
-    const { ctx, p, errors } = await open(browser, building(langs), 360, 780);
+  // The time left: the build translates into the host's language only (Yohann, 7 Dec 2026; 8 Dec 2026), 90 s whatever the
+  // guide's languages (to be measured on the first real build); a first draft being finished still translates every
+  // language in its build, about 2 minutes a language beyond the guide's own (measured 11 Nov 2026). Past its usual time the
+  // screen never says a number it cannot keep.
+  for (const [langs, want, fd, late] of [[['en'], /about 2 min left/, false, [0, 0]], [SIX, /about 2 min left/, false, [110, 400]], [SIX, /about 10 min left/, true, [700, 1000]]]) {
+    const G0 = building(langs), { ctx, p, errors } = await open(browser, fd ? { ...G0, answers: { ...G0.answers, _fd: 1 } } : G0, 360, 780);
     await p.goto('http://editor.test/#building'); await p.waitForSelector('#bstate .cm-progt', { timeout: 15000 }).catch(() => {});
     const time = async ago => { await p.evaluate(s => { const j = window.__buildJob; j.phaseAt = Date.now() - s * 1000; j.startAt = j.phaseAt - 60000; j.shown = 0; }, ago); await settle(p, 1300); return p.textContent('#bstate .cm-progt'); };
-    const t0 = await time(0), t1 = langs.length > 1 ? await time(700) : '', t2 = langs.length > 1 ? await time(1000) : '';
-    if (langs.length > 1) { await time(700); await p.screenshot({ path: join(SHOTS, 'build-late-360.png') }); }
-    ok(`build screen, time left with ${langs.length} language${langs.length > 1 ? 's' : ''}: ${want.source.replace('\\u00a0', ' ')} while translating`, want.test(t0), t0);
+    const t0 = await time(0), t1 = langs.length > 1 ? await time(late[0]) : '', t2 = langs.length > 1 ? await time(late[1]) : '';
+    if (langs.length > 1 && !fd) { await time(late[0]); await p.screenshot({ path: join(SHOTS, 'build-late-360.png') }); }
+    ok(`build screen, time left with ${langs.length} language${langs.length > 1 ? 's' : ''}${fd ? ', a first draft being finished' : ''}: ${want.source} while ${fd ? 'translating' : 'writing it in the host\'s language'}`, want.test(t0) && (fd ? /Translating into your languages/ : /Writing it in your language/).test(t0), t0);
     if (langs.length > 1) ok('build screen, time left: past its usual time "almost there", then "taking longer than usual", never a number', /almost there/.test(t1) && /taking longer than usual/.test(t2) && !/min|minute/.test(t1 + t2), `${t1} / ${t2}`);
     ok(`build screen, time left with ${langs.length} language${langs.length > 1 ? 's' : ''}: no page errors`, !errors.length, errors.join(' | '));
     await ctx.close(); }
@@ -7154,6 +7157,120 @@ async function gFdFinish() {
 // worker's own included, finds no host); the database's answers are the kept guide's, as everywhere here.
 // ---- Google's own button in the sign-in sheet (6 Dec 2026; src/account.js, "Google's own button"). Google's script is
 // faked here, never a real call; ?gsi=1 stands for hellohouse.guide, the one address Google's console allows. ----
+// ---- The other languages after a build (Yohann, 7 Dec 2026: the guide is built in the host's language, "then we are going
+// to go and fix it and add the other languages"; 8 Dec 2026, editor.js laLook, worker/translate-after.mjs). With faked
+// answers for the build's translate job (params.from 'build'): the quiet line while it runs and none once done, no second
+// translation started beside it, its result filled into the editor's loaded copies (done at load, and ended while watched),
+// the guide written back once only when the live copy changed, nothing overlapping at 1280 and 360 px in en and fr. ----
+async function gLanguagesAfter() {
+  const L = E.content.site.languages || ['en'], src = EL, other = L.filter(l => l !== src), JID = 'job-la-1';
+  if (!other.length) { ok('languages after the build: the editor guide has more than one language', false, L.join()); return; }
+  // Two texts: one stage 1 left as the host's words in every other language (TXT), one with real translations (REAL); the welcome too.
+  const TXT = 'Ask us anything about the village, we love it.', REAL = { [src]: 'Our own rule' }; other.forEach(l => { REAL[l] = 'Real ' + l; });
+  const MAP = { [TXT]: Object.fromEntries(other.map(l => [l, `Translated ${l}: village`])), 'Our own rule': Object.fromEntries(other.map(l => [l, 'Wrong ' + l])), 'Welcome, test house': Object.fromEntries(other.map(l => [l, `Welcome ${l}`])) };
+  const copies = t => Object.fromEntries(L.map(l => [l, t]));
+  const content = (filled = false) => { const c = structuredClone(E.content), h = c.files.house = c.files.house || {};
+    h.laTest = filled ? { [src]: TXT, ...MAP[TXT] } : copies(TXT); h.laReal = { ...REAL };
+    c.i18n = c.i18n || {}; for (const l of L) c.i18n[l] = { ...(c.i18n[l] || {}), welcome: filled && l !== src ? MAP['Welcome, test house'][l] : 'Welcome, test house' };
+    return c; };
+  // job: null (none), or { status, result }; finished: how long ago the guide was built.
+  const ctxOf = async (w, h, lang, o = {}) => {
+    const G = { ...E, status: 'published', finished_at: new Date(Date.now() - (o.ago || 0)).toISOString(), answers: { ...E.answers, slug: E.slug, _sentAt: now }, content: content(!!o.filled), draft: null };
+    const x = await open(browser, G, w, h, { 'porta-lang-v1': lang }); Object.assign(x, { G, job: o.job || null, asked: 0, posts: [], patches: [] });
+    await x.ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => { const req = r.request(), q = decodeURIComponent(new URL(req.url()).search);
+      if (req.method() === 'POST') { x.posts.push(JSON.parse(req.postData() || '{}')); return json(r, [{ id: 'job-la-own', status: 'queued' }]); }
+      if (!/kind=eq\.translate/.test(q) || !q.includes('params->>from=eq.build')) return json(r, []);
+      x.asked++; return json(r, x.job ? [{ id: JID, kind: 'translate', status: x.job.status, langs: other, params: { from: 'build', src, texts: [], tries: 0 }, result: x.job.result || null, created_at: now }] : []); });
+    await x.ctx.route(u => u.pathname.startsWith('/rest/v1/guides'), r => { const req = r.request(); if (req.method() !== 'PATCH') return r.fallback();
+      const b = JSON.parse(req.postData() || '{}'); x.patches.push(b); if ('content' in b) G.content = b.content; if ('draft' in b) G.draft = b.draft; return r.fulfill({ status: 204, body: '' }); });
+    return x; };
+  const writes = x => x.patches.filter(b => 'content' in b);
+  const copyOf = c => ({ t: c.files.house.laTest, r: c.files.house.laReal, w: Object.fromEntries(Object.entries(c.i18n || {}).map(([l, d]) => [l, d.welcome])) });
+  // The editor's working copy, as its next save sends it: a small change of the guide's name, then the draft it saves.
+  const working = async (p, x) => { const n = x.patches.length; await p.fill('[data-p="site/name"]', E.content.site.name + ' (test)'); await settle(p, 1500);
+    const d = x.patches.slice(n).reverse().find(b => b.draft && b.draft.content); return d ? copyOf(d.draft.content) : null; };
+  const filledOk = c => other.every(l => c.t[l] === MAP[TXT][l] && c.r[l] === REAL[l] && c.w[l] === MAP['Welcome, test house'][l]) && c.t[src] === TXT && c.w[src] === 'Welcome, test house';
+  const LINE = { en: /^Adding your other languages: .+\. A few minutes\.$/, fr: /^Ajout de vos autres langues : .+\. Quelques minutes\.$/ };
+  const DONE = { status: 'done', result: MAP };
+  // ---- Name and languages, the job running when the editor opens, then ending while it watches ----
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'en'], [1280, 860, 'fr'], [360, 780, 'fr']]) {
+    const tag = `languages after the build, Name and languages, ${w} px, ${lang}`, x = await ctxOf(w, h, lang, { job: { status: 'running' } }), { ctx, p, errors } = x;
+    await p.goto(`http://editor.test/${lang === 'en' ? '' : '?lang=' + lang}#guide`); await ready(p); await p.waitForSelector('#laLine', { timeout: 10000 }).catch(() => {}); await settle(p, 400);
+    const line = (await textNow(p, '#laLine')).trim();
+    ok(`${tag}: while the job runs, one quiet line names the other languages`, LINE[lang].test(line), line);
+    ok(`${tag}: "Translate missing texts" cannot start a second job meanwhile`, await p.$eval('[data-translate]', b => b.disabled).catch(() => false));
+    const clear = await boxClear(p, '.edz .f.full:has(#laLine)', '.lab, .chips, #laLine, .cm-row, .cm-row button, .cm-row .hint, .f.full > .hint');
+    ok(`${tag}: the line and the languages block: nothing overlaps, no word cut, no sideways scroll`, !clear.length, clear.join(' | '));
+    await p.locator('#laLine').scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: join(SHOTS, `languages-after-running-${lang}-${w}.png`) });
+    if (w === 1280 && lang === 'en') {
+      await p.$eval('[data-translate]', b => { b.disabled = false; b.click(); }); await settle(p, 600);   // a button drawn before the job was known
+      ok(`${tag}: the editor's own translation, asked anyway, starts no job and says the other languages are being added`, !x.posts.some(b => b.kind === 'translate') && (await textNow(p, '#edJob')).trim() === 'Your other languages are being added.', JSON.stringify(x.posts.map(b => b.kind)) + ' ' + await textNow(p, '#edJob'));
+    }
+    ok(`${tag}: nothing written while it runs`, !x.patches.length, x.patches.length + ' writes');
+    x.job = DONE;   // the worker ends: the next look (every 10 s) fills the loaded copies
+    await p.waitForFunction(() => !document.getElementById('laLine'), null, { timeout: 16000 }).catch(() => {}); await settle(p, 800);
+    const wr = writes(x), lv = wr[0] ? copyOf(wr[0].content) : null;
+    ok(`${tag}: once done, the line is gone and the button is back`, !(await p.$('#laLine')) && !(await p.$eval('[data-translate]', b => b.disabled).catch(() => true)) && !/being added/.test(await textNow(p, '#edJob')));
+    ok(`${tag}: the live copy changed, so the guide is written back once, filled by the worker's rule (the host's words in other languages translated, a real translation and the source left alone, the welcome too), no draft`, wr.length === 1 && filledOk(lv) && wr[0].draft === null, wr.length + ' writes ' + JSON.stringify(lv && lv.t).slice(0, 200));
+    const g = await working(p, x);
+    ok(`${tag}: the working copy holds them too: the next save never takes them back`, !!g && filledOk(g), JSON.stringify(g && g.t).slice(0, 200));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // ---- Done at load: the live guide already filled by the worker (nothing written), or an old copy saved over it (healed once) ----
+  for (const filled of [true, false]) {
+    const tag = `languages after the build, done at load, ${filled ? 'the guide already filled' : 'an old copy saved over the worker\'s'}`, x = await ctxOf(1280, 860, 'en', { job: DONE, filled }), { ctx, p, errors } = x;
+    await p.goto('http://editor.test/#guide'); await ready(p); await settle(p, 1500);
+    const wr = writes(x), lv = copyOf(x.G.content);
+    ok(`${tag}: ${filled ? 'nothing is written' : 'the guide is written back once, with the translations, saying nothing'}`, filled ? !x.patches.length : wr.length === 1 && filledOk(lv) && !(await textNow(p, '#toast')).trim(), x.patches.length + ' writes');
+    ok(`${tag}: no line, the button there`, !(await p.$('#laLine')) && !(await p.$eval('[data-translate]', b => b.disabled).catch(() => true)));
+    const g = await working(p, x);
+    ok(`${tag}: the working copy holds the translations`, !!g && filledOk(g), JSON.stringify(g && g.t).slice(0, 200));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // ---- A guide built more than 3 days ago: nothing asked ----
+  { const x = await ctxOf(1280, 860, 'en', { job: DONE, ago: 4 * 864e5 }), { ctx, p, errors } = x;
+    await p.goto('http://editor.test/#guide'); await ready(p); await settle(p, 1200);
+    ok('languages after the build: a guide built 4 days ago asks for no job, fills nothing, writes nothing', x.asked === 0 && !x.patches.length && x.G.content.files.house.laTest[other[0]] === TXT && !errors.length, `${x.asked} asked, ${x.patches.length} writes ${errors.join(' | ')}`);
+    await ctx.close(); }
+  // ---- The ready screen: the line while it runs, gone once done ----
+  for (const [w, h, lang] of [[1280, 860, 'en'], [360, 780, 'en'], [1280, 860, 'fr'], [360, 780, 'fr']]) {
+    const tag = `languages after the build, ready screen, ${w} px, ${lang}`, x = await ctxOf(w, h, lang, { job: { status: 'queued' } }), { ctx, p, errors } = x;
+    await p.goto(`http://editor.test/${lang === 'en' ? '' : '?lang=' + lang}#building`); await p.waitForSelector('#blang .hd-n', { timeout: 15000 }).catch(() => {}); await settle(p, 400);
+    const line = (await textNow(p, '#blang')).trim(), clear = await heroClear(p);
+    ok(`${tag}: while the job waits or runs, one quiet line under the title`, LINE[lang].test(line), line);
+    ok(`${tag}: it touches nothing (the doorway included), no sideways scroll`, !clear.length && (await wide(p)) <= 0 && !(await boxClear(p, '#bstate', '#blang p, h1, #bstate > p, .go-next')).length, [...clear, ...await boxClear(p, '#bstate', '#blang p, h1, #bstate > p, .go-next')].join(' | '));
+    await p.screenshot({ path: join(SHOTS, `languages-after-ready-${lang}-${w}.png`), fullPage: true });
+    x.job = DONE;
+    await p.waitForFunction(() => !(document.getElementById('blang') || {}).textContent, null, { timeout: 16000 }).catch(() => {}); await settle(p, 400);
+    ok(`${tag}: once done, nothing is said`, !(await textNow(p, '#blang')).trim() && /Open my guide|Ouvrir/.test(await textNow(p, '#bstate .go-next')), await textNow(p, '#blang'));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // ---- Spanish and Catalan: the same lines in their words, touching nothing; the build screen's new lines fit in two lines ----
+  const LINE2 = { es: /^Añadiendo tus otros idiomas: .+\. Unos minutos\.$/, ca: /^Afegint els altres idiomes: .+\. Uns minuts\.$/ };
+  for (const [w, h] of [[1280, 860], [360, 780]]) for (const lang of ['es', 'ca']) {
+    const tag = `languages after the build, ${w} px, ${lang}`;
+    { const x = await ctxOf(w, h, lang, { job: { status: 'running' } }), { ctx, p, errors } = x;
+      await p.goto(`http://editor.test/?lang=${lang}#guide`); await ready(p); await p.waitForSelector('#laLine', { timeout: 10000 }).catch(() => {}); await settle(p, 400);
+      const line = (await textNow(p, '#laLine')).trim(), clear = await boxClear(p, '.edz .f.full:has(#laLine)', '.lab, .chips, #laLine, .cm-row, .cm-row button, .cm-row .hint, .f.full > .hint');
+      ok(`${tag}, Name and languages: the line in ${lang}, the button off, nothing overlaps or is cut`, LINE2[lang].test(line) && await p.$eval('[data-translate]', b => b.disabled).catch(() => false) && !clear.length && !errors.length, [line, ...clear, ...errors].join(' | '));
+      await p.locator('#laLine').scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: join(SHOTS, `languages-after-running-${lang}-${w}.png`) });
+      await p.goto(`http://editor.test/?lang=${lang}#building`); await p.waitForSelector('#blang .hd-n', { timeout: 15000 }).catch(() => {}); await settle(p, 400);
+      const rl = (await textNow(p, '#blang')).trim(), rc = [...await heroClear(p), ...await boxClear(p, '#bstate', '#blang p, h1, #bstate > p, .go-next')];
+      ok(`${tag}, ready screen: the line in ${lang}, touching nothing, no sideways scroll`, LINE2[lang].test(rl) && !rc.length && (await wide(p)) <= 0 && !errors.length, [rl, ...rc, ...errors].join(' | '));
+      await p.screenshot({ path: join(SHOTS, `languages-after-ready-${lang}-${w}.png`), fullPage: true });
+      await ctx.close(); }
+    { const { ctx, p, errors } = await open(browser, building(SIX), w, h, { 'porta-lang-v1': lang });
+      await p.goto(`http://editor.test/?lang=${lang}#building`); await p.waitForSelector('#bstate .btick', { timeout: 15000 }).catch(() => {}); await settle(p, 1200);
+      const bad = await p.evaluate(async () => { const t = document.querySelector('#bstate .btick'), sp = document.createElement('span'), out = [], lh = parseFloat(getComputedStyle(t).lineHeight);
+        t.appendChild(sp);
+        for (const x of window.__buildLines()) { sp.textContent = x; await new Promise(r => setTimeout(r, 0)); if (sp.getBoundingClientRect().height > lh * 2 + 2 || sp.scrollWidth > t.clientWidth + 1) out.push(sp.textContent); }
+        sp.remove(); return out; });
+      const step = (await textNow(p, '#bstate .cm-progt')).trim(), lines = await p.evaluate(() => window.__buildLines());
+      ok(`${tag}, build screen: the host's language first (no line says the guide is translated into the others now), each line fits in two lines, the step in ${lang}`,
+        !bad.length && lines.some(l => /^Ready in .+ first, your other languages a few minutes later\.$/.test(l)) && !lines.some(l => /^Translating into|going into/.test(l)) && !/Writing it in your language/.test(step) && !errors.length, [...bad, step, ...errors].join(' | '));
+      await ctx.close(); }
+  }
+}
 async function gGoogleButton() {
   const { createHash } = await import('node:crypto');
   const UID = '00000000-0000-0000-0000-0000000090aa', SESSION = { access_token: 'tk', refresh_token: 'rt', expires_in: 3600, user: { id: UID, email: 'host@example.org', created_at: '2026-01-01T00:00:00Z' } };
