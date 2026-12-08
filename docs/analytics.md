@@ -18,6 +18,7 @@ The maker's phone preview (`?embed`), a host's preview (`?preview`), a look at a
 2. A new part of the guide gets its name in `NAMES` or `VIEWS` there, in plain English, the same in every guide and language. Never a guide's address, a place's name or a host's words.
 3. Nothing personal is ever sent: no email, no name, no Wi-Fi, no position, nothing a guest typed.
 4. The script is asked for only on the live addresses (`HOSTS`), and only when the build has the website's id (`WEBSITE`). Empty id: nothing is loaded.
+   The id is the one website of Umami's free plan, shared with Market Market (Yohann, 8 Dec 2026: free, not Pro). In Umami, a guide's pages are the ones whose hostname is hellohouse.guide; their path always starts with `/guide/`, which Market Market never uses. The free plan: 100,000 events a month for both, counting pauses above it until the next month; 6 months kept.
 5. What guests and hosts are told changes in the same commit as what is sent: the guide's credits page (`crCount`, six languages) and the maker's privacy page (`onboarding-site/privacy/index.html`).
 6. Counting never breaks the guide: offline or blocked, the script does not load and the guide works the same.
 

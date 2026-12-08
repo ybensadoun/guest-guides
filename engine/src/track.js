@@ -8,10 +8,12 @@
 import { SECTIONS, SITE } from './content.js';
 import { lang } from './i18n.js';
 
-// Umami's id of the website "Hello House Guide" (public, it is in the page of every site that uses Umami).
+// Umami's id of the one website of its free plan (public, it is in the page of every site that uses Umami). Market Market
+// uses the same one (Yohann, 8 Dec 2026: free, not Pro; the free plan holds one website, 100,000 events a month, kept
+// 6 months): in Umami a guide's pages are told apart by their address, hellohouse.guide, and their path, /guide/<part>.
 // Empty: no script is loaded and nothing is sent. VITE_UMAMI_ID stands in for the check (engine/scripts/track-check.mjs:
 // a test id, or empty for a build that counts nothing).
-const WEBSITE = import.meta.env.VITE_UMAMI_ID ?? '3ed6fb8c-68c5-437d-96f4-e6bef550c8f7';
+const WEBSITE = import.meta.env.VITE_UMAMI_ID ?? '75bd4802-5b44-42c4-8cef-2123fd3048b3';
 // Only the live addresses count: never localhost, a test copy or a deploy preview. The script is not even asked for elsewhere.
 const HOSTS = ['hellohouse.guide'];
 const SCRIPT = 'https://cloud.umami.is/script.js';
