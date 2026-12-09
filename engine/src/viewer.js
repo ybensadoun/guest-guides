@@ -196,11 +196,14 @@ function goOffline(site, files, base, slug, paper, icons = {}) {
     // A guide not published yet, opened on its own by its host (Yohann, 2 Dec 2026: "a tag or label that shows, like,
     // almost there"): the label says so and is the way back to the maker, where it is finished. Inside the maker's own
     // phone it stays a plain label.
+    // A guide never published has nothing live to compare with (a first draft above all): in the maker's phone it says
+    // it is a draft, never "no changes waiting" (9 Dec 2026).
+    const unpub = !!row.status && row.status !== 'published';
     const finish = !row.preview && window.parent === window && !FIXED;
     const b = document.createElement(finish ? 'a' : 'div');
     b.className = 'pv-label';   // the maker's arranger hides it while tiles are moved in the phone (board.js)
     if (finish) { b.href = '/'; b.style.textDecoration = 'none'; }
-    b.textContent = row.preview === 'draft' ? 'Preview: your changes, not live yet' : row.preview === 'live' ? 'Preview: no changes waiting' : finish ? 'Almost there · Finish your guide' : 'Draft: only you can see this';
+    b.textContent = row.preview && !unpub ? (row.preview === 'draft' ? 'Preview: your changes, not live yet' : 'Preview: no changes waiting') : finish ? 'Almost there · Finish your guide' : 'Draft: only you can see this';
     b.style.cssText = `position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;max-width:calc(100% - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 13px/1 system-ui,sans-serif;padding:9px 14px;border-radius:999px;background:#F2B33D;color:#1b1407;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none`;
     document.body.appendChild(b); document.body.style.paddingBottom = `calc(${getComputedStyle(document.body).paddingBottom} + 48px)`;
   }
