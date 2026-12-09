@@ -4611,6 +4611,8 @@ async function createDraft(fromStep){
   const lp = linkProblem(url);
   if (lp) { START.msg = lp; START.need = 'link'; render(); return; }
   if (!url && text.length < 200) { START.msg = 'Paste your listing link, or the text of your listing.'; START.need = url ? 'text' : 'link'; render(); return; }
+  // The first draft (account.js fdAfterRead): whether this house held nothing from the old steps, asked before the read changes it.
+  const fdBlankNow = typeof fdBlank === 'function' && fdBlank();
   A.sourceLang = UIL;
   START.busy = true; START.msg = ''; START.step = 0; LOAD.t0 = Date.now(); LOAD.est = 60; log('draft_start', 'start');
   WOW.stage = 'reading'; WOW.name = ''; PHONE.screen = 'home'; PHONE.build = true; location.hash = '#yours'; render();
@@ -4625,7 +4627,11 @@ async function createDraft(fromStep){
     }
     applyDraft(d); log('draft_ok', d.source); classifyPhotos(); researchStart();
     A._done = { ...(A._done || {}), listing: true }; START.need = ''; START.msg = '';
-    WOW.stage = 'done'; PHONE.build = true; yoursRefresh(); phoneRender();
+    WOW.stage = 'done';
+    // Signed in, a new house: its first draft is asked for now, so the line goes from the writing straight to the guide being
+    // set up, never to the old steps' "Make it yours" (account.js fdAfterRead, fdFits).
+    if (typeof fdAfterRead === 'function') fdAfterRead(fdBlankNow);
+    PHONE.build = true; yoursRefresh(); phoneRender();
   } catch (e) { log('draft_fail', e && e.slow ? 'slow' : 'network'); back('retry', e && e.slow ? 'Reading your listing took too long this time. Press the button again.' : 'We could not reach the assistant. Check your connection and press the button again.'); }
   finally { START.busy = false; queueSave(); if (WOW.stage !== 'done' || route() !== 'yours') render(); }
 }
@@ -5804,7 +5810,7 @@ async function resetAll(){
 (function(){
   const st = document.createElement('style'); st.textContent = '#ver{text-align:center;font-size:10px;opacity:.45;padding:18px 0 96px;letter-spacing:.02em}'; document.head.appendChild(st);
   // "Start over" is at the end of Review and send (#resetAll): a floating copy sat on top of the step bar.
-  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 08 Dec 2026, 21:32 (Madrid time, after commit 6b9bb76)'; document.body.appendChild(d);
+  const d = document.createElement('div'); d.id = 'ver'; d.textContent = 'Last updated 09 Dec 2026, 09:25 (Madrid time, after commit 04e41a2)'; document.body.appendChild(d);
 })();
 
 /* ---------- The "Places nearby" search needs a Google key on our side. Without it the step keeps only the fields to add places by hand. ---------- */
@@ -6815,6 +6821,8 @@ async function adoptRemote(remote){
 // what this device holds (answers, photos not sent yet) belongs to one house only (A._house).
 const HOUSE_KEY = 'porta-house-v1';
 let HOUSES = [], ACCT_NEW = false;   // ACCT_NEW: acctAttach has just made this house's row (the guide begun on this device before the account)
+// An answer that holds something (a list or an object with something in it, a text that is not blank).
+const realAnswer = x => Array.isArray(x) ? x.length > 0 : x && typeof x === 'object' ? Object.keys(x).length > 0 : !!String(x ?? '').trim();
 const houseSaved = uid => { try { const h = JSON.parse(localStorage.getItem(HOUSE_KEY) || 'null'); return h && h.acct === uid ? h.id : null; } catch (e) { return null; } };
 const houseSave = (uid, id) => { try { localStorage.setItem(HOUSE_KEY, JSON.stringify({ acct: uid, id })); } catch (e) { /* this device forgets the choice */ } };
 async function acctAttach(){
@@ -6823,8 +6831,7 @@ async function acctAttach(){
   HOUSES = (await sb('/rest/v1/guides?select=id,slug,status,origin,name:content->site->>name,guideName:answers->>guideName,place:answers->>placeName&order=created_at.asc')) || [];
   // Only real answers make this device's guide: the steps opened before the account's answers came (a step's own address
   // on a second device) date the answers too, and must never put a near empty guide over the account's.
-  const real = x => Array.isArray(x) ? x.length > 0 : x && typeof x === 'object' ? Object.keys(x).length > 0 : !!String(x ?? '').trim();
-  const local = startedHere() || Object.entries(A).some(([k, x]) => !k.startsWith('_') && real(x));
+  const local = startedHere() || Object.entries(A).some(([k, x]) => !k.startsWith('_') && realAnswer(x));
   // A guide started on this device before signing in (no account yet, docs/plan-fast-builder.md step 7) becomes a house
   // of its own: never put on top of a house the account already has.
   const pick = startedHere() && !A._acct ? null : HOUSES.find(h => h.id === houseSaved(user.id)) || HOUSES[0];
@@ -7042,15 +7049,26 @@ window.__acctGuide = () => GUIDE;
      (kept in that browser's storage, porta-firstdraft-v1 = '0'), ?firstdraft=1 turns it back on. Storage blocked (a
      private window that refuses it): the address alone decides, on unless ?firstdraft=0. fdOn() is the only place that
      reads either.
-   - Only a NEW house attached just now (acctAttach made its row from the page after the link, a listing read, a position)
-     gets one: its row is given its web address (the answers' own, moved to a free one as the builder does), marked in its
-     answers (_fd: 1) and its job inserted. The host stays on "This is your guide" with one line that follows the job's
-     message. Done: the row is read again and the editor opens on it (cmInit, editor.js, opens on a draft only with the
-     mark). Failed, or nothing after FD_WAIT: nothing is said, the mark comes off and the old steps go on (the fall-back).
-     A reload in the middle finds the job again by its guide (fdResume). The research of the area starts as before in
-     every case.
-   - Only a marked guide ever takes the new path: drafts in progress (begun on the old steps), built guides, a house begun
-     with no listing link, and a browser with the switch off go on exactly as before, with the same requests. */
+   - Which houses get one (fdFits, the one rule; widened on 9 Dec 2026 from "a new house just attached" to every way a new
+     house begins): a draft never built (no content), with no mark and no first draft asked for in this page, whose listing
+     was read (a link, its position), and that was begun on this path, in one of two ways:
+       1. at the boot (accountBoot), a house acctAttach has just made from the guide begun on this device before the
+          account (ACCT_NEW: the link on the first page, then Save my guide);
+       2. just after a listing is read by a host who is signed in (createDraft in start.js, fdAfterRead), when the house
+          held nothing from the old steps before that read (fdBlank, taken before the read): a house added from the houses
+          menu, a host back from Google's sign-in with an empty house, a host who chose "No listing link?" and then pasted
+          a link in Load your listing after all.
+     Its row is then given its web address (the answers' own, moved to a free one as the builder does), marked in its
+     answers (_fd: 1) and its job inserted (unless the guide already has a first-draft job, from another device: the old
+     steps then). The host stays on "This is your guide" with one line that follows the job's message. Done: the row is
+     read again and the editor opens on it (cmInit, editor.js, opens on a draft only with the mark). Failed, or nothing
+     after FD_WAIT: nothing is said, the mark comes off and the old steps go on (the fall-back). A reload in the middle
+     finds the job again by its guide (fdResume). The research of the area starts as before in every case.
+   - Only a marked guide ever takes the new path. Still on the old steps, exactly as before, with the same requests: drafts
+     begun on the old steps (a listing read before, a step done or seen beyond the listing, a photo of the host's, an
+     answer beyond the link, the listing text, the town and the consent), built guides, a listing whose page gives no
+     position, a house with no listing link at all (no listing read: the first draft needs the house's position, which only
+     a listing page gives; the builder has no field for it), and a browser with the switch off. */
 const FD_KEY = 'porta-firstdraft-v1', FD_WAIT = 45000, FD_POLL = 1500;
 let FD_SWITCH = null;
 function fdOn(){
@@ -7063,18 +7081,42 @@ function fdOn(){
 }
 window.__fdOn = fdOn;   // the checks read the switch (test/check.mjs, group first-draft)
 // st: '' nothing, 'wait' the job is on its way (the line on "This is your guide"), 'open' the editor opened on it, 'off' fell back.
-const FD = { st: '', job: null, t0: 0, msg: '', timer: 0 };
+// fresh: a listing was just read, in this page, by a signed-in host on a house that held nothing from the old steps (fdAfterRead).
+const FD = { st: '', job: null, t0: 0, msg: '', timer: 0, fresh: false };
 // The job's messages (worker/first-draft.mjs STEP_SAYS), as the line says them; any other, or none yet, is the first.
 const FD_SAYS = { 'Setting up your guide': 'Setting up your guide…', 'Copying your photos': 'Copying your photos…', 'Writing your guide': 'Writing your guide…', 'Your guide is ready to look at': 'Opening your guide…' };
 const fdLine = () => FD.st === 'wait' ? FD_SAYS[FD.msg] || FD_SAYS['Setting up your guide'] : '';   // start.js yoursText
 const fdHere = () => history.replaceState(null, '', location.pathname + location.search + '#yours');
-// A new house, just attached, from a listing read: the only kind that gets a first draft.
-const fdFits = () => ACCT_NEW && !!GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && !!(A._draftAt && A.listingUrl && A.lat && A.lng);
+// Nothing from the old steps on this house yet (asked just before a listing is read, start.js createDraft): no listing read
+// before, no mark, no step marked done, no step seen but Load your listing, no photo of the host's own, and no answer but
+// what the link's page and that step hold (FD_BLANK). The languages count only once the host chose them (not _langAuto).
+// The keys a listing page's first stage writes (position, cover, photos) are in it: a read that stopped half way, tried again.
+const FD_BLANK = new Set(['listingUrl', 'listingText', 'town', 'region', 'consent', 'sourceLang', 'lat', 'lng', 'coverUrl', 'listingCover', 'listingPhotos']);
+const fdBlank = () => !!AUTH && !A._draftAt && !A._fd && !Object.keys(A._done || {}).length && (A._seen || []).every(s => s === 'listing')
+  && !uploads.some(u => !u.remote) && Object.entries(A).every(([k, x]) => k.startsWith('_') || FD_BLANK.has(k) || (k === 'languages' && A._langAuto) || !realAnswer(x));
+// THE rule (one place): which house gets a first draft now. A draft never built, no mark, no first draft asked for in this
+// page; begun on this path (ACCT_NEW: just made from the guide begun on this device before the account; FD.fresh: a listing
+// just read by a signed-in host on a house with nothing from the old steps); and what the job needs: a listing read, its link
+// and the house's position (worker/first-draft.mjs refuses a house with no position; the address is given in fdStart).
+const fdFits = () => fdOn() && !CM.on && !!GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && !A._fd && !FD.st
+  && (ACCT_NEW || FD.fresh) && !!(A._draftAt && A.listingUrl && A.lat && A.lng);
+// A listing just read in this page (start.js createDraft, after its last stage). blank: fdBlank as it was before the read.
+// Signed out, the account comes first (Save my guide) and the boot decides (ACCT_NEW).
+function fdAfterRead(blank){
+  if (!AUTH || !GUIDE) return;
+  acctHouses();   // the houses menu names the house as the listing does now, never "New house" beside its name
+  FD.fresh = !!blank;
+  if (fdFits()) fdStart();
+}
 async function fdStart(){
   FD.st = 'wait'; FD.msg = ''; FD.t0 = Date.now(); fdHere();
+  // A first draft already asked for this guide (another device, a page left open): never a second job; the old steps,
+  // before this page puts its own mark on the house.
+  try { await ensureFresh(); const had = (await sb(`/rest/v1/guide_jobs?select=id&guide_id=eq.${GUIDE.id}&kind=eq.first-draft&limit=1`)) || []; if (had.length) return fdOff(); }
+  catch (e) { return fdOff(); }
+  if (FD.st !== 'wait') return;
   A._fd = 1; queueSave();   // first, so that any save of the answers from now on carries the mark
   try {
-    await ensureFresh();
     if (!A.slug) A.slug = autoSlug();
     for (let i = 0; i < 2 && !GUIDE.slug; i++) {   // the answers' address, or the free one the builder's rule moves it to (runtime.js slugAsk)
       await slugAsk();
@@ -7153,9 +7195,10 @@ async function accountBoot(){
   try { cmInit(); } catch (e) {}
   if (CM.on) await readyLanding();   // just built, with found places not looked at yet: the ready screen first (runtime.js)
   if ((!CM.on || CM.fd) && GUIDE && GUIDE.status === 'draft' && !A._researchJob) researchStart();   // the full research, now that the guide has an account (a first draft is a draft too)
-  // The first draft (above): a new house (the switch is on unless this browser turned it off), or a reload while its job was
-  // on its way (the mark, no content yet).
-  if (!CM.on && fdOn() && fdFits()) fdStart();
+  // The first draft (above): a new house just attached (fdFits; the switch is on unless this browser turned it off), or a
+  // reload while its job was on its way (the mark, no content yet). A house whose listing is read later in this page, signed
+  // in, is asked from there (fdAfterRead).
+  if (fdFits()) fdStart();
   else if (!CM.on && GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && A._fd && A._house === GUIDE.id) fdResume();
   if (!document.querySelector('.logoutTop')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'logoutTop'; b.textContent = 'Log out'; acctBar().appendChild(b); }
   acctHouses();

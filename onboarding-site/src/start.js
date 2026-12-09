@@ -94,6 +94,8 @@ async function createDraft(fromStep){
   const lp = linkProblem(url);
   if (lp) { START.msg = lp; START.need = 'link'; render(); return; }
   if (!url && text.length < 200) { START.msg = 'Paste your listing link, or the text of your listing.'; START.need = url ? 'text' : 'link'; render(); return; }
+  // The first draft (account.js fdAfterRead): whether this house held nothing from the old steps, asked before the read changes it.
+  const fdBlankNow = typeof fdBlank === 'function' && fdBlank();
   A.sourceLang = UIL;
   START.busy = true; START.msg = ''; START.step = 0; LOAD.t0 = Date.now(); LOAD.est = 60; log('draft_start', 'start');
   WOW.stage = 'reading'; WOW.name = ''; PHONE.screen = 'home'; PHONE.build = true; location.hash = '#yours'; render();
@@ -108,7 +110,11 @@ async function createDraft(fromStep){
     }
     applyDraft(d); log('draft_ok', d.source); classifyPhotos(); researchStart();
     A._done = { ...(A._done || {}), listing: true }; START.need = ''; START.msg = '';
-    WOW.stage = 'done'; PHONE.build = true; yoursRefresh(); phoneRender();
+    WOW.stage = 'done';
+    // Signed in, a new house: its first draft is asked for now, so the line goes from the writing straight to the guide being
+    // set up, never to the old steps' "Make it yours" (account.js fdAfterRead, fdFits).
+    if (typeof fdAfterRead === 'function') fdAfterRead(fdBlankNow);
+    PHONE.build = true; yoursRefresh(); phoneRender();
   } catch (e) { log('draft_fail', e && e.slow ? 'slow' : 'network'); back('retry', e && e.slow ? 'Reading your listing took too long this time. Press the button again.' : 'We could not reach the assistant. Check your connection and press the button again.'); }
   finally { START.busy = false; queueSave(); if (WOW.stage !== 'done' || route() !== 'yours') render(); }
 }

@@ -265,7 +265,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'place-why': gPlaceWhy, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-pieces': gFdPieces, 'fd-words': gFdWords, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'night-deck': gNightDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'placed-card': gPlacedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-cases': gFdCases, 'fd-pieces': gFdPieces, 'fd-words': gFdWords, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'night-deck': gNightDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'placed-card': gPlacedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -2091,7 +2091,7 @@ async function gAreaSea() {
     { let wrote = 0, seaAt = 0;
       const W2 = { ...WRITE, draft: { ...WRITE.draft, interests: LISTED } };
       const late = (route, body) => setTimeout(() => { if (body.stage !== 'page') wrote = Date.now(); json(route, body.stage === 'page' ? PAGE : W2); }, body.stage === 'page' ? 400 : 3500);
-      const { ctx, p, errors } = await open(browser, N, w, h, {}, late);
+      const { ctx, p, errors } = await open(browser, N, w, h, { ...OLD_STEPS }, late);   // the old steps' Your area: the first draft off for this browser (a signed-in new house gets one since 9 Dec 2026)
       await ctx.route(u => u.pathname.startsWith('/rest/v1/guide_jobs'), r => r.request().method() === 'POST' ? json(r, [{ id: JOB_ID, status: 'queued' }]) : json(r, [{ status: 'running', result: { place: SEA_PLACE(10) } }]));
       await p.goto('http://editor.test/'); await p.waitForSelector('#st_url', { timeout: 15000 });
       await p.fill('#st_url', 'https://www.airbnb.com/rooms/12345678'); await p.click('#startGo');
@@ -3012,7 +3012,9 @@ async function gNearby() {
 }
 async function gWow() {
   // ---- The wow: a new host pastes their link ----
-  { const { ctx, p, errors } = await open(browser, N, 360, 780, {}, listingEs);
+  // A signed-in host with a new house gets a first draft since 9 Dec 2026 (group fd-cases): the wow of the old steps is
+  // checked here with the first draft off for this browser (OLD_STEPS).
+  { const { ctx, p, errors } = await open(browser, N, 360, 780, { ...OLD_STEPS }, listingEs);
     await p.goto('http://editor.test/'); await p.waitForSelector('#st_url', { timeout: 15000 });
     await p.fill('#st_url', 'Check out this home on Airbnb! https://www.airbnb.com/slink/Ab12Cd34'); await p.click('#startGo');   // what a phone's share button copies
     await settle(p, 150, { net: false });   // not the listing's answers: what shows while Claude writes is checked below
@@ -3046,7 +3048,7 @@ async function gWow() {
     ok('wow: rooms named from Spanish captions get their English names once the listing is written', rooms.includes('Living room') && rooms.includes('Bedroom 1') && !rooms.some(r => /Salón|Dormitorio/.test(r)), rooms.join(', '));
     ok('wow: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
-  { const { ctx, p, errors } = await open(browser, N, 1280, 860, {}, listing);
+  { const { ctx, p, errors } = await open(browser, N, 1280, 860, { ...OLD_STEPS }, listing);
     await p.goto('http://editor.test/'); await p.waitForSelector('#st_url', { timeout: 15000 });
     await p.fill('#st_url', 'https://www.airbnb.com/rooms/12345678'); await p.click('#startGo');
     await p.waitForFunction(() => /Your guide is written/.test((document.getElementById('yoursTx') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
@@ -7536,6 +7538,91 @@ async function gFirstDraft() {
     ok('first draft, the switch: a browser that kept "1" from the test days reads as on', old === true, String(old));
     ok('first draft, an existing house: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
+}
+
+// ---- The first draft for every new house (9 Dec 2026, account.js fdFits, fdBlank, fdAfterRead) ----
+// Three ways a new house begins with the host already signed in, each a listing read in the page: "+ Add a house" from the
+// houses menu, back from Google's sign-in with an empty house, "No listing link?" then a link in Load your listing after
+// all. Each gets its first draft (the wait on "This is your guide", then the editor), never the old steps' "Make it yours".
+// And the houses that must stay on the old steps: answers from the old steps before the read, a listing read before ("Load
+// it again"), no link (the listing text alone), the switch off. The database and the job are faked by fdCtx (above).
+const FD_CASES = env.FD_CASES || join(SHOTS, 'fd-cases');
+// Every "Make it yours" link to the old steps that ever shows on "This is your guide" (none must, on the first draft's path).
+const fdNoOld = p => p.evaluate(() => { window.__fdOld = 0; const look = () => { if (document.querySelector('#yoursTx a.btn.primary[href="#guide"]')) window.__fdOld++; };
+  look(); new MutationObserver(look).observe(document.body, { childList: true, subtree: true }); });
+const fdOldSeen = p => p.evaluate(() => window.__fdOld || 0);
+// The link pasted on the first page as a signed-in host sees it (#st_url), or in Load your listing (the step's own field).
+const fdPasteStart = async p => { await p.waitForSelector('#st_url', { timeout: 15000 }); await fdLines(p); await fdNoOld(p); await p.fill('#st_url', 'https://www.airbnb.com/rooms/12345678'); await p.click('#startGo'); };
+const fdPasteStep = async p => { await p.waitForSelector('#loadListing', { timeout: 15000 }); await fdLines(p); await fdNoOld(p); await p.fill('[data-k="listingUrl"]', 'https://www.airbnb.com/rooms/12345678'); await p.dispatchEvent('[data-k="listingUrl"]', 'change'); await settle(p, 200); await p.click('#loadListing'); };
+async function gFdCases() {
+  mkdirSync(FD_CASES, { recursive: true });
+  const OLD = { id: '00000000-0000-0000-0000-0000000fd0e1', status: 'draft', slug: 'an-old-house', origin: null, content: {}, theme: {}, draft: null, answers: { ...B.answers, _acct: FD_UID, _savedAt: Date.now() } };
+  // One case, from the page the host is on to the editor on the first draft; pictures of the wait and of the editor.
+  const runCase = async (name, lang, w, h, o, before, paste) => {
+    const tag = `${name}, ${lang}, ${w} px`, S = FD_SAY[lang], shot = n => p.screenshot({ path: join(FD_CASES, `${name}-${lang}-${w}-${n}.png`), fullPage: w < 900 });
+    const { ctx, p, errors, rows, calls, jobs } = await fdCtx(w, h, lang, o);
+    const keep = await before(p);
+    await paste(p);
+    await p.waitForSelector('#yoursTx .yours-st', { timeout: 8000 }).catch(() => {});
+    await until(() => jobs.length > 0, 10000); await settle(p, 200);
+    const s0 = await fdState(p);
+    ok(`${tag}: once the listing is read, the host stays on "This is your guide" with the house in the phone and the line saying the guide is being set up`, s0.hash === '#yours' && !s0.step && [S.set, S.copy, S.write].includes(s0.line) && !!(await p.$('#phoneFrame')) && !!(await p.$('#yoursTx .btn[aria-disabled="true"]')), JSON.stringify(s0));
+    const c = await yoursClear(p); ok(`${tag}: the wait has nothing overlapping or cut, no sideways scroll`, !c.length, c.join('; '));
+    await shot('1-wait');
+    const g = jobs[0] && rows[jobs[0].body.guide_id];
+    ok(`${tag}: one first-draft job, for the house just begun, after its row has its web address and the mark`, jobs.length === 1 && !!g && !!jobs[0].slug && jobs[0].fd === 1 && (!keep || jobs[0].body.guide_id !== keep), JSON.stringify(jobs));
+    await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    const s1 = await fdState(p), seen = await p.evaluate(() => window.__fdSeen || []);
+    ok(`${tag}: done, the editor opens on the first draft, on a step that needs the host`, s1.on && s1.fd && s1.step && s1.hash !== '#look' && s1.hash !== '#tiles', JSON.stringify(s1));
+    ok(`${tag}: the line went from reading the listing to the guide being set up, never to the old steps' "Make it yours"`, seen.includes(S.set) && !(await fdOldSeen(p)), seen.join(' | '));
+    await shot('2-editor');
+    ok(`${tag}: nothing queued or built, the guide stays a draft`, !calls.some(x => x.startsWith('status')) && g && g.status === 'draft', calls.join(', '));
+    if (keep) ok(`${tag}: the house the host was on keeps its answers, no mark on it`, !!rows[keep] && !('_fd' in (rows[keep].answers || {})) && !!(rows[keep].answers || {})._draftAt);
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  };
+  // 1. "+ Add a house": a host with a house on the old steps adds one, and pastes its link on the page that asks for it.
+  const addHouse = async p => { await p.goto('http://editor.test/'); await p.waitForSelector('#acctbar .houses', { timeout: 15000 }); await settle(p, 400);
+    const reloaded = nextLoad(p); await p.click('#acctbar .houses > summary'); await p.click('#acctbar [data-addhouse]'); await reloaded; return OLD.id; };
+  for (const [lang, w, h] of [['en', 1280, 860], ['fr', 360, 780]]) await runCase('add-a-house', lang, w, h, { row: OLD, session: true }, addHouse, fdPasteStart);
+  // 2. Back from Google's sign-in (the address Google sends back to, a new account with no house), then the link.
+  const fromGoogle = async p => { await p.goto(`http://editor.test/#access_token=tk&refresh_token=rt&expires_in=3600&provider_token=g&token_type=bearer`); return null; };
+  for (const [lang, w, h] of [['es', 1280, 860], ['en', 360, 780]]) await runCase('after-google', lang, w, h, {}, fromGoogle, fdPasteStart);
+  // 3. "No listing link?": the account first, then Load your listing, where the host pastes a link after all.
+  const noLink = async p => { await p.goto('http://editor.test/'); await p.waitForSelector('#acSteps', { timeout: 15000 });
+    const reloaded = nextLoad(p); await p.click('#acSteps'); await p.waitForSelector('#acct .ac-over #acConsent');
+    await p.check('#acConsent'); if (await p.isVisible('#acMail')) await p.click('#acMail'); await p.fill('#acEmail', 'visitor@example.org'); await p.fill('#acPw', 'a-good-password'); await p.click('#acct .ac-over .go');
+    await reloaded; return null; };
+  for (const [lang, w, h] of [['fr', 1280, 860], ['es', 360, 780]]) await runCase('no-link-then-link', lang, w, h, {}, noLink, fdPasteStep);
+
+  // ---- Houses that stay on the old steps, exactly as before ----
+  const oldCase = async (name, o, before, act, want) => {
+    const { ctx, p, errors, rows, calls } = await fdCtx(1280, 860, 'en', o);
+    await before(p); await act(p);
+    await p.waitForSelector('#yoursTx .yours-st', { timeout: 8000 }).catch(() => {});
+    await until(async () => /Your guide is written/.test(await p.evaluate(() => (document.getElementById('yoursTx') || {}).textContent || '')), 10000); await settle(p, 1500);
+    const s = await fdState(p), r = Object.values(rows).find(x => x.id !== OLD.id) || Object.values(rows)[0] || {};
+    ok(`first draft, ${name}: no first-draft job, no mark, the old steps' "Make it yours"`, !calls.includes('job first-draft') && !s.mark && !('_fd' in (r.answers || {})) && !!(await p.$('#yoursTx a.btn.primary[href="#guide"]')) && (!want || want(s)), `${calls.join(', ')} ${JSON.stringify(s)}`);
+    ok(`first draft, ${name}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  };
+  // A house begun on the old steps (a name typed, Name and languages seen), its listing pasted only now.
+  const begun = { id: '00000000-0000-0000-0000-0000000fd0e2', status: 'draft', slug: null, origin: null, content: {}, theme: {}, draft: null, answers: { _acct: FD_UID, _savedAt: Date.now(), _skipStart: true, guideName: 'Casa Vella', _seen: ['listing', 'guide'] } };
+  await oldCase('a house begun on the old steps (a name typed, a step seen), its link pasted now', { row: begun, session: true }, async p => { await p.goto('http://editor.test/#listing'); }, fdPasteStep);
+  // A listing read before: "Load it again" in Load your listing.
+  await oldCase('a house whose listing was read before, "Load it again"', { row: OLD, session: true }, async p => { await p.goto('http://editor.test/#listing'); },
+    async p => { await p.waitForSelector('#loadListing', { timeout: 15000 }); await p.click('#loadListing'); });
+  // No link at all: Load your listing left without one (its text field shows only when the reader asks for it, after a
+  // link), the host goes on to the next step: no listing is read, no first draft, the old steps as before.
+  { const { ctx, p, errors, calls } = await fdCtx(1280, 860, 'en'); await noLink(p);
+    await p.waitForSelector('#loadListing', { timeout: 15000 }); await go(p, '#guide'); await p.waitForSelector('[data-k="guideName"]', { timeout: 8000 }).catch(() => {});
+    await p.fill('[data-k="guideName"]', 'Casa sin enlace'); await settle(p, 2500);
+    const s = await fdState(p);
+    ok('first draft, "No listing link?" and no link at all: no first-draft job, no mark, the old steps', !calls.includes('job first-draft') && !s.mark && s.builder && !s.on, `${calls.join(', ')} ${JSON.stringify(s)}`);
+    ok('first draft, "No listing link?" and no link at all: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // The switch off for this browser: back from Google's sign-in, the link, the old steps.
+  await oldCase('back from Google\'s sign-in with ?firstdraft=0', {}, async p => { await p.goto('http://editor.test/?firstdraft=0#access_token=tk&refresh_token=rt&expires_in=3600&provider_token=g&token_type=bearer'); }, fdPasteStart);
 }
 
 // ---- A first draft: what the builder has and the editor lacked (2 Dec 2026, editor.js fdDeckHTML and the five after it) ----
