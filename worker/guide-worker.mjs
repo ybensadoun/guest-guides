@@ -277,9 +277,11 @@ async function build(g) {
   if (RESEARCHING) { researchDir = join(job, 'research'); const quick = await areaResearch(A, researchDir, id); await research(A, researchDir, id, { thin });
     // No events from a research before the build (a guide queued without the maker's page, or its search never came): the
     // first events are found here, once. Never on a rebuild: the monthly run keeps a built guide's events (8 Dec 2026).
+    // Built before: the build's own event says so (finished_at cannot, the database empties it when a build is queued;
+    // 9 Dec 2026). A read that fails counts as built before: no paid search on a guess.
     if (!existsSync(join(researchDir, 'events.json')) && (A.modules || {}).events !== false) {
-      const was = ((await rest(`/rest/v1/guides?select=finished_at&id=eq.${id}`).catch(() => [{ finished_at: '?' }])) || [])[0];
-      if (was && !was.finished_at) { say(id, 'Researching: events'); const ev = await firstEvents(A).catch(e => { log('  events search skipped:', e.message); thin.push(`events skipped: ${e.message}`); return null; }); if (ev) writeFileSync(join(researchDir, 'events.json'), JSON.stringify(ev, null, 1)); }
+      const built = (await rest(`/rest/v1/events?select=id&guide_id=eq.${id}&kind=eq.guide_built&limit=1`).catch(() => [{ id: '?' }])) || [];
+      if (!built.length) { say(id, 'Researching: events'); const ev = await firstEvents(A).catch(e => { log('  events search skipped:', e.message); thin.push(`events skipped: ${e.message}`); return null; }); if (ev) writeFileSync(join(researchDir, 'events.json'), JSON.stringify(ev, null, 1)); }
     }
     mergeQuick(researchDir, quick); reachCut(researchDir, A); gen.push('--research', researchDir); }
   say(id, 'Building the guide');
