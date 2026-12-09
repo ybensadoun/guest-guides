@@ -2036,14 +2036,14 @@ function fdAreaApply() {
 }
 // Where distances are measured from (4 Dec 2026, engine/src/modules/house/README.md rule 25): the house's approximate point
 // (content/files/house lat, lng), moved by the host on the pin map (start.js pinMapHTML), in every guide, at the bottom of
-// Name and languages (a step every guide has). Folded to a quiet "+" until opened or moved. Its anchor: the answers' point (the listing's),
-// else the published guide's; a point more than 1 km from it is refused with one sentence under the map, since what the
+// Name and languages (a step every guide has). Folded to a quiet "+" until opened or moved. Its anchor: the answers' point (the listing's,
+// or the host's own from "Where is your house?" when there was no listing link), else the published guide's; a point more than 1 km from it is refused with one sentence under the map, since what the
 // build measured from the point (km_from_house, the stations, the area's research) stays true only that close. Written
 // rounded to 5 decimals; "Put it back" writes the anchor as it is, so a guide built from it shows no change.
 const HP_CAP_KM = 1;
 const hpKm = (a, b) => { const r = x => x * Math.PI / 180, x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(x)); };
 function hpAnchor() {
-  if (pinOk(+A.lat, +A.lng) && !(A.pos && A.pos.from === 'google')) return { lat: +A.lat, lng: +A.lng, from: 'listing' };   // Google's town point is not the listing's: the build put the house elsewhere (its town in GeoNames)
+  if (pinOk(+A.lat, +A.lng) && !(A.pos && A.pos.from === 'google')) return { lat: +A.lat, lng: +A.lng, from: A.pos && A.pos.from === 'host' ? 'host' : 'listing' };   // Google's town point is not the listing's: the build put the house elsewhere (its town in GeoNames). 'host': placed on "Where is your house?" (start.js placeHTML), no listing
   const h = (((CM.live || {}).content || {}).files || {}).house || {};
   return pinOk(+h.lat, +h.lng) ? { lat: +h.lat, lng: +h.lng, from: 'guide' } : null;
 }
@@ -2054,7 +2054,7 @@ function hpHTML() {
   const a = hpAnchor(); if (!a || !hpNow()) return '';
   if (!CM.hpOpen && !hpMoved()) return `<div class="cm-ol cm-hp"><button class="btn small" type="button" data-hpadd="1"><span aria-hidden="true">+ </span>Where distances are measured from</button></div>`;
   return `<div class="f full cm-hp"><span class="lab" id="l_hp" tabindex="-1">Where distances are measured from</span>
-    <p class="hint"><span>Guests never see a pin on your house. The guide’s map is centred on this point, marked with a small target, and distances are measured from it.</span>${hpDir() ? ' <span>The directions button in your house guide leads here too.</span>' : ''} <span>${a.from === 'listing' ? 'It comes from your listing.' : 'It is the point your guide was built with.'} If it sits too exactly on your house, move it a little: up to 1 km.</span></p>
+    <p class="hint"><span>Guests never see a pin on your house. The guide’s map is centred on this point, marked with a small target, and distances are measured from it.</span>${hpDir() ? ' <span>The directions button in your house guide leads here too.</span>' : ''} <span>${a.from === 'listing' ? 'It comes from your listing.' : a.from === 'host' ? 'It is the point you placed.' : 'It is the point your guide was built with.'} If it sits too exactly on your house, move it a little: up to 1 km.</span></p>
     ${pinMapHTML('hp', { get: hpNow, near: hpAnchor, link: () => false, keep: true, zoom: 13, say: () => CM.hpSay || '', put: hpPut })}
     ${hpMoved() ? '<div><button class="btn small" type="button" data-hpback="1">Put it back</button></div>' : ''}</div>`;
 }

@@ -56,7 +56,8 @@
 "Wi-Fi",
 "iryo",
 "Just Eat",
-"Uber Eats"
+"Uber Eats",
+"Casa Mar"
 ],
 "1 change": {
 "ca": "1 transbord",
@@ -10752,5 +10753,85 @@
 "ca": "Hem omplert la guia amb el teu anunci! Desa-la: s’obre en un minut, més o menys, i després la fas teva, pas a pas.",
 "es": "¡Hemos rellenado tu guía con tu anuncio! Guárdala: se abre en un minuto, más o menos, y luego la haces tuya, paso a paso.",
 "fr": "Nous avons prérempli votre guide à partir de votre annonce ! Enregistrez-le : il s’ouvre dans une minute environ, puis vous le personnalisez, étape par étape."
+},
+"Where is your house?": {
+"ca": "On és la teva casa?",
+"es": "¿Dónde está tu casa?",
+"fr": "Où se trouve votre maison ?"
+},
+"No listing link? Name your place and show us on a map where it is. Your guide is ready about a minute later.": {
+"ca": "No tens enllaç d’anunci? Posa nom al teu allotjament i ensenya’ns al mapa on és. La teva guia és a punt al cap d’un minut, més o menys.",
+"es": "¿No tienes enlace de anuncio? Ponle nombre a tu alojamiento y enséñanos en el mapa dónde está. Tu guía está lista un minuto después, más o menos.",
+"fr": "Pas de lien d’annonce ? Donnez un nom à votre logement et montrez-nous sur la carte où il se trouve. Votre guide est prêt environ une minute plus tard."
+},
+"Guests see it as the name of your guide.": {
+"ca": "Els hostes el veuen com el nom de la teva guia.",
+"es": "Los huéspedes lo ven como el nombre de tu guía.",
+"fr": "Les voyageurs le voient comme le nom de votre guide."
+},
+"Start typing and pick your town from the list: the map opens on it.": {
+"ca": "Comença a escriure i tria el teu poble de la llista: el mapa s’hi obre.",
+"es": "Empieza a escribir y elige tu pueblo de la lista: el mapa se abre en él.",
+"fr": "Commencez à taper et choisissez votre ville dans la liste : la carte s’ouvre dessus."
+},
+"Show it on the map": {
+"ca": "Mostra-la al mapa",
+"es": "Muéstrala en el mapa",
+"fr": "Montrez-la sur la carte"
+},
+"A street away is fine.": {
+"ca": "Un carrer més enllà ja està bé.",
+"es": "Una calle más allá ya está bien.",
+"fr": "Une rue plus loin, c’est très bien."
+},
+"Tap the map about where your house is.": {
+"ca": "Toca el mapa més o menys on és la teva casa.",
+"es": "Toca el mapa más o menos donde está tu casa.",
+"fr": "Touchez la carte à peu près là où se trouve votre maison."
+},
+"Create my guide": {
+"ca": "Crea la meva guia",
+"es": "Crear mi guía",
+"fr": "Créer mon guide"
+},
+"Give your place a name.": {
+"ca": "Posa un nom al teu allotjament.",
+"es": "Ponle un nombre a tu alojamiento.",
+"fr": "Donnez un nom à votre logement."
+},
+"Pick your town from the list.": {
+"ca": "Tria el teu poble de la llista.",
+"es": "Elige tu pueblo de la lista.",
+"fr": "Choisissez votre ville dans la liste."
+},
+"Have a listing link after all?": {
+"ca": "Al final tens un enllaç d’anunci?",
+"es": "¿Al final tienes un enlace de anuncio?",
+"fr": "Vous avez un lien d’annonce, finalement ?"
+},
+"My town is not in the list": {
+"ca": "El meu poble no és a la llista",
+"es": "Mi pueblo no está en la lista",
+"fr": "Ma ville n’est pas dans la liste"
+},
+"No link after all? Place your house on a map": {
+"ca": "Al final no tens enllaç? Situa la teva casa en un mapa",
+"es": "¿Al final no tienes enlace? Sitúa tu casa en un mapa",
+"fr": "Pas de lien, finalement ? Placez votre maison sur une carte"
+},
+"The map could not load just now. Reload the page, or fill in your guide step by step.": {
+"ca": "El mapa no s’ha pogut carregar ara. Torna a carregar la pàgina o omple la guia pas a pas.",
+"es": "El mapa no se ha podido cargar ahora. Vuelve a cargar la página o rellena tu guía paso a paso.",
+"fr": "La carte n’a pas pu se charger pour l’instant. Rechargez la page, ou remplissez votre guide étape par étape."
+},
+"An example for now: create your guide and it shows here": {
+"ca": "De moment és un exemple: crea la teva guia i apareixerà aquí",
+"es": "Por ahora es un ejemplo: crea tu guía y aparecerá aquí",
+"fr": "Un exemple pour l’instant : créez votre guide et il apparaîtra ici"
+},
+"It is the point you placed. If it sits too exactly on your house, move it a little: up to 1 km.": {
+"ca": "És el punt que vas situar. Si queda massa just damunt de casa teva, mou-lo una mica: fins a 1 km.",
+"es": "Es el punto que situaste. Si queda demasiado justo sobre tu casa, muévelo un poco: hasta 1 km.",
+"fr": "C’est le point que vous avez placé. S’il tombe trop exactement sur votre maison, déplacez-le un peu : jusqu’à 1 km."
 }
 }

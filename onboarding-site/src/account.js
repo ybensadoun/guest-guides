@@ -823,14 +823,22 @@ window.__acctGuide = () => GUIDE;
      private window that refuses it): the address alone decides, on unless ?firstdraft=0. fdOn() is the only place that
      reads either.
    - Which houses get one (fdFits, the one rule; widened on 9 Dec 2026 from "a new house just attached" to every way a new
-     house begins): a draft never built (no content), with no mark and no first draft asked for in this page, whose listing
-     was read (a link, its position), and that was begun on this path, in one of two ways:
+     house begins, then the same day to a house with no listing link that the host placed on a map): a draft never built
+     (no content), with no mark and no first draft asked for in this page, that has the house's position from a listing
+     read (a link, its position) or from the host's own point (_placedAt, pos.from 'host'), and that was begun on this
+     path, in one of three ways:
        1. at the boot (accountBoot), a house acctAttach has just made from the guide begun on this device before the
           account (ACCT_NEW: the link on the first page, then Save my guide);
        2. just after a listing is read by a host who is signed in (createDraft in start.js, fdAfterRead), when the house
           held nothing from the old steps before that read (fdBlank, taken before the read): a house added from the houses
           menu, a host back from Google's sign-in with an empty house, a host who chose "No listing link?" and then pasted
-          a link in Load your listing after all.
+          a link in Load your listing after all;
+       3. just after a host with no listing link (A._skipStart: "Or fill it in step by step", "No listing link? Fill it in
+          step by step") pressed "Create my guide" on "Where is your house?" (start.js placeHTML, fdAfterPlace; Yohann,
+          9 Dec 2026: the host places the house, never a town's centre). That screen stands in Load your listing's place
+          when fdPlaceAsk says so: the switch on, signed in, a draft row with no content, the editor off, no first draft
+          asked for in this page, "No listing link?" chosen, no listing read, not left for the old steps (_placeOff), and
+          the house blank by fdBlank (whose list FD_PLACE lets the screen's own answers, the name, keep it blank).
      Its row is then given its web address (the answers' own, moved to a free one as the builder does), marked in its
      answers (_fd: 1) and its job inserted (unless the guide already has a first-draft job, from another device: the old
      steps then). The host stays on "This is your guide" with one line that follows the job's message. Done: the row is
@@ -840,8 +848,8 @@ window.__acctGuide = () => GUIDE;
    - Only a marked guide ever takes the new path. Still on the old steps, exactly as before, with the same requests: drafts
      begun on the old steps (a listing read before, a step done or seen beyond the listing, a photo of the host's, an
      answer beyond the link, the listing text, the town and the consent), built guides, a listing whose page gives no
-     position, a house with no listing link at all (no listing read: the first draft needs the house's position, which only
-     a listing page gives; the builder has no field for it), and a browser with the switch off. */
+     position, a house with no listing link whose town is not in our list ("My town is not in the list" on "Where is your
+     house?": _placeOff, the old steps from Name and languages), and a browser with the switch off. */
 const FD_KEY = 'porta-firstdraft-v1', FD_WAIT = 45000, FD_POLL = 1500;
 let FD_SWITCH = null;
 function fdOn(){
@@ -865,14 +873,25 @@ const fdHere = () => history.replaceState(null, '', location.pathname + location
 // what the link's page and that step hold (FD_BLANK). The languages count only once the host chose them (not _langAuto).
 // The keys a listing page's first stage writes (position, cover, photos) are in it: a read that stopped half way, tried again.
 const FD_BLANK = new Set(['listingUrl', 'listingText', 'town', 'region', 'consent', 'sourceLang', 'lat', 'lng', 'coverUrl', 'listingCover', 'listingPhotos']);
+// What "Where is your house?" writes besides the town and the region (start.js placeHTML: the name, as the listing's read
+// writes it): blank still, on a house begun with "No listing link?" (A._skipStart), where that screen is the first page. Its
+// town and pin waiting for the button are _placeTown and _placePin (underscore keys: never an answer).
+const FD_PLACE = new Set(['placeName', 'guideName']);
 const fdBlank = () => !!AUTH && !A._draftAt && !A._fd && !Object.keys(A._done || {}).length && (A._seen || []).every(s => s === 'listing')
-  && !uploads.some(u => !u.remote) && Object.entries(A).every(([k, x]) => k.startsWith('_') || FD_BLANK.has(k) || (k === 'languages' && A._langAuto) || !realAnswer(x));
+  && !uploads.some(u => !u.remote) && Object.entries(A).every(([k, x]) => k.startsWith('_') || FD_BLANK.has(k) || (A._skipStart && FD_PLACE.has(k)) || (k === 'languages' && A._langAuto) || !realAnswer(x));
 // THE rule (one place): which house gets a first draft now. A draft never built, no mark, no first draft asked for in this
 // page; begun on this path (ACCT_NEW: just made from the guide begun on this device before the account; FD.fresh: a listing
-// just read by a signed-in host on a house with nothing from the old steps); and what the job needs: a listing read, its link
-// and the house's position (worker/first-draft.mjs refuses a house with no position; the address is given in fdStart).
+// just read, or the house just placed, by a signed-in host on a house with nothing from the old steps); and what the job
+// needs: the house's position (worker/first-draft.mjs refuses a house with no position; the address is given in fdStart),
+// from a listing read (its link) or from the host's own point on "Where is your house?" (fdPlaced).
+const fdPlaced = () => !!A._placedAt && !!A.pos && A.pos.from === 'host';
 const fdFits = () => fdOn() && !CM.on && !!GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && !A._fd && !FD.st
-  && (ACCT_NEW || FD.fresh) && !!(A._draftAt && A.listingUrl && A.lat && A.lng);
+  && (ACCT_NEW || FD.fresh) && !!((A._draftAt && A.listingUrl) || fdPlaced()) && !!(A.lat && A.lng);
+// Who sees "Where is your house?" (start.js placeHTML) in Load your listing's place: a house begun with "No listing link?",
+// signed in, the switch on, a draft row with no content, the editor off, no first draft asked for in this page, no listing
+// read, not sent to the old steps by the host (_placeOff), and nothing from the old steps on it (fdBlank).
+const fdPlaceAsk = () => fdOn() && !CM.on && !!GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && !FD.st
+  && !!A._skipStart && !A._draftAt && !A._placeOff && fdBlank();
 // A listing just read in this page (start.js createDraft, after its last stage). blank: fdBlank as it was before the read.
 // Signed out, the account comes first (Save my guide) and the boot decides (ACCT_NEW).
 function fdAfterRead(blank){
@@ -880,6 +899,15 @@ function fdAfterRead(blank){
   acctHouses();   // the houses menu names the house as the listing does now, never "New house" beside its name
   FD.fresh = !!blank;
   if (fdFits()) fdStart();
+}
+// The house just placed on "Where is your house?" (start.js wpGo, its answers set): its first draft, through the one rule.
+// false when it does not fit (the caller then goes on with the old steps).
+function fdAfterPlace(){
+  if (!AUTH || !GUIDE) return false;
+  acctHouses();   // the houses menu names the house by the name just given
+  FD.fresh = true;
+  if (!fdFits()) { FD.fresh = false; return false; }
+  fdStart(); return true;
 }
 async function fdStart(){
   FD.st = 'wait'; FD.msg = ''; FD.t0 = Date.now(); fdHere();
@@ -973,6 +1001,8 @@ async function accountBoot(){
   // in, is asked from there (fdAfterRead).
   if (fdFits()) fdStart();
   else if (!CM.on && GUIDE && GUIDE.status === 'draft' && !(GUIDE.content || {}).site && A._fd && A._house === GUIDE.id) fdResume();
+  // Load your listing drawn before the account was known: with no link, "Where is your house?" takes its place now (start.js).
+  else if (location.hash === '#listing' && wpOn() && !document.querySelector('#main > .whp')) render();
   if (!document.querySelector('.logoutTop')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'logoutTop'; b.textContent = 'Log out'; acctBar().appendChild(b); }
   acctHouses();
 }

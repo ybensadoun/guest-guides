@@ -591,7 +591,7 @@ function render(){
   else { history.replaceState(null, '', '#' + obNext()); return render(); }   // no overview page: straight to the next step
   let nb = document.getElementById('navbar'); if (!nb) { nb = document.createElement('div'); nb.id = 'navbar'; nb.hidden = true; document.body.appendChild(nb); }
   const stepView = CM.on ? cmIsPage(r) : r === 'send' || !!m;
-  nb.hidden = !stepView || new URLSearchParams(location.search).has('feedback') || (r === 'thanks');
+  nb.hidden = !stepView || new URLSearchParams(location.search).has('feedback') || (r === 'thanks') || !!document.querySelector('#main > .whp');   // Where is your house? (start.js placeHTML): its own button, no step bar
   if (!nb.hidden) nb.innerHTML = navbarHTML(r);
   if (r !== lastRoute && document.getElementById('f_slug')) slugLater();
   if (r !== lastRoute) { window.scrollTo(0, 0); lastRoute = r; }

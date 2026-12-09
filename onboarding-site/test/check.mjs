@@ -265,7 +265,7 @@ function groupList() {
   return { 'first-page': gFirstPage, 'no-account': gNoAccount, 'gate': gGate, 'research-deck': gResearchDeck, 'deck-steady': gDeckSteady, 'build-ready': gBuildReady, 'web-address': gWebAddress,
     'houses': gHouses, 'builder': gBuilder, 'rooms-offers': gRoomsOffers, 'nearby': gNearby, 'wow': gWow, 'editor': gEditor, 'editor-names': gEditorNames,
     'place-card': gPlaceCard, 'place-season': gPlaceSeason, 'still-open': gStillOpen, 'place-facts': gPlaceFacts, 'place-why': gPlaceWhy, 'market-event': gMarketEvent,
-    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-cases': gFdCases, 'fd-pieces': gFdPieces, 'fd-words': gFdWords, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'night-deck': gNightDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'placed-card': gPlacedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
+    'event-kinds': gEventKinds, 'editor-cards': gEditorCards, 'find-closed': gFindClosed, 'held-markets': gHeldMarkets, 'nightlife-colours': gNightlifeColours, 'look-worlds': gLookWorlds, 'cover-row': gCoverRow, 'picked-row': gPickedRow, 'layout': gLayout, 'home-phone': gHomePhone, 'towns': gTowns, 'area-sea': gAreaSea, 'home-page': gHomePage, 'trains': gTrains, 'taxis': gTaxis, 'stops': gStops, 'rubbish': gRubbish, 'house-guide-parts': gHouseGuideParts, 'contacts-groups': gContactsGroups, 'home-cards': gHomeCards, 'own-lines': gOwnLines, 'rename-section': gRenameSection, 'place-fields': gPlaceFields, 'house-rooms': gHouseRooms, 'brand-bits': gBrandBits, 'house-point': gHousePoint, 'reread-listing': gRereadListing, 'host-test': gHostTest, 'known-split': gKnownSplit, 'first-draft': gFirstDraft, 'fd-cases': gFdCases, 'fd-placed': gFdPlaced, 'fd-pieces': gFdPieces, 'fd-words': gFdWords, 'fd-finish': gFdFinish, 'guide-address': gGuideAddress, 'google-button': gGoogleButton, 'eat-deck': gEatDeck, 'night-deck': gNightDeck, 'dictation': gDictation, 'house-tips': gHouseTips, 'listed-card': gListedCard, 'placed-card': gPlacedCard, 'delivery-apps': gDeliveryApps, 'languages-after': gLanguagesAfter };
 }
 
   // Inside a navy start card (sel): nothing touches anything (the eyebrow, title and text by their words, the panel, the moon
@@ -7554,6 +7554,11 @@ const fdOldSeen = p => p.evaluate(() => window.__fdOld || 0);
 // The link pasted on the first page as a signed-in host sees it (#st_url), or in Load your listing (the step's own field).
 const fdPasteStart = async p => { await p.waitForSelector('#st_url', { timeout: 15000 }); await fdLines(p); await fdNoOld(p); await p.fill('#st_url', 'https://www.airbnb.com/rooms/12345678'); await p.click('#startGo'); };
 const fdPasteStep = async p => { await p.waitForSelector('#loadListing', { timeout: 15000 }); await fdLines(p); await fdNoOld(p); await p.fill('[data-k="listingUrl"]', 'https://www.airbnb.com/rooms/12345678'); await p.dispatchEvent('[data-k="listingUrl"]', 'change'); await settle(p, 200); await p.click('#loadListing'); };
+// "No listing link?" on the first page: the account first (by email), back signed in on #listing.
+const fdNoLink = async (p, q = '') => { await p.goto('http://editor.test/' + q); await p.waitForSelector('#acSteps', { timeout: 15000 });
+  const reloaded = nextLoad(p); await p.click('#acSteps'); await p.waitForSelector('#acct .ac-over #acConsent');
+  await p.check('#acConsent'); if (await p.isVisible('#acMail')) await p.click('#acMail'); await p.fill('#acEmail', 'visitor@example.org'); await p.fill('#acPw', 'a-good-password'); await p.click('#acct .ac-over .go');
+  await reloaded; return null; };
 async function gFdCases() {
   mkdirSync(FD_CASES, { recursive: true });
   const OLD = { id: '00000000-0000-0000-0000-0000000fd0e1', status: 'draft', slug: 'an-old-house', origin: null, content: {}, theme: {}, draft: null, answers: { ...B.answers, _acct: FD_UID, _savedAt: Date.now() } };
@@ -7588,12 +7593,11 @@ async function gFdCases() {
   // 2. Back from Google's sign-in (the address Google sends back to, a new account with no house), then the link.
   const fromGoogle = async p => { await p.goto(`http://editor.test/#access_token=tk&refresh_token=rt&expires_in=3600&provider_token=g&token_type=bearer`); return null; };
   for (const [lang, w, h] of [['es', 1280, 860], ['en', 360, 780]]) await runCase('after-google', lang, w, h, {}, fromGoogle, fdPasteStart);
-  // 3. "No listing link?": the account first, then Load your listing, where the host pastes a link after all.
-  const noLink = async p => { await p.goto('http://editor.test/'); await p.waitForSelector('#acSteps', { timeout: 15000 });
-    const reloaded = nextLoad(p); await p.click('#acSteps'); await p.waitForSelector('#acct .ac-over #acConsent');
-    await p.check('#acConsent'); if (await p.isVisible('#acMail')) await p.click('#acMail'); await p.fill('#acEmail', 'visitor@example.org'); await p.fill('#acPw', 'a-good-password'); await p.click('#acct .ac-over .go');
-    await reloaded; return null; };
-  for (const [lang, w, h] of [['fr', 1280, 860], ['es', 360, 780]]) await runCase('no-link-then-link', lang, w, h, {}, noLink, fdPasteStep);
+  // 3. "No listing link?": the account first, then "Where is your house?" (since 9 Dec 2026, group fd-placed), where the host
+  // chooses "Have a listing link after all?" and pastes a link in Load your listing.
+  const noLink = fdNoLink;
+  const afterAll = async p => { await p.waitForSelector('[data-wp="link"]', { timeout: 15000 }); await p.click('[data-wp="link"]'); await settle(p, 200); await fdPasteStep(p); };
+  for (const [lang, w, h] of [['fr', 1280, 860], ['es', 360, 780]]) await runCase('no-link-then-link', lang, w, h, {}, noLink, afterAll);
 
   // ---- Houses that stay on the old steps, exactly as before ----
   const oldCase = async (name, o, before, act, want) => {
@@ -7608,21 +7612,164 @@ async function gFdCases() {
   };
   // A house begun on the old steps (a name typed, Name and languages seen), its listing pasted only now.
   const begun = { id: '00000000-0000-0000-0000-0000000fd0e2', status: 'draft', slug: null, origin: null, content: {}, theme: {}, draft: null, answers: { _acct: FD_UID, _savedAt: Date.now(), _skipStart: true, guideName: 'Casa Vella', _seen: ['listing', 'guide'] } };
-  await oldCase('a house begun on the old steps (a name typed, a step seen), its link pasted now', { row: begun, session: true }, async p => { await p.goto('http://editor.test/#listing'); }, fdPasteStep);
+  await oldCase('a house begun on the old steps (a name typed, a step seen), its link pasted now', { row: begun, session: true }, async p => { await p.goto('http://editor.test/#listing'); },
+    async p => { await fdPasteStep(p); ok('first draft, a house begun on the old steps with no link: Load your listing as before, never "Where is your house?"', !(await p.$('#wp_name'))); });
   // A listing read before: "Load it again" in Load your listing.
   await oldCase('a house whose listing was read before, "Load it again"', { row: OLD, session: true }, async p => { await p.goto('http://editor.test/#listing'); },
     async p => { await p.waitForSelector('#loadListing', { timeout: 15000 }); await p.click('#loadListing'); });
-  // No link at all: Load your listing left without one (its text field shows only when the reader asks for it, after a
-  // link), the host goes on to the next step: no listing is read, no first draft, the old steps as before.
+  // No link at all and a town not in our list (since 9 Dec 2026 a host with no link places the house on a map: group
+  // fd-placed): "My town is not in the list" on "Where is your house?", then the old steps as before: no first draft.
   { const { ctx, p, errors, calls } = await fdCtx(1280, 860, 'en'); await noLink(p);
-    await p.waitForSelector('#loadListing', { timeout: 15000 }); await go(p, '#guide'); await p.waitForSelector('[data-k="guideName"]', { timeout: 8000 }).catch(() => {});
+    await p.waitForSelector('[data-wp="steps"]', { timeout: 15000 }); await p.click('[data-wp="steps"]'); await p.waitForSelector('[data-k="guideName"]', { timeout: 8000 }).catch(() => {});
     await p.fill('[data-k="guideName"]', 'Casa sin enlace'); await settle(p, 2500);
     const s = await fdState(p);
-    ok('first draft, "No listing link?" and no link at all: no first-draft job, no mark, the old steps', !calls.includes('job first-draft') && !s.mark && s.builder && !s.on, `${calls.join(', ')} ${JSON.stringify(s)}`);
-    ok('first draft, "No listing link?" and no link at all: no page errors', !errors.length, errors.join(' | '));
+    ok('first draft, "No listing link?" and a town not in the list: no first-draft job, no mark, the old steps', !calls.includes('job first-draft') && !s.mark && s.builder && !s.on, `${calls.join(', ')} ${JSON.stringify(s)}`);
+    ok('first draft, "No listing link?" and a town not in the list: no page errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
   // The switch off for this browser: back from Google's sign-in, the link, the old steps.
   await oldCase('back from Google\'s sign-in with ?firstdraft=0', {}, async p => { await p.goto('http://editor.test/?firstdraft=0#access_token=tk&refresh_token=rt&expires_in=3600&provider_token=g&token_type=bearer'); }, fdPasteStart);
+}
+
+// ---- No listing link: "Where is your house?" then the first draft (9 Dec 2026, start.js placeHTML, account.js fdPlaceAsk,
+// fdAfterPlace) ----
+// A signed-in host who chose "No listing link?" gets one screen in Load your listing's place: the name, the town from our
+// own list (GeoNames), the map opening on it, a pin the host puts, "Create my guide", then the same wait and editor as a
+// read listing. The map's files are the shared viewer's (g-app/vendor, from the repo) and its style is answered here with an
+// empty one: nothing depends on OpenFreeMap's tiles. The database and the job are faked by fdCtx (above). Pictures in
+// test/shots/fd-cases/ (no-link-placed-*).
+const WP_SAY = { en: { h1: 'Where is your house?', prov: 'Tarragona province', go: 'Create my guide', town: 'Pick your town from the list.', pin: 'Tap the map about where your house is.', placed: 'It is the point you placed.' },
+  fr: { h1: 'Où se trouve votre maison ?', prov: 'province de Tarragona', go: 'Créer mon guide', town: 'Choisissez votre ville dans la liste.', pin: 'Touchez la carte à peu près là où se trouve votre maison.', placed: 'C’est le point que vous avez placé.' },
+  es: { h1: '¿Dónde está tu casa?', prov: 'provincia de Tarragona', go: 'Crear mi guía', town: 'Elige tu pueblo de la lista.', pin: 'Toca el mapa más o menos donde está tu casa.', placed: 'Es el punto que situaste.' } };
+const wpMaps = async (ctx, dead = false) => {
+  const dir = join(ROOT, 'onboarding-site/g-app');
+  await ctx.route(u => u.host === 'editor.test' && u.pathname.startsWith('/g-app/vendor/'), r => { if (dead) return r.fulfill({ status: 404, body: '' }); const f = new URL(r.request().url()).pathname; return r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript', body: readFileSync(join(dir, f.replace('/g-app/', ''))) }); });
+  await ctx.route(u => u.host === 'editor.test' && u.pathname === '/towns-es.json', r => r.fulfill({ status: 200, contentType: 'application/json', body: TOWNS }));   // our towns, as the site serves them
+  await ctx.route(u => u.host === 'tiles.openfreemap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6e0' } }] }) }));
+};
+// The screen as it is: its parts, and what touches, sticks out, is cut, or splits a word.
+const wpNow = p => p.evaluate(() => {
+  const root = document.querySelector('#main > .whp'), A = (JSON.parse(localStorage.getItem('porta-onboarding-v1') || '{}') || {}).A || {}, pm = document.querySelector('.whp-map .pinmap'), b = document.getElementById('wpGo');
+  return { on: !!root, hash: location.hash, h1: ((root && root.querySelector('.mhead h1')) || {}).textContent || '', bar: !(document.getElementById('navbar') || { hidden: true }).hidden, rail: !!document.querySelector('.rail'), old: !!document.getElementById('loadListing'),
+    btn: b ? { off: b.disabled, text: b.textContent.trim() } : null, need: (document.getElementById('wpNeed') || {}).textContent || '', map: !!(pm && !pm.hidden && pm.querySelector('canvas') && pm.querySelector('canvas').getBoundingClientRect().height > 100), mapPart: !!document.querySelector('.whp-map'),
+    marker: pm ? pm.querySelectorAll('.maplibregl-marker').length : 0, sug: [...document.querySelectorAll('#wp_sug [data-wpi]')].map(x => x.innerText.replace(/\s+/g, ' ').trim()), townLine: (document.querySelector('.whp-town .pl-at') || {}).textContent || '',
+    outs: [...document.querySelectorAll('.whp-out [data-wp]')].map(x => x.dataset.wp), phone: !!document.querySelector('.whp .side-phone .phone') && getComputedStyle(document.querySelector('.whp .side-phone')).display !== 'none',
+    warn: (document.querySelector('.whp-map .st-msg') || {}).textContent || '', say: (document.querySelector('.whp-map .pinmap-say') || {}).textContent || '', A: { name: A.guideName, place: A.placeName, town: A.town, region: A.region, pin: A._placePin, lat: A.lat, lng: A.lng, pos: A.pos, placed: A._placedAt, draftAt: A._draftAt, url: A.listingUrl, src: A.sourceLang, fd: A._fd, off: A._placeOff } };
+});
+const wpClear = p => p.evaluate(() => {
+  const root = document.querySelector('#main > .whp'); if (!root) return ['no screen'];
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]'); };
+  const els = [...root.querySelectorAll('.mhead h1, .mhead p, label, .lab, .hint, .pl-at, input, #wp_sug, .pinmap-box, .pinmap-say, .st-msg, #wpGo, .whp-need, .whp-out button, .side-phone .phone, .side-phone > p')].filter(vis);
+  const R = els.map(e => e.getBoundingClientRect()), hit = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1, out = [];
+  for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) if (!els[i].contains(els[j]) && !els[j].contains(els[i]) && hit(R[i], R[j])) out.push(`overlap: ${els[i].id || els[i].className || els[i].tagName} / ${els[j].id || els[j].className || els[j].tagName}`);
+  for (const e of els) if (!/INPUT/.test(e.tagName) && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') out.push('cut: ' + e.textContent.trim().slice(0, 30));
+  for (const e of els.filter(e => !/INPUT/.test(e.tagName) && !e.closest('.side-phone .phone'))) { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) for (const m of n.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const tops = new Set([...r.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top))); if (tops.size > 1) out.push('word split: ' + m[0]); } }
+  const cr = root.getBoundingClientRect(); for (const [i, e] of els.entries()) if (R[i].right > Math.max(cr.right, innerWidth) + 1 || R[i].left < -1) out.push('outside: ' + (e.id || e.className));
+  if (document.documentElement.scrollWidth > innerWidth) out.push('sideways scroll');
+  return [...new Set(out)];
+});
+async function gFdPlaced() {
+  mkdirSync(FD_CASES, { recursive: true });
+  const T = JSON.parse(TOWNS), cal = T.rows.find(r => r[0] === 'Calafell'), CAL = { lat: cal[1], lng: cal[2] };
+  const dec5 = x => typeof x === 'number' && Math.abs(x * 1e5 - Math.round(x * 1e5)) < 1e-6;
+  const clickMap = async (p, fx, fy) => { const box = await p.$('.whp-map .pinmap-box'); await box.scrollIntoViewIfNeeded(); const bb = await box.boundingBox(); await p.mouse.click(bb.x + bb.width * fx, bb.y + bb.height * fy); await settle(p, 700); };
+  for (const [lang, w, h] of [['en', 1280, 860], ['fr', 360, 780], ['fr', 1280, 860], ['es', 360, 780]]) {
+    const tag = `no link, placed on a map, ${lang}, ${w} px`, S = WP_SAY[lang], F = FD_SAY[lang], shot = n => p.screenshot({ path: join(FD_CASES, `no-link-placed-${lang}-${w}-${n}.png`), fullPage: w < 900 });
+    const { ctx, p, errors, rows, calls, jobs } = await fdCtx(w, h, lang); await wpMaps(ctx);
+    await fdNoLink(p); await p.waitForSelector('#wp_name', { timeout: 15000 }).catch(() => {}); await settle(p, 500);
+    const s0 = await wpNow(p);
+    ok(`${tag}: signed up with no link, the host gets "Where is your house?" on #listing in place of Load your listing: no step bar, no step list, no link field`, s0.on && s0.hash === '#listing' && s0.h1 === S.h1 && !s0.bar && !s0.rail && !s0.old && !(await p.$('[data-k="listingUrl"]')), JSON.stringify(s0));
+    ok(`${tag}: empty, "${S.go}" is off, no map yet, the two quiet ways out are there`, s0.btn && s0.btn.off && s0.btn.text === S.go && !s0.mapPart && cmpSame(s0.outs, ['link', 'steps']), JSON.stringify(s0));
+    if (w >= 1240) ok(`${tag}: the phone beside the form, as on the other steps before a guide exists`, s0.phone);
+    let c = await wpClear(p); ok(`${tag}: the empty screen: nothing overlaps, no word cut or split, no sideways scroll`, !c.length, c.join('; '));
+    const us = await underShape(p); ok(`${tag}: the header's shape covers none of its words`, !us.length, us.join(', '));
+    await shot('1-empty');
+    await p.fill('#wp_name', 'Casa Prova'); await settle(p, 1200);
+    const s1 = await wpNow(p);
+    ok(`${tag}: a name typed, the button stays off and the line says the town comes next`, s1.btn.off && s1.need === S.town && s1.A.name === 'Casa Prova' && s1.A.place === 'Casa Prova', JSON.stringify(s1));
+    // A town typed and not picked opens no map; the list shows our towns with their province.
+    await p.click('#wp_town'); await p.keyboard.type('calaf'); await p.waitForSelector('#wp_sug [data-wpi]', { timeout: 5000 }).catch(() => {}); await settle(p, 300);
+    const s2 = await wpNow(p);
+    ok(`${tag}: typing "calaf" offers Calafell from our list, its province said, and no map while it is not picked`, s2.sug.some(x => x.startsWith('Calafell') && x.includes(S.prov)) && !s2.mapPart && s2.btn.off, JSON.stringify(s2));
+    c = await wpClear(p); ok(`${tag}: the list open: nothing overlaps, no word cut, no sideways scroll`, !c.length, c.join('; '));
+    // Picked by keyboard: the map opens on the town, no pin yet.
+    const i = s2.sug.findIndex(x => x.startsWith('Calafell'));
+    for (let k = 0; k <= i; k++) await p.keyboard.press('ArrowDown');
+    await p.keyboard.press('Enter'); await p.waitForSelector('.whp-map canvas', { timeout: 8000 }).catch(() => {}); await settle(p, 900);
+    const s3 = await wpNow(p);
+    ok(`${tag}: picked (arrows and Enter): the town and its province kept, the map open on it with no pin, the button still off until the pin, said once (under the map)`, s3.A.town === 'Calafell' && s3.A.region === 'Tarragona' && s3.map && !s3.marker && s3.btn.off && !s3.need && s3.say === S.pin && s3.townLine.includes(S.prov) && !s3.A.lat, JSON.stringify(s3));
+    c = await wpClear(p); ok(`${tag}: the town picked, the map open: nothing overlaps, no word cut or split, no sideways scroll`, !c.length, c.join('; '));
+    await p.evaluate(() => scrollTo(0, 0)); await shot('2-town');
+    ok(`${tag}: nothing asked of the research before the button`, !calls.includes('job research'), calls.join(', '));
+    // The pin: a tap puts it (5 decimals, near the town), the button comes on; a second tap moves it; still no research.
+    await clickMap(p, 0.35, 0.4);
+    const s4 = await wpNow(p);
+    ok(`${tag}: a tap puts the pin: kept to 5 decimals, near the town the map opened on, the button on, no line left`, s4.marker === 1 && !s4.btn.off && !s4.need && s4.A.pin && dec5(s4.A.pin.lat) && dec5(s4.A.pin.lng) && Math.abs(s4.A.pin.lat - CAL.lat) < 0.03 && Math.abs(s4.A.pin.lng - CAL.lng) < 0.03 && !s4.A.lat, JSON.stringify(s4));
+    await clickMap(p, 0.6, 0.6);
+    const s5 = await wpNow(p);
+    ok(`${tag}: a second tap moves the pin, and still nothing is asked of the research`, s5.marker === 1 && s5.A.pin && (s5.A.pin.lat !== s4.A.pin.lat || s5.A.pin.lng !== s4.A.pin.lng) && !calls.includes('job research'), JSON.stringify([s4.A.pin, s5.A.pin, calls]));
+    c = await wpClear(p); ok(`${tag}: the pin placed: nothing overlaps, no word cut or split, no sideways scroll`, !c.length, c.join('; '));
+    await shot('3-pin');
+    // The button: the same wait as a read listing, then the editor on the first draft.
+    await fdLines(p); await fdNoOld(p);
+    await p.click('#wpGo'); await p.waitForSelector('#yoursTx .yours-st', { timeout: 8000 }).catch(() => {});
+    await until(() => jobs.length > 0, 10000); await settle(p, 200);
+    const f0 = await fdState(p), g = jobs[0] && rows[jobs[0].body.guide_id], ans = (g && g.answers) || {};
+    ok(`${tag}: "${S.go}": the host stays on "This is your guide" with the line saying the guide is being set up`, f0.hash === '#yours' && !f0.step && [F.set, F.copy, F.write].includes(f0.line) && !!(await p.$('#phoneFrame')), JSON.stringify(f0));
+    ok(`${tag}: one first-draft job, after the row has its web address and the mark`, jobs.length === 1 && !!g && jobs[0].slug === 'casa-prova' && jobs[0].fd === 1, JSON.stringify(jobs));
+    ok(`${tag}: the answers carry the host's point as the house's (5 decimals, pos from the host, _placedAt), the town, the province, the language; no listing read, no link`,
+      ans.lat === s5.A.pin.lat && ans.lng === s5.A.pin.lng && ans.pos && ans.pos.from === 'host' && !!ans._placedAt && ans.town === 'Calafell' && ans.region === 'Tarragona' && ans.sourceLang === lang && ans.guideName === 'Casa Prova' && !ans._draftAt && !ans.listingUrl && !('_placePin' in ans), JSON.stringify(ans).slice(0, 600));
+    ok(`${tag}: the area's research is asked for once, on the button`, calls.filter(x => x === 'job research').length === 1, calls.join(', '));
+    c = await yoursClear(p); ok(`${tag}: the wait has nothing overlapping or cut, no sideways scroll`, !c.length, c.join('; '));
+    await shot('4-wait');
+    await p.waitForSelector('.mhead h1', { timeout: 20000 }).catch(() => {}); await settle(p, 900);
+    const f1 = await fdState(p), seen = await p.evaluate(() => window.__fdSeen || []);
+    ok(`${tag}: done, the editor opens on the first draft, on a step that needs the host; never the old steps' "Make it yours"`, f1.on && f1.fd && f1.step && f1.hash !== '#look' && f1.hash !== '#tiles' && seen.includes(F.set) && !(await fdOldSeen(p)), JSON.stringify([f1, seen]));
+    await shot('5-editor');
+    // The editor's "Where distances are measured from" names the host's own point, never a listing.
+    await go(p, '#guide'); await settle(p, 400); if (await p.$('[data-hpadd]')) { await p.click('[data-hpadd]'); await settle(p, 400); }
+    const hp = await p.evaluate(() => ((document.querySelector('.edz .cm-hp') || {}).innerText || ''));
+    ok(`${tag}: in the editor, "Where distances are measured from" says it is the point the host placed, nothing about a listing`, hp.includes(S.placed) && !/listing|annonce|anuncio|anunci/i.test(hp), hp.slice(0, 400));
+    if (lang === 'en') { const txt = await p.evaluate(() => document.body.innerText); ok(`${tag}: nothing in the editor says "from your listing" or offers to read it again`, !/from your listing|Read my listing again/i.test(txt), (txt.match(/.{0,40}(from your listing|Read my listing again).{0,40}/i) || [''])[0]); }
+    ok(`${tag}: nothing queued or built, the guide stays a draft`, !calls.some(x => x.startsWith('status')) && g && g.status === 'draft', calls.join(', '));
+    ok(`${tag}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // ---- The two ways out, and the houses that keep the old steps ----
+  // "Have a listing link after all?": Load your listing as before (the link field, its button), and a line back to the map.
+  { const { ctx, p, errors } = await fdCtx(360, 780, 'en'); await wpMaps(ctx);
+    await fdNoLink(p); await p.waitForSelector('#wp_name', { timeout: 15000 }); await p.fill('#wp_name', 'Casa Prova'); await settle(p, 300);
+    await p.click('[data-wp="link"]'); await settle(p, 400);
+    const a = await p.evaluate(() => ({ old: !!document.getElementById('loadListing'), field: !!document.querySelector('[data-k="listingUrl"]'), focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : '', back: !!document.querySelector('[data-wp="map"]'), wp: !!document.getElementById('wp_name'), hash: location.hash }));
+    ok('no link, "Have a listing link after all?": Load your listing with its link field (focused) and button, and a quiet line back to the map', a.old && a.field && a.focus === 'listingUrl' && a.back && !a.wp && a.hash === '#listing', JSON.stringify(a));
+    await p.click('[data-wp="map"]'); await settle(p, 400);
+    const b = await wpNow(p);
+    ok('no link, "No link after all? Place your house on a map": back on "Where is your house?", the name kept', b.on && (await p.$eval('#wp_name', e => e.value)) === 'Casa Prova', JSON.stringify(b));
+    ok('no link, the ways out: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // "My town is not in the list": the old steps from Name and languages, no first draft; the screen does not come back.
+  { const { ctx, p, errors, calls } = await fdCtx(1280, 860, 'en'); await wpMaps(ctx);
+    await fdNoLink(p); await p.waitForSelector('#wp_name', { timeout: 15000 }); await p.fill('#wp_name', 'Casa Lejos'); await settle(p, 300);
+    await p.click('[data-wp="steps"]'); await p.waitForSelector('[data-k="guideName"]', { timeout: 8000 }).catch(() => {}); await settle(p, 1500);
+    const s = await fdState(p), st = await stored(p);
+    ok('no link, "My town is not in the list": the old steps (Name and languages, the name kept), no first-draft job, no mark', s.hash === '#guide' && s.builder && !s.on && !s.mark && st._placeOff === 1 && st.guideName === 'Casa Lejos' && !calls.includes('job first-draft'), `${calls.join(', ')} ${JSON.stringify(s)}`);
+    await go(p, '#listing'); await settle(p, 400);
+    ok('no link, "My town is not in the list": Load your listing is the old step again, never "Where is your house?"', !!(await p.$('#loadListing')) && !(await p.$('#wp_name')));
+    ok('no link, the town not in the list: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // A browser with the switch off (?firstdraft=0): the old Load your listing, as before.
+  { const { ctx, p, errors, calls } = await fdCtx(1280, 860, 'en'); await wpMaps(ctx);
+    await fdNoLink(p, '?firstdraft=0'); await p.waitForSelector('.mhead h1', { timeout: 15000 }).catch(() => {}); await settle(p, 600);
+    ok('no link, ?firstdraft=0: the old Load your listing, never "Where is your house?", no job', (await p.evaluate(() => location.hash)) === '#listing' && !!(await p.$('#loadListing')) && !(await p.$('#wp_name')) && !calls.includes('job first-draft'));
+    ok('no link, ?firstdraft=0: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
+  // No map to load (its files unreachable): one line says so and the old steps are the way on; no button to press.
+  { const { ctx, p, errors } = await fdCtx(1280, 860, 'en'); await wpMaps(ctx, true);
+    await fdNoLink(p); await p.waitForSelector('#wp_name', { timeout: 15000 }); await p.fill('#wp_name', 'Casa Prova');
+    await p.click('#wp_town'); await p.keyboard.type('Calafell'); await p.waitForSelector('#wp_sug [data-wpi]', { timeout: 5000 }).catch(() => {}); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await settle(p, 1500);
+    const s = await wpNow(p);
+    ok('no link, no map to load: the town picked, one line says the map could not load, the button stays off, "Or fill it in step by step" leads on', s.A.town === 'Calafell' && !s.map && /could not load/.test(s.warn) && s.btn.off && cmpSame(s.outs, ['link', 'steps']) && /step by step/.test(await textNow(p, '.whp-out [data-wp="steps"]')), JSON.stringify(s));
+    ok('no link, no map to load: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close(); }
 }
 
 // ---- A first draft: what the builder has and the editor lacked (2 Dec 2026, editor.js fdDeckHTML and the five after it) ----

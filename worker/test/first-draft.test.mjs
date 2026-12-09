@@ -1,6 +1,7 @@
 // The first draft (worker/first-draft.mjs): the generator with no research and no translation, the photos sent 6 at a time
 // with one second try, the timings and counts, the measuring command that writes nothing to the guides table and removes
-// every scratch object. Fakes only: no network, no database, no generator run (a fake runner writes a small site).
+// every scratch object. Fakes only: no network, no database, and a fake runner that writes a small site in place of the
+// generator, except one test (a house placed on a map, at the end) that runs the real generator, free and local.
 // The worker itself (worker/guide-worker.mjs) is never imported: its build() line is read as text.
 //   node --test 'worker/test/*.test.mjs'
 import { test } from 'node:test';
@@ -254,4 +255,30 @@ test('first draft: food delivery apps only where their part is on, from the kept
       if (path.startsWith('/rest/v1/module_switches')) return [{ module: 'restaurants', part: 'delivery', country: 'ES', is_on: true }];
       return path.startsWith('/rest/v1/ride_apps') ? ROWS : []; });
     assert.deepEqual(host._deliveryFound.map(a => [a.id, a.src.from]), [['glovo', 'search']]); assert.equal(r.counts.delivery, 1); }
+});
+
+// A house with no listing link, placed on a map by its host (9 Dec 2026, onboarding-site/src/start.js placeHTML): its answers
+// hold only a name, a town and its province, the host's point, the language and the reach. No listing, no photo, no text.
+// The real generator, check and row script run here (free and local, about 2 s; the root's sites/ folder gets a temporary
+// site that is removed at the end); the taxis, the database and the network are fakes. The host's point stays as it is
+// (only Google's is moved to its town), and the guide is in the answers' one language.
+test('first draft: a house placed on a map, with no listing (name, town, point, language only), is made by the real generator', async () => {
+  const jobs = mkdtempSync(join(tmpdir(), 'first-draft-placed-')), seen = [];
+  const A = { placeName: 'Casa Prova', guideName: 'Casa Prova', town: 'Calafell', region: 'Tarragona', lat: 41.19921, lng: 1.56842, pos: { from: 'host' }, _placedAt: '2026-12-09T10:00:00.000Z',
+    sourceLang: 'fr', languages: ['fr'], _langAuto: true, radius: '30 min', slug: 'casa-prova', _skipStart: true, _fd: 1 };
+  const before = readdirSync(join(ROOT, 'sites'));
+  try {
+    let r = null;
+    const net = await noNetwork(async () => {
+      r = await firstDraft({ id: ID, slug: 'casa-prova', answers: A }, { jobsDir: jobs, rest: fakeRest(seen), taxis: async () => [], town: async () => { throw new Error('the host\'s point was sent to be moved'); } });
+    });
+    assert.deepEqual(net, [], 'the first draft used the network: ' + net.join(', '));
+    const c = r.content, H = c.files.house;
+    assert.equal(c.site.name, 'Casa Prova'); assert.equal(c.site.slug, 'casa-prova'); assert.deepEqual(c.site.languages, ['fr']);
+    assert.equal(H.lat, 41.19921); assert.equal(H.lng, 1.56842); assert.equal(H.pos, undefined); assert.equal(H.listing, undefined);
+    assert.equal(c.i18n.fr.brandSub, 'Calafell, Tarragona');
+    assert.ok(Array.isArray(((c.files.sections || {}).sections)) && c.files.sections.sections.length > 0, 'no sections');
+    assert.equal(r.counts.listingPhotos, 0); assert.equal(r.counts.ownImages, 0);
+    assert.ok(!readdirSync(join(ROOT, 'sites')).some(d => d.startsWith('fd-') && !before.includes(d)), 'a temporary site was left in sites/');   // other test files make their own sites meanwhile
+  } finally { rmSync(jobs, { recursive: true, force: true }); }
 });

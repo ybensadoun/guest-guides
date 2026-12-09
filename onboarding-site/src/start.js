@@ -299,13 +299,14 @@ function yoursText(){
   // The first draft's path (account.js fdOn, every new house since 8 Dec 2026): saved, the guide opens in about a minute and the
   // host makes it theirs in the editor; the old steps' list ("choose the look, pick the things to do...") is not what comes next.
   const fdNext = !AUTH && typeof fdOn === 'function' && fdOn();
-  if (!st) return `<small>Your guest guide</small><h1>Not started yet</h1><p>Paste your listing link first.</p><div class="row"><a class="btn primary" href="#start">Paste my link ${ARROW}</a></div>`;
   // Saved, with the first draft on its way (account.js fdStart, every new house since 8 Dec 2026): one calm line that follows the job,
-  // the button waiting as it does while the listing is written; the editor opens here by itself.
+  // the button waiting as it does while the listing is written; the editor opens here by itself. First, since a house placed
+  // on a map ("Where is your house?", placeHTML below) has no listing read and no stage.
   if (AUTH && fdLine()) return `<small>Your guest guide</small><h1>${esc(name || 'Your guide')}</h1>
     <p class="yours-st" role="status" aria-live="polite"><span class="spin dark" aria-hidden="true"></span><span>${esc(fdLine())}</span></p>
     <p>Your guide opens here in about a minute. Then you make it yours, step by step.</p>
     <div class="row"><span class="btn primary" aria-disabled="true">Make it yours ${ARROW}</span></div>`;
+  if (!st) return `<small>Your guest guide</small><h1>Not started yet</h1><p>Paste your listing link first.</p><div class="row"><a class="btn primary" href="#start">Paste my link ${ARROW}</a></div>`;
   return `<small>Your guest guide</small><h1>${esc(name || 'Your guide')}</h1>
     <p class="yours-st" role="status" aria-live="polite">${st === 'done' ? CHECK : '<span class="spin dark" aria-hidden="true"></span>'}<span>${st === 'done' ? 'Your guide is written.' : esc(say[st])}</span></p>
     <p>${st === 'done' ? (fdNext ? 'We’ve prefilled your guide from your listing! Save it: your guide opens in about a minute, then you make it yours, step by step.' : todo ? `We’ve prefilled your guide from your listing! You now just need to ${todo} to make it yours.` : 'Tap around in the phone: this is your first draft.') : 'Your photos and the details of your listing are going into it right now.'}</p>
@@ -1107,8 +1108,143 @@ function loadListingHTML(){
     ${START.msg ? `<p class="st-msg ${START.need === 'retry' ? '' : 'warn'}" role="status">${esc(START.msg)}</p>` : ''}
     ${START.busy ? loadCardHTML() : `<button class="btn sun" type="button" id="loadListing">${got ? 'Load it again' : 'Load my listing'}</button>`}
     ${got && !START.busy ? reportHTML() : ''}
+    ${WP.link && !START.busy && !got && typeof fdPlaceAsk === 'function' && fdPlaceAsk() ? '<p class="whp-back"><button class="st-skip" type="button" data-wp="map">No link after all? Place your house on a map</button></p>' : ''}
   </div>`;
 }
+/* ---------- Where is your house? (9 Dec 2026; Yohann: a host with no listing link gets the first draft too, once they
+   place the house on a map; a town's centre was turned down, wrong for guests) ----------
+   Shown in Load your listing's place to a signed-in host who chose "No listing link?" (account.js fdPlaceAsk: the switch
+   on, a new house with nothing from the old steps). Three answers and one button: the name (placeName and guideName, as the
+   listing's read writes them), the town picked from our own list of Spain's towns (towns-es.json, GeoNames, towns.js
+   twFind; nothing asked of Google), which sets town and region (the province) and opens the map there, and the house's
+   point on that map (pinMapHTML, MapLibre with OpenFreeMap; no pin until the host taps). A town typed and not picked opens
+   no map. The town picked and the point wait in _placeTown and _placePin (underscore keys, so the house stays blank for
+   fdBlank and nothing starts from them: the research starts from lat and lng). "Create my guide" (wpGo) then does what a
+   read listing does for a first draft and nothing more: lat and lng from the point (5 decimals, as the editor writes the
+   house's point) with pos { from: 'host' } (the worker keeps it as it is; only Google's is moved to its town), _placedAt,
+   sourceLang, the web address, the reach, the area's research once, and the first draft through the one rule (fdAfterPlace,
+   fdFits): the same wait on "This is your guide", then the editor. Two quiet ways out: "Have a listing link after all?"
+   (Load your listing as before, whose read leads to a first draft too; a line there comes back here) and "My town is not
+   in the list" (_placeOff: the old steps, from Name and languages). No map to load: one line, and the old steps. */
+const WP = { link: false, list: [], on: -1, n: 0 };
+const wpName = () => v('guideName').trim() || v('placeName').trim();
+const wpTown = () => { const t = A._placeTown; return t && typeof t.lat === 'number' && typeof t.lng === 'number' && t.n ? t : null; };
+const wpPin = () => { const p = A._placePin; return p && pinOk(+p.lat, +p.lng) ? { lat: +p.lat, lng: +p.lng } : null; };
+// What the button still waits for, said under it; the pin's own line is the one under the map, just above, never said twice.
+const wpNeed = () => !wpName() ? 'Give your place a name.' : !wpTown() ? 'Pick your town from the list.' : !wpPin() ? 'pin' : '';
+const wpSay = n => n === 'pin' ? '' : n;
+const wpOn = () => !WP.link && typeof fdPlaceAsk === 'function' && fdPlaceAsk();
+function placeHTML(m){
+  const t = wpTown(), need = wpNeed();
+  return `<div class="whp"><div class="whp-col">
+    <section class="mhead slim" style="${tileVars(m)}"><h1>Where is your house?</h1><p>No listing link? Name your place and show us on a map where it is. Your guide is ready about a minute later.</p></section>
+    <section class="card whp-card"><div class="grid">
+      <div class="f full"><label for="wp_name">Name of the place</label><p class="hint" id="wp_nameH">Guests see it as the name of your guide.</p>
+        <input id="wp_name" type="text" autocomplete="off" maxlength="80" placeholder="Casa Mar" aria-describedby="wp_nameH" value="${esc(wpName())}"></div>
+      <div class="f full whp-town"><label for="wp_town" id="l_wptown">Town or village</label>
+        <input id="wp_town" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wp_sug" aria-describedby="wp_townH" autocomplete="off" spellcheck="false" placeholder="Start typing the name" value="${esc(v('town'))}">
+        <div class="pl-sug" id="wp_sug" role="listbox" aria-labelledby="l_wptown" hidden></div>
+        ${t ? `<p class="pl-at ok" id="wp_townH"><span aria-hidden="true">✓</span> <span translate="no">${esc(twLine({ kind: twKind(t), prov: t.prov, km: null }))}</span> <span class="pl-cr" translate="no">GeoNames</span></p>`
+          : '<p class="hint" id="wp_townH">Start typing and pick your town from the list: the map opens on it.</p>'}</div>
+      ${t ? `<div class="f full whp-map"><span class="lab" id="l_wp" tabindex="-1">Show it on the map</span><p class="hint"><span>A street away is fine.</span> <span>Guests never see a pin on your house. The guide’s map is centred on this point, marked with a small target, and distances are measured from it.</span></p>
+        ${PINMAP.dead ? '<p class="st-msg warn" role="status">The map could not load just now. Reload the page, or fill in your guide step by step.</p>'
+          : pinMapHTML('wp' + WP.n, { get: wpPin, near: () => ({ lat: t.lat, lng: t.lng }), link: () => false, keep: true, zoom: 14, tap: 'Tap the map about where your house is.', put: wpPut })}</div>` : ''}
+    </div>
+    <div class="whp-foot"><button class="btn primary" type="button" id="wpGo"${need ? ' disabled' : ''}>Create my guide ${ARROW}</button>
+      <p class="whp-need" id="wpNeed" aria-live="polite">${esc(wpSay(need))}</p>
+      <p class="whp-out"><button class="st-skip" type="button" data-wp="link">Have a listing link after all?</button><button class="st-skip" type="button" data-wp="steps">${PINMAP.dead && t ? 'Or fill it in step by step' : 'My town is not in the list'}</button></p></div>
+    </section></div>
+    <aside class="side-phone" aria-label="A preview of your guide">${phoneHTML()}${wpName() ? `<p class="ph-cap">${PREVIEW_CAP}</p>` : '<p>An example for now: create your guide and it shows here</p>'}</aside></div>`;
+}
+function wpRefresh(){
+  const need = wpNeed(), b = document.getElementById('wpGo'), n = document.getElementById('wpNeed');
+  if (b) b.disabled = !!need; if (n && n.textContent !== tr(wpSay(need))) n.textContent = wpSay(need);
+}
+// The point, as the editor writes the house's point: 5 decimals.
+function wpPut(pin){
+  if (!pin) return;
+  A._placePin = { lat: +(+pin.lat).toFixed(5), lng: +(+pin.lng).toFixed(5) }; queueSave(); log('place', 'pin');
+  const say = document.querySelector('[data-pinmap^="wp"] .pinmap-say'); if (say) say.textContent = 'The pin is placed. Drag it, or tap the map, to move it.';
+  wpRefresh();
+}
+// The suggestions: our towns only (towns.js twFind, at most 5), the look of the fields that add a thing to do (.pl-sug).
+function wpDraw(){
+  const box = document.getElementById('wp_sug'), el = document.getElementById('wp_town'); if (!box || !el) return;
+  box.innerHTML = WP.list.map((t, i) => `<button type="button" role="option" class="pl-tw" id="wp_sug_${i}" data-wpi="${i}" aria-selected="${i === WP.on}" tabindex="-1">${twTile(t.kind)}<span><b translate="no">${esc(t.n)}</b><small translate="no">${esc(twLine({ ...t, km: null }))}</small></span></button>`).join('')
+    + (WP.list.length ? '<span class="pl-gm pl-gn" aria-hidden="true" translate="no">GeoNames</span>' : '');
+  box.hidden = !WP.list.length; el.setAttribute('aria-expanded', String(!!WP.list.length));
+  if (WP.on >= 0) el.setAttribute('aria-activedescendant', 'wp_sug_' + WP.on); else el.removeAttribute('aria-activedescendant');
+}
+function wpFind(){
+  const el = document.getElementById('wp_town');
+  WP.list = el && TW.data && document.activeElement === el ? twFind(TW.data, el.value, null, 5) : []; WP.on = -1; wpDraw();
+}
+function wpPick(i){
+  const t = WP.list[i]; if (!t) return;
+  WP.list = []; WP.on = -1; WP.n++;
+  A.town = t.n; A.region = t.prov || ''; A._placeTown = { n: t.n, prov: t.prov || '', lat: t.lat, lng: t.lng, pop: t.pop || 0 }; delete A._placePin;
+  queueSave(); log('place', 'town'); render();
+  const lab = document.getElementById('l_wp'); if (lab) { lab.focus({ preventScroll: true }); lab.scrollIntoView({ block: 'start', behavior: 'instant' }); }   // the map next, the phone's keyboard closed
+}
+async function wpGo(){
+  const t = wpTown(), pin = wpPin(), name = wpName(); if (!t || !pin || !name) return;
+  A.placeName = A.guideName = name; A.town = t.n; A.region = t.prov || A.region || '';
+  A.lat = pin.lat; A.lng = pin.lng; A.pos = { from: 'host' };   // the host's own point, ours to keep (never Google's to renew)
+  A.sourceLang = UIL; if (!A.radius) A.radius = '30 min';
+  if (!A._slugTouched) A.slug = autoSlug();
+  A._placedAt = new Date().toISOString(); delete A._placePin; delete A._placeTown;
+  log('draft_start', 'placed'); flush();
+  researchStart();   // once, here: the full research of the area, as a read listing starts it
+  PHONE.screen = 'home'; PHONE.build = true;
+  if (typeof fdAfterPlace === 'function' && fdAfterPlace()) return render();   // the wait on "This is your guide", then the editor
+  location.hash = '#guide';   // the first draft not possible (another device asked for one, the switch...): the old steps
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'wp_name') { A.placeName = A.guideName = t.value; queueSave(); wpRefresh(); phoneSoon();
+    const c = document.querySelector('.whp .side-phone > p'); if (c && !!t.value.trim() !== c.classList.contains('ph-cap')) c.outerHTML = t.value.trim() ? `<p class="ph-cap">${PREVIEW_CAP}</p>` : '<p>An example for now: create your guide and it shows here</p>'; return; }
+  if (t.id !== 'wp_town') return;
+  A.town = t.value;
+  const was = wpTown(), same = was && twFold(was.n) === twFold(t.value);
+  if (was && !same) { if (A.region === was.prov) A.region = ''; delete A._placeTown; delete A._placePin; queueSave(); render(); }   // another town: its map and pin go
+  else queueSave();
+  wpFind();
+});
+document.addEventListener('change', e => { if (e.target.id === 'wp_name' && typeof acctHouses === 'function') acctHouses(); });   // the houses menu says the new name
+document.addEventListener('focusin', e => { if (e.target.id !== 'wp_town') return; twLoad(); TW.asked.then(() => { if (document.activeElement === e.target && e.target.value.trim() && !wpTown()) wpFind(); }); });
+document.addEventListener('focusout', e => { if (e.target.id === 'wp_town') setTimeout(() => { const el = document.getElementById('wp_town'); if (!el || document.activeElement !== el) { WP.list = []; WP.on = -1; wpDraw(); } }, 200); });
+document.addEventListener('keydown', e => {
+  if (e.target.id !== 'wp_town') return; const n = WP.list.length;
+  if (e.key === 'Escape' && n) { e.preventDefault(); e.stopPropagation(); WP.list = []; WP.on = -1; wpDraw(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (WP.on >= 0) wpPick(WP.on); else if (n === 1) wpPick(0); }
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && n) { e.preventDefault(); WP.on = (WP.on + (e.key === 'ArrowDown' ? 1 : n)) % n; wpDraw(); }
+});
+document.addEventListener('click', e => {
+  const o = e.target.closest && e.target.closest('[data-wpi]'); if (o) return wpPick(+o.dataset.wpi);
+  const b = e.target.closest && e.target.closest('#wpGo, [data-wp]'); if (!b || b.disabled) return;
+  if (b.id === 'wpGo') return wpGo();
+  if (b.dataset.wp === 'link') { WP.link = true; render(); const f = document.querySelector('[data-k="listingUrl"]'); if (f) f.focus(); }
+  else if (b.dataset.wp === 'map') { WP.link = false; render(); const f = document.getElementById('wp_name'); if (f) f.focus(); }
+  else if (b.dataset.wp === 'steps') { A._placeOff = 1; delete A._placePin; queueSave(); log('place', 'steps'); location.hash = '#guide'; }
+});
+(function(){ const st = document.createElement('style'); st.textContent = `
+.whp{display:grid;gap:var(--cgap,22px);width:100%;max-width:760px;margin:0 auto;min-width:0}
+.whp-col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.whp-card .grid{grid-template-columns:minmax(0,1fr)}
+.whp-town{position:relative}
+.whp-town .pl-sug{margin-top:2px}
+.whp-town .pl-at{margin:0}
+.whp-map .pinmap-box{height:300px}
+.whp-foot{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border-top:1.5px solid var(--line);padding-top:18px}
+.whp-foot #wpGo{min-height:48px}
+.whp-need{margin:0;min-height:1.4em;color:var(--muted);font-size:14px}
+.whp-need:empty{display:none}
+.whp-out{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0}
+.whp-out .st-skip,.whp-back .st-skip{padding:10px 0;min-height:44px;text-align:left}
+.whp-back{margin:10px 0 0}
+body:has(#main > .whp){padding-bottom:14px}
+@media (max-width:620px){.whp-map .pinmap-box{height:260px}.whp-foot #wpGo{width:100%;justify-content:center}}
+@media (min-width:1240px){.whp{max-width:calc(720px + var(--phonew) + var(--cgap));grid-template-columns:minmax(0,1fr) var(--phonew);align-items:start}}`; document.head.appendChild(st); })();
 function reportHTML(){
   const R = A._report || {}, f = R.found || {}, n = uploads.filter(u => u.remote).length;
   const warn = R.assistant === 'failed' ? `<p style="margin:8px 0;padding:8px 10px;border-radius:8px;background:#fdecd8;color:#7a3e10"><b>The writing assistant did not answer</b>, so we only filled in what your listing states exactly (no welcome text, no suggestions). You can press “Load it again”.<br><small style="opacity:.8">Technical detail: ${esc(R.code || 'unknown')}</small></p>` : '';
@@ -1630,7 +1766,7 @@ async function pinMapLib() {
   return (PINMAP.lib = await import(PINMAP.base + 'maplibre-gl.mjs'));
 }
 async function pinMapMake(m, key) {
-  let ml; try { ml = await pinMapLib(); } catch (e) { PINMAP.dead = true; document.querySelectorAll('.pinmap').forEach(x => { x.hidden = true; }); return; }
+  let ml; try { ml = await pinMapLib(); } catch (e) { PINMAP.dead = true; document.querySelectorAll('.pinmap').forEach(x => { x.hidden = true; }); if (document.querySelector('.whp-map')) render(); return; }   // Where is your house? says it in words (placeHTML)
   const use = PINMAP.uses[key]; if (!use || !PINMAP.maps.has(key)) return;
   const pin = use.get(), at = pin || use.near(); if (!at) return;
   const map = m.map = new ml.Map({ container: m.el, style: PINMAP.style, center: [at.lng, at.lat], zoom: use.zoom || (pin ? 16 : 15), attributionControl: { compact: false }, cooperativeGestures: true,

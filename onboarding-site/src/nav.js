@@ -60,6 +60,7 @@ function moduleHTML(m){
   if (m.id === 'rubbish') return rubbishStepHTML(m);   // the three steps of what only the host knows (start.js)
   if (m.id === 'transport') return transportStepHTML(m);
   if (m.id === 'onlyyou') return knownHTML(m);
+  if (m.id === 'listing' && wpOn()) return placeHTML(m);   // no listing link: Where is your house? (start.js), then the first draft
   const s = statusOf(m), miss = missingOf(m);
   return `<div class="split has-phone">${railHTML(m.id)}<div class="col">
     <section class="mhead" style="${tileVars(m)}">
