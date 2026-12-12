@@ -94,7 +94,7 @@ async function fetchGuide(slug) {
     try {
       // house_plan: the house's plan, with its row (worker/plans.sql). A database that does not know it yet answers 400:
       // asked again without it, and the guide is shown whole.
-      const ask = plan => fetch(`${DB.url}/rest/v1/guides?slug=eq.${encodeURIComponent(slug)}&select=content,theme,status${plan ? ',house_plan' : ''}${PREVIEW ? ',draft' : ''}`, { headers: { apikey: DB.key, Authorization: 'Bearer ' + tok } });
+      const ask = plan => fetch(`${DB.url}/rest/v1/guides?slug=eq.${encodeURIComponent(slug)}&select=content,theme,status${PREVIEW ? ',draft' : ''}${plan ? ',house_plan' : ''}`, { headers: { apikey: DB.key, Authorization: 'Bearer ' + tok } });
       let r = await ask(true); if (r.status === 400) r = await ask(false);
       if (r.ok) {
         const j = await r.json(), g = j[0];
