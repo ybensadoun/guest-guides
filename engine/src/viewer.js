@@ -3,6 +3,8 @@
 import './styles/app.css';
 import './styles/map.css';
 import { WORLDS, worldOf, worldCss } from './worlds.js';
+import { plShow, plAsked } from './plans.js';
+import PLANS from './plans.json';
 
 // A guide's own address (ca-la-kimberly.netlify.app) is the same viewer built for one guide, served from the root:
 // GUIDE_SLUG=<slug> at build time (engine/vite.viewer.config.js). Otherwise the guide comes from the path: /<slug> since
@@ -66,6 +68,14 @@ const PREVIEW = new URLSearchParams(location.search).has('preview');
 // as it is, and the address's world is read again on every start (offline too: the service worker answers the guide's
 // address with the same page). An unknown id is ignored.
 const ASKED = new URLSearchParams(location.search).get('world');
+// The house's plan (src/plans.js, the one table src/plans.json): the database says which plan the house is on, with the
+// guide (get_published_guide's "plan"; for its host, the row's house_plan), and plShow leaves out what that plan does
+// not include, here, before anything is drawn. The copy kept for offline use is the whole guide with its plan, cut
+// again at each opening. A house the plans do not apply to (the master switch is off and it is not a test house, or a
+// database that does not say) is shown whole.
+// ?plan=<id>: the guide as that plan shows it, for this visit only (how the owner looks at a guide in each plan); it can
+// only take away: a plan above the house's own is ignored (plAsked).
+const ASKED_PLAN = new URLSearchParams(location.search).get('plan');
 async function fetchSample() {
   const r = await fetch(import.meta.env.BASE_URL + 'sample/guide.json');
   if (!r.ok) throw new Error('http_' + r.status);
@@ -82,13 +92,17 @@ async function fetchGuide(slug) {
   if (!EMBED) try { tok = (JSON.parse(localStorage.getItem('porta-auth-v1') || 'null') || {}).access_token; } catch (e) { /* storage blocked */ }
   if (tok) {   // the host looking at their own guide: a guide not published yet, or with ?preview the changes not published yet
     try {
-      const r = await fetch(`${DB.url}/rest/v1/guides?slug=eq.${encodeURIComponent(slug)}&select=content,theme,status${PREVIEW ? ',draft' : ''}`, { headers: { apikey: DB.key, Authorization: 'Bearer ' + tok } });
+      // house_plan: the house's plan, with its row (worker/plans.sql). A database that does not know it yet answers 400:
+      // asked again without it, and the guide is shown whole.
+      const ask = plan => fetch(`${DB.url}/rest/v1/guides?slug=eq.${encodeURIComponent(slug)}&select=content,theme,status${PREVIEW ? ',draft' : ''}${plan ? ',house_plan' : ''}`, { headers: { apikey: DB.key, Authorization: 'Bearer ' + tok } });
+      let r = await ask(true); if (r.status === 400) r = await ask(false);
       if (r.ok) {
         const j = await r.json(), g = j[0];
+        if (g) { g.plan = g.house_plan || null; delete g.house_plan; }
         // A draft that differs from the guide only by the monthly check's notes on places (look: the host's answer to us, never
         // shown to guests; the maker's cmNoLook) has no change waiting. Both copies come from jsonb: their keys in the same order.
         const shown = x => JSON.stringify(x, (k, v) => k === 'look' && v && Array.isArray(v.why) ? undefined : v);
-        if (g && PREVIEW && g.draft && g.draft.content) return { content: g.draft.content, theme: g.draft.theme || g.theme, status: g.status, preview: shown(g.draft.content) === shown(g.content) && shown(g.draft.theme || g.theme) === shown(g.theme) ? 'live' : 'draft' };
+        if (g && PREVIEW && g.draft && g.draft.content) return { content: g.draft.content, theme: g.draft.theme || g.theme, status: g.status, plan: g.plan, preview: shown(g.draft.content) === shown(g.content) && shown(g.draft.theme || g.theme) === shown(g.theme) ? 'live' : 'draft' };
         if (g && g.content && g.content.site) return PREVIEW ? { ...g, preview: 'live' } : g;
       }
     } catch (e) { /* fall through to the public copy */ }
@@ -155,7 +169,9 @@ function goOffline(site, files, base, slug, paper, icons = {}) {
   catch (e) { row = loadCopy(slug); if (!row) return notShown('No connection', 'We could not reach the guide. Check your internet and reload the page.'); }
   if (!row) return notLive();
 
-  const c = row.content, th = row.theme || {};
+  // What the house's plan includes, and nothing else (plShow; the row kept for offline use above is the whole guide).
+  const shown = plShow(PLANS, plAsked(PLANS, row.plan, ASKED_PLAN), row);
+  const c = shown.content, th = shown.theme || {};
   const base = c.assetBase || '';
   const site = withAssets(c.site, base), files = withAssets(c.files || {}, base);
   // Its colour world: the address's (?world), else the guide's own (theme.world); an id this viewer does not know is

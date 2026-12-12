@@ -107,7 +107,10 @@ const CSTEPS = [
 const CM_GROUPS = [...GROUPS, ['last', 'Final touches']];
 // A step whose section does not exist yet in this guide (its `absent`: the host skipped it in the builder) is listed all the
 // same, whatever its switch says, so that it can be answered here; it has no page for the phone to show yet (cmScreen).
-const cmSteps = () => CSTEPS.filter(m => (m.absent && m.absent(edC())) || ((!m.sec || cmOnSec(m.sec)) && (!m.when || m.when(edC()))));
+// A step of a section the house's plan does not include is not listed, as for a section switched off; nor is Home page
+// where arranging Home is not in the plan (plans.js; with the plans off, every step as before).
+const cmPlanStep = m => (!m.sec || planSection(m.sec)) && (m.id !== 'tiles' || planHas('homeArrange'));
+const cmSteps = () => CSTEPS.filter(m => cmPlanStep(m) && ((m.absent && m.absent(edC())) || ((!m.sec || cmOnSec(m.sec)) && (!m.when || m.when(edC())))));
 const cmSub = m => typeof m.sub === 'function' ? m.sub(edC()) : m.sub;
 
 /* --- Fields, in the onboarding's own markup (.f, .chips, .btn) --- */
@@ -865,13 +868,13 @@ function edParseMaps(url) {
 
 /* --- Step bodies --- */
 function cmGuide(c) {
-  const s = c.site || {}, h = (c.files || {}).house || {}, langs = edLangs();
+  const s = c.site || {}, h = (c.files || {}).house || {}, langs = edLangs(), lmax = planLimit('languages'), lfull = lmax !== null && langs.length >= lmax;   // the plan's number of languages (plans.js): no more to tick
   return `<div class="grid">${cf('Guide name', 'site/name', s.name, { hint: 'The title of the guide, and the app name on guests’ phones.' })}${CM.fd ? edSlugHTML() : ''}${cf('House name on the cover', 'files/house/name', h.name)}${CM.fd ? fdPlaceHTML() : ''}
     ${cf('Text under the link when you share it', s.shareDescription != null ? 'site/shareDescription' : 'site/description', s.shareDescription != null ? s.shareDescription : s.description, { long: true, rows: 2 })}
     ${shHTML(c)}
     ${'listing' in h || !(c.files || {})['house-page'] ? cf('Your listing link', 'files/house/listing', h.listing || '', { type: 'url' }) : ''}</div>
     <div class="f full"><span class="lab">Languages</span><p class="hint">The guide opens in the guest’s phone language when it can. The first one is the main language.</p>
-    <div class="chips">${Object.entries(ED_LANGS).map(([k, n]) => { const on = langs.includes(k), miss = on ? edMissing(k) : 0; return `<label class="chip"><input type="checkbox" data-clang="${k}"${on ? ' checked' : ''}${k === langs[0] ? ' disabled' : ''}><span>${n}${k === langs[0] ? ' (main)' : ''}${miss ? ` · ${miss} to translate` : ''}</span></label>`; }).join('')}</div>
+    <div class="chips">${Object.entries(ED_LANGS).map(([k, n]) => { const on = langs.includes(k), miss = on ? edMissing(k) : 0; return `<label class="chip"><input type="checkbox" data-clang="${k}"${on ? ' checked' : ''}${k === langs[0] || (lfull && !on) ? ' disabled' : ''}><span>${n}${k === langs[0] ? ' (main)' : ''}${miss ? ` · ${miss} to translate` : ''}</span></label>`; }).join('')}</div>${lfull ? '<p class="hint plan-not">More languages are not included in your plan.</p>' : ''}
     ${CM.fd ? '<p class="hint">Finishing your guide translates it into the languages you tick.</p></div>' : `${laBusy() ? `<p class="hint" id="laLine" role="status">${esc(laLine())}</p>` : ''}<div class="cm-row"><button class="btn small" type="button" data-translate${laBusy() || CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? ' disabled' : ''}>Translate missing texts</button><span class="hint" id="edJob">${esc(CM.trDone || '')}</span></div>
     ${CM.trJob && (CM.trJob.status === 'queued' || CM.trJob.status === 'running') ? progBar('tr', 'Translation') : ''}
     <p class="hint">Usually takes a few minutes. Until a text is translated, guests see it in the main language. The translations arrive as changes you preview and publish.</p></div>`}`;
@@ -1023,8 +1026,8 @@ function edCoverFirst(h) { const f = edCovers().first; if (typeof f === 'string'
 // Before the cover changes: the cover the guide was built with is remembered, so it keeps its place in the row.
 function edCoverRemember() { const h = edF().house || {}; if (!edCovers().first) { const f = edCoverFirst(h); if (f) edCoversSet({ first: f }); } }
 const cmPhotos = c => { const f = c.files || {}, h = f.house || {}, out = [], add = x => { if (typeof x === 'string' && x && !out.includes(x)) out.push(x); };
-  const own = edCoverOwn(), arts = edCoverArts();
-  add(own); arts.forEach(add); add(edCoverFirst(h)); ((f['house-page'] || {}).photos || []).forEach(add); (((f.message || {}).blocks) || []).forEach(b => (b.photos || []).forEach(add)); add(h.photo);
+  const drawn = planHas('coverDrawn'), own = edCoverOwn(), arts = drawn ? edCoverArts() : [];   // a drawing is not offered where the plan has none (plans.js; guests get the photo back: engine/src/plans.js)
+  add(own); arts.forEach(add); add(edCoverFirst(h)); ((f['house-page'] || {}).photos || []).forEach(add); (((f.message || {}).blocks) || []).forEach(b => (b.photos || []).forEach(add)); if (drawn || !(edArt(h.photo) || edCoverArts().includes(h.photo))) add(h.photo);
   return out.map(p => ({ src: edImg(p), on: edCoverPhoto(h) && h.photo === p, attrs: `data-coverpic="${esc(p)}"`, label: p === own ? 'Use your own picture as the cover' : arts.includes(p) ? 'Use this artwork as the cover' : 'Use this photo as the cover',
     ...(p === own ? { x: 'data-edcoverdel="own"', xlabel: 'Remove your picture' } : arts.includes(p) ? { tag: 'Artwork', x: `data-edcoverdel="${esc(p)}"`, xlabel: 'Remove this artwork' } : {}) })); };
 // An artwork drawn in the editor: in the row at once, the newest first.
@@ -1055,8 +1058,8 @@ function cmLook(c) {
       ${coverStripHTML({ labelId: 'l_cover', up: 'data-phset="files/house/photo"', drawn: { attrs: 'data-cover="themed"', on: !edCoverPhoto(h), style: lookPalVars(worldPal(edWorldNow(c))) }, items: pics })}
       ${edCoverPhoto(h) ? cropHTML(h) : ''}
       ${h.photo ? `<div class="cm-art"><div class="cm-arthd"><img src="${esc(edImg(h.photo))}" alt=""><span><b>An artistic version of this photo</b><small>“Do it for me” makes an artistic rendering of the house, in the photo’s own colours.</small></span></div>
-        <div class="cm-row"><button class="btn small primary" type="button" data-art="auto"${busy ? ' disabled' : ''}>Do it for me</button><button class="btn small" type="button" data-art="words"${busy ? ' disabled' : ''}>With my own words</button></div>
-        ${CM.artWords != null ? `<div class="f full"><label for="c_artw">How should it look?</label><textarea id="c_artw" rows="2" placeholder="A watercolour in soft blues, like an old travel poster">${esc(CM.artWords)}</textarea><div class="cm-row"><button class="btn small primary" type="button" data-art="draw"${busy ? ' disabled' : ''}>Draw it</button></div></div>` : ''}
+        ${planHas('coverDrawn') ? `<div class="cm-row"><button class="btn small primary" type="button" data-art="auto"${busy ? ' disabled' : ''}>Do it for me</button><button class="btn small" type="button" data-art="words"${busy ? ' disabled' : ''}>With my own words</button></div>` : planNote()}
+        ${!planHas('coverDrawn') ? '' : CM.artWords != null ? `<div class="f full"><label for="c_artw">How should it look?</label><textarea id="c_artw" rows="2" placeholder="A watercolour in soft blues, like an old travel poster">${esc(CM.artWords)}</textarea><div class="cm-row"><button class="btn small primary" type="button" data-art="draw"${busy ? ' disabled' : ''}>Draw it</button></div></div>` : ''}
         ${busy ? progBar('art', 'Drawing your cover') : ''}
         ${CM.artRes ? `<figure class="cm-artres"><img src="${esc(CM.artRes.url)}" alt="Your artistic cover"><figcaption class="cm-row"><button class="btn small primary" type="button" data-artuse>Use this cover</button><button class="btn small" type="button" data-art="again"${busy ? ' disabled' : ''}>Try again</button></figcaption></figure>` : ''}
         ${CM.artErr ? `<p class="hint cm-err">${esc(CM.artErr)}</p>` : ''}</div>` : ''}</div>
@@ -1074,9 +1077,9 @@ function edWorldNow(c = edC()) { const th = CM.g.theme || {}, w = th.world || ((
 // an older "Colours: from my cover / logo" named). An old layout its row may still name (theme.preset) is not read.
 function edWorldSel(c = edC()) {
   const th = CM.g.theme || {}, st = (c.site || {}).theme || {}, w = th.world || st.world;
-  if ((th.worldFrom === 'cover' || th.worldFrom === 'logo') && edPicOf(th.worldFrom)) return th.worldFrom;
+  if (planHas('coloursFromPhoto') && (th.worldFrom === 'cover' || th.worldFrom === 'logo') && edPicOf(th.worldFrom)) return th.worldFrom;
   if (WK.worldOf(w)) return worldBase(w);
-  if ((th.colorsFrom === 'cover' || th.colorsFrom === 'logo') && edPicOf(th.colorsFrom) && edPicWorldNow(th.colorsFrom) !== null) return th.colorsFrom;
+  if (planHas('coloursFromPhoto') && (th.colorsFrom === 'cover' || th.colorsFrom === 'logo') && edPicOf(th.colorsFrom) && edPicWorldNow(th.colorsFrom) !== null) return th.colorsFrom;
   return 'bauhaus';
 }
 // The guide's pictures a world can come from: its cover photo and its logo (the draft's).
@@ -1087,7 +1090,7 @@ const edPicWorldNow = kind => { const pic = edPicOf(kind); return pic ? picEntry
 // colours came from shows the guide's colours themselves (a fine-tuned colour included).
 function edWorldsRow(c = edC()) {
   const th = CM.g.theme || {}, h = (c.files || {}).house || {}, pics = {};
-  for (const k of ['cover', 'logo']) if (edPicOf(k)) pics[k] = th.worldFrom === k && WK.worldOf(th.world) && typeof th.world === 'object' ? th.world : edPicWorldNow(k);
+  if (planHas('coloursFromPhoto')) for (const k of ['cover', 'logo']) if (edPicOf(k)) pics[k] = th.worldFrom === k && WK.worldOf(th.world) && typeof th.world === 'object' ? th.world : edPicWorldNow(k);
   return worldRowHTML({ sel: edWorldSel(c), cover: edCoverPhoto(h) ? edImg(h.photo) : '', pics, wait: edWorldNow(c) });
 }
 // A picture's colours arrived: the row shows them (only the row: nothing else on the step moves).
@@ -1122,6 +1125,7 @@ function edFontsLoad() {
 }
 /* --- Artistic cover: the guide builder redraws one of the host's photos (job "cover-art"); the host keeps it or not --- */
 async function artStart(source, prompt, gid = CM.g && CM.g.id) {
+  if (!planJob('cover-art')) return;   // not in the house's plan (plans.js; the worker refuses it too)
   CM.artJob = { status: 'queued', since: Date.now() }; CM.artErr = ''; CM.artRes = null; CM.artLast = prompt || null; CM.artSrc = source; render();
   try {
     await ensureFresh();
@@ -1147,7 +1151,8 @@ function cmSections(c) {
   const night = ids.includes('nightlife'); if (!night) ids.splice(ids.includes('todo') ? ids.indexOf('todo') + 1 : ids.length, 0, 'nightlife');   // Nightlife: optional, off until switched on
   if (!ids.includes('map')) ids.push('map');
   const m = (c.site || {}).modules || {}, onNow = id => id === 'nightlife' && !night ? m[id] === true : m[id] !== false;
-  return `<div class="mods">${ids.map(id => { const [n, d] = ED_SEC[id] || [id, ''], box = `<label class="mod"><input type="checkbox" data-cmod="${esc(id)}"${onNow(id) ? ' checked' : ''}><div class="box"><span class="tick" aria-hidden="true">✓</span><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div></label>`, sn = snHTML(c, id, onNow(id));
+  // A section the house's plan does not include (plans.js): its row stays, off and not to be switched, with the one line.
+  return `<div class="mods">${ids.map(id => { const out = !planSection(id), [n, d] = ED_SEC[id] || [id, ''], box = `<label class="mod${out ? ' plan-out' : ''}"><input type="checkbox" data-cmod="${esc(id)}"${!out && onNow(id) ? ' checked' : ''}${out ? ' disabled' : ''}><div class="box"><span class="tick" aria-hidden="true">✓</span><div><b>${esc(n)}</b><small>${out ? PLAN_NOT : esc(d)}</small></div></div></label>`, sn = out ? '' : snHTML(c, id, onNow(id));
     return sn ? `<div class="cm-mod${CM.snOpen === id ? ' open' : ''}">${box}${sn}</div>` : box; }).join('')}</div>`;
 }
 /* --- A section's name for guests (8 Dec 2026, the backlog's "Rename a section for guests": "so a host can call Attractions
@@ -1919,10 +1924,11 @@ document.addEventListener('click', e => {
 });
 function cmPlaces(path, what) {
   const arr = edGet(edC(), edPath(path)) || [], fdl = CM.fd && CM_FD_LINE[path] ? cmFdLine(path) : '', items = arr.map((it, i) => cItem(path, it, i, what)).join('');
+  const full = planRoom(path) === 0, find = FIND_OF[path] && planJob(FIND_OF[path][0]);   // the plan's number of places is reached; the search for more is in the plan (plans.js)
   if (PL_SEC[path] && CM.pfLoaded !== true) pfLoad();   // lookups of a place's facts still running, or done while away
-  return `${path === MK_PATH ? heldNote() : ''}${lkList(path, what)}${whyList(path)}${PL_SEC[path] ? cmUnnamed(path) : ''}${FIND_OF[path] && !(CM.fd && path === FD_TODO) ? cmFindHTML(path) : ''}${arr.length > 8 ? `<div class="f full"><label for="c_filter">Find ${esc(aAn(what))}</label><input id="c_filter" type="text" enterkeyhint="search" autocomplete="off" data-cfilter placeholder="Name or town"></div>` : ''}
+  return `${path === MK_PATH ? heldNote() : ''}${lkList(path, what)}${whyList(path)}${PL_SEC[path] ? cmUnnamed(path) : ''}${find && !(CM.fd && path === FD_TODO) ? cmFindHTML(path) : ''}${arr.length > 8 ? `<div class="f full"><label for="c_filter">Find ${esc(aAn(what))}</label><input id="c_filter" type="text" enterkeyhint="search" autocomplete="off" data-cfilter placeholder="Name or town"></div>` : ''}
     ${fdl}${items || !fdl ? `<div class="cm-list">${items || `<p class="hint">${PL_SEC[path] ? 'Nothing here yet. Guests see this part of the guide once it holds a place.' : 'Nothing here yet.'}</p>`}</div>` : ''}
-    <div><button class="btn small primary" type="button" data-addit="${path}">+ Add ${esc(aAn(what))}</button></div>
+    <div><button class="btn small primary" type="button" data-addit="${path}"${full ? ' disabled' : ''}>+ Add ${esc(aAn(what))}</button></div>${full ? '<p class="hint plan-not">More places are not included in your plan.</p>' : ''}
     <p class="hint">A new ${esc(what)} has no pin yet: find it on Google, or paste its Google Maps link. The distance from the house follows the pin.</p>`;
 }
 
@@ -1988,7 +1994,7 @@ const fdDeckShown = () => !!A._researchJob && (swWaiting() || researchCards().le
 const fdDeckWaitOnly = () => fdDeckShown() && !researchCards().length;
 const fdDeckState = () => !fdDeckShown() ? '' : fdDeckWaitOnly() ? 'wait' : 'deck';
 function fdDeckHTML() {
-  if (!fdDeckShown()) return '';
+  if (!fdDeckShown() || !planJob('find-todo') || planRoom(FD_TODO) === 0) return '';   // found places: in the plan, and room for one more (plans.js)
   if (fdDeckWaitOnly()) return `<p class="cm-fdl fd-wait" role="status">We are looking for places near your house. They appear here as soon as they are found.</p>`;
   swCat('todo');
   return `<section class="cm-sub fd-deck" aria-labelledby="fdDeckH"><b id="fdDeckH">Found near you</b><p class="hint">Museums, parks, karting, sights. Swipe right on the ones you recommend.</p>
@@ -1999,6 +2005,7 @@ function fdDeckPut(id, d) {
   const it = fdResearchItem(id); if (!it) return;
   const list = edGet(edC(), edPath(FD_TODO)) || [];
   if (list.some(x => fdKeyOf(x) === id || cmSamePlace(x, it))) return;
+  if (planRoom(FD_TODO) === 0) return toast('More places are not included in your plan.');
   const n = cmPutIn(edC(), FD_TODO, it); n.hostPick = true;
   if (!n.id || edGet(edC(), edPath(FD_TODO)).some(x => x !== n && x.id === n.id)) n.id = String(swKey(it)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'place';   // as the build names a found place (generate-site.py)
   cmQueue();
@@ -2241,7 +2248,7 @@ function pdList(k) {
 const pdDecided = k => Object.fromEntries([...pdOf(k).done].map(([id, d]) => [id, { id, d }]));
 function pdDeckHTML(k) {
   const D = pdOf(k), K = PD_KINDS[k];
-  if (window.__placesOff || !eatHouse()) return '';
+  if (window.__placesOff || !eatHouse() || planRoom(K.path) === 0) return '';   // no room for one more place in the plan (plans.js)
   const intro = `<div class="pd-ask ${k}-ask" style="--pdc:${K.colour}"><p>${esc(K.ask)}</p><button class="btn small" type="button" data-eatdeck="${k}">${esc(K.button)}</button></div>`;
   if (!D.open) return intro;
   swCat(k);
@@ -2259,6 +2266,7 @@ function pdDecide(k, id, d, p) {
   const D = pdOf(k), K = PD_KINDS[k];
   D.done.set(id, d); D.last = id;
   if (d !== 'yes') { D.no.add(String(id)); pdNoSave(k); return; }
+  if (planRoom(K.path) === 0) { D.done.delete(id); return toast('More places are not included in your plan.'); }
   if (k === 'eat' && !cmSecRow(edC(), 'restaurants')) cmEatOn();   // as "+ Add a place" (data-addit)
   if (k === 'night') cmNightEnsure();
   let a = edGet(edC(), edPath(K.path)); if (!Array.isArray(a)) { edSet(edC(), edPath(K.path), []); a = edGet(edC(), edPath(K.path)); }
@@ -2572,7 +2580,7 @@ function dlsHTML() {
     ${shown.map(a => cSwitch(`data-dlapp="${esc(a.id)}"`, a.name, on.has(a.id), near.has(a.id) && !on.has(a.id) ? 'delivers near your house' : '')).join('')}</div>`;
 }
 async function dlsAsk() {
-  const h = edF().house || {}; if (DLS.asked || !CM.g || !tpPlaced(h) || !partOn('restaurants/delivery')) return; DLS.asked = true;
+  const h = edF().house || {}; if (DLS.asked || !CM.g || !tpPlaced(h) || !partOn('restaurants/delivery') || !planJob('find-transport')) return; DLS.asked = true;   // (the search is a job of the worker: not where the house's plan leaves it out, plans.js)
   try {
     await ensureFresh();
     const j = await sb('/rest/v1/guide_jobs', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { guide_id: CM.g.id, kind: 'find-transport', langs: edLangs(), params: { what: 'delivery' } } });
@@ -3036,6 +3044,7 @@ async function cmFindPoll(kind) {
 function cmFindPut(path, sid) {
   const kind = FIND_OF[path][0], f = CM.find[kind], it = f && (f.items || []).find(x => x.id === sid); if (!it) return null;
   if (PL_SEC[path]) { const dup = cmDupOf(cmSecOf(path), null, { gid: it.gid, name: edShown(it.name || {}) || it.name_local }); if (dup) { toast(dup); return null; } }   // the same place twice (cmDupOf)
+  if (planRoom(path) === 0) { toast('More places are not included in your plan.'); return null; }
   const n = cmPutIn(edC(), path, it);
   findMark(f.id, [sid]); return n;
 }
@@ -3968,7 +3977,7 @@ document.addEventListener('click', e => {
   if (d.amput) { cmAmPut(d.amput); return done(); }
   if (d.cmcontacts) { cmContactsEnsure(); return done(); }   // Contacts with nothing in it: 112 and the page live
   if (d.eatdeck) { const k = pdIs(d.eatdeck) ? d.eatdeck : 'eat'; pdOf(k).open = true; render(); const x = document.getElementById(k + 'Deck'); if (x) x.focus({ preventScroll: true }); return; }   // restaurants or bars to swipe: the deck opens, Google asked now (pdDeckHTML)
-  if (d.addit) { if (d.addit === 'files/nightlife/items') cmNightEnsure(); if (d.addit === 'files/restaurants/items' && !cmSecRow(edC(), 'restaurants')) cmEatOn(); const a = arr(d.addit); a.push(edNewItem(a, d.addit)); CM.open.add(d.addit + '/' + (a.length - 1)); return done(); }
+  if (d.addit) { if (planRoom(d.addit) === 0) return; if (d.addit === 'files/nightlife/items') cmNightEnsure(); if (d.addit === 'files/restaurants/items' && !cmSecRow(edC(), 'restaurants')) cmEatOn(); const a = arr(d.addit); a.push(edNewItem(a, d.addit)); CM.open.add(d.addit + '/' + (a.length - 1)); return done(); }
   if (d.hgaddopen !== undefined) { CM.hgAdd = !CM.hgAdd; render(); if (CM.hgAdd) setTimeout(() => { const x = document.querySelector('#hgAdd .hg-k'); if (x) x.focus(); }, 0); return; }
   if (d.hgadd !== undefined) return hgAddPart(d.hgadd);
   if (d.hraddopen !== undefined) { CM.hrAdd = !CM.hrAdd; render(); if (CM.hrAdd) setTimeout(() => { const x = document.querySelector('#hrAdd .hr-k'); if (x) x.focus(); }, 0); return; }   // the house page: "+ Add a room"
@@ -4135,6 +4144,7 @@ function cmInit() {
    open, the row takes the whole width so the field and its lines are not squeezed into a column */
 .cm-mod{display:flex;flex-direction:column;gap:2px;min-width:0}
 .cm-mod>.mod{flex:1}
+.mod.plan-out .box{opacity:.6}.mod.plan-out input{cursor:default}   /* a section the house's plan does not include (plans.js) */
 .cm-mod.open{grid-column:1/-1}
 .cm-sn{display:flex;align-items:center;gap:0 10px;flex-wrap:wrap;padding:0 2px 0 14px}
 .cm-sn.open{flex-direction:column;align-items:stretch;gap:4px;padding:8px 0 0}

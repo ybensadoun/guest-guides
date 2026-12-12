@@ -18,6 +18,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { planOfGuide } from './plans.mjs';   // does the house's plan include this paid work (the one table, engine/src/plans.json)
 import { problem } from './alert.mjs';   // a step that stopped in a real run is told to the owner (worker/alert.mjs, timer_failed)
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..');
@@ -64,7 +65,9 @@ if (STEPS.includes('find')) {
   for (const slug of FIND_FOR) {
     const g = (await (await fetch(`${URL_}/rest/v1/guides?select=id,content->site->languages&slug=eq.${encodeURIComponent(slug)}`, { headers: H })).json())[0];
     if (!g) { lines.push(`${slug}: no such guide`); continue; }
+    const plan = await planOfGuide(async p => { const r = await fetch(URL_ + p, { headers: H }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }, g.id);
     for (const kind of ['find-todo', 'find-markets']) {
+      if (!plan.job(kind)) { lines.push(`${slug}: ${kind} is not in the house's plan`); continue; }   // plans.mjs
       if (DRY) { lines.push(`${slug}: ${kind} would be queued`); continue; }
       const r = await fetch(`${URL_}/rest/v1/guide_jobs`, { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ guide_id: g.id, kind, langs: g.languages || ['en'] }) });
       lines.push(`${slug}: ${kind} ${r.ok ? 'queued' : 'NOT queued (' + r.status + ')'}`); if (r.ok) sum.queued.push(`${slug} ${kind}`);
