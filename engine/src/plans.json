@@ -1,0 +1,30 @@
+{
+  "_doc": "The plans of Hello House Guide and what each includes (Yohann, 11 Dec 2026: 'if at some point I decide that we had certain functionality for certain payment tier and we switch them around... that's easy to do, that not everything is hard-coded'). THE ONE TABLE: the guide, the maker and the worker read this file through engine/src/plans.js, and nothing else in the code names a plan. Rules and how to change it: engine/src/PLANS-README.md. plans: cheapest first, the free one first, the highest last; price and volume.price in cents with VAT, for one house for one year; volume.from: from that many paid houses of one host, each costs volume.price; trial: this plan can be tried in the free month. trialDays: the length of the free month. features: one row per feature; `in` gives, for every plan, true (included, no limit), false (not included) or a number (included up to that many). A row always says something a host gains, so more is always better. To move a feature to another plan, change its `in` and nothing else. Beside `in`, a row may say what it governs, as data: sections (ids of the guide's sections that are not shown without it), lists (ids of the lists of places its number limits, in the order they are kept), jobs (the worker's paid jobs that are not run without it). built: false means the feature does not exist yet: it has its row so that it can be switched on later, and nothing asks about it today.",
+  "currency": "EUR",
+  "trialDays": 30,
+  "plans": [
+    { "id": "basics", "name": "Basics", "price": 0 },
+    { "id": "local", "name": "Local", "price": 3900, "volume": { "from": 5, "price": 2900 }, "trial": true },
+    { "id": "complete", "name": "Complete", "price": 8900, "trial": true }
+  ],
+  "features": [
+    { "key": "house", "name": "The house, Wi-Fi, check-in, rules, emergency numbers", "in": { "basics": true, "local": true, "complete": true } },
+    { "key": "languages", "name": "Languages", "in": { "basics": 1, "local": 3, "complete": true } },
+    { "key": "ownPlaces", "name": "The host's own places", "in": { "basics": 5, "local": true, "complete": true }, "lists": ["restaurants", "todo", "nightlife"] },
+    { "key": "markets", "name": "Markets near the house", "in": { "basics": false, "local": true, "complete": true }, "sections": ["markets"], "jobs": ["find-markets"] },
+    { "key": "todoFound", "name": "Things to do, found for the host", "in": { "basics": false, "local": true, "complete": true }, "jobs": ["find-todo"] },
+    { "key": "events", "name": "Local events, refreshed every month", "in": { "basics": false, "local": true, "complete": true }, "sections": ["events"], "jobs": ["find-events", "auto-events"] },
+    { "key": "transport", "name": "Getting around: bus, metro, train", "in": { "basics": false, "local": true, "complete": true }, "sections": ["transport"], "jobs": ["find-transport"] },
+    { "key": "eventsTwice", "name": "Events refreshed twice a month", "in": { "basics": false, "local": false, "complete": true }, "built": false },
+    { "key": "nightlife", "name": "Nightlife", "in": { "basics": false, "local": false, "complete": true }, "sections": ["nightlife"] },
+    { "key": "coverDrawn", "name": "Cover drawn from the house", "in": { "basics": false, "local": true, "complete": true }, "jobs": ["cover-art"] },
+    { "key": "homeArrange", "name": "A Home page the host arranges", "in": { "basics": false, "local": true, "complete": true } },
+    { "key": "noBadge", "name": "No Hello House Guide badge", "in": { "basics": false, "local": true, "complete": true }, "built": false },
+    { "key": "coloursFromPhoto", "name": "Colours taken from the host's own photo", "in": { "basics": false, "local": true, "complete": true } },
+    { "key": "ownDomain", "name": "The host's own web address", "in": { "basics": false, "local": false, "complete": true }, "built": false },
+    { "key": "qrPoster", "name": "Printable poster of the QR code", "in": { "basics": false, "local": true, "complete": true }, "built": false },
+    { "key": "visitsTotal", "name": "Guest visits: the total", "in": { "basics": false, "local": true, "complete": true }, "built": false },
+    { "key": "visitsReport", "name": "Guest visits: a report every month", "in": { "basics": false, "local": false, "complete": true }, "built": false },
+    { "key": "copyGuide", "name": "Copy a guide to a new house", "in": { "basics": false, "local": false, "complete": true }, "built": false }
+  ]
+}
