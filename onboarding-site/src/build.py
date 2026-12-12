@@ -364,6 +364,18 @@ ENG_DATA+=('const AV = (() => {\n'+_re.sub(r'(?m)^export ','',_avsrc)+'\nreturn 
   +'const AV_LIST = '+__import__('json').dumps(_avl,separators=(',',':'))+';\n'
   +'const CTRY = (() => {\n'+_re.sub(r'(?m)^export ','',_cysrc)+'\nreturn { '+', '.join(_cyn)+' };\n})();\n'
   +open(__import__('os').path.join(__import__('os').path.dirname(__file__),'launch.js'),encoding='utf-8').read()+'\n')
+# The plans (engine/src/plans.js: the one question; engine/src/plans.json: the one table), in a scope of their own with the
+# table already in hand, then the maker's own helper, planHas (plans.js here). One rule, never a second copy, and no plan
+# named in the maker (engine/src/PLANS-README.md).
+_plsrc=open(__import__('os').path.join(_ES,'plans.js'),encoding='utf-8').read()
+assert not _re.search(r'(?m)^import ',_plsrc),'engine/src/plans.js: an import is not expected'
+_pln=set(_re.findall(r'(?m)^export (?:const|function) (\w+)',_plsrc))
+assert {'plOf','plHas','plLimit','plSection','plJob','plRoom','plCheck','plIds'}<=_pln,'engine/src/plans.js: its exports are not as expected'
+_plt=__import__('json').load(open(__import__('os').path.join(_ES,'plans.json'),encoding='utf-8'))
+_plt={'plans':[{'id':q['id']} for q in _plt['plans']],'features':[{k:f[k] for k in ('key','in','sections','lists','jobs') if k in f} for f in _plt['features']]}
+ENG_DATA+=('const PLN = (() => {\n'+_re.sub(r'(?m)^export ','',_plsrc)+'\nconst T = '+__import__('json').dumps(_plt,separators=(',',':'))+';\n'
+  +'return { ids: () => plIds(T), of: h => plOf(T, h), has: (h, k) => plHas(T, h, k), limit: (h, k) => plLimit(T, h, k), section: (h, s) => plSection(T, h, s), job: (h, k) => plJob(T, h, k), room: (h, c, l) => plRoom(T, h, c, l) };\n})();\n'
+  +open(__import__('os').path.join(__import__('os').path.dirname(__file__),'plans.js'),encoding='utf-8').read()+'\n')
 views=views[:a]+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'nav.js')).read()+'\n'+ENG_ICONS+ENG_DATA+'const AMENS = '+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'..','..','engine','src','amenities.json')).read().strip()+';\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'amen.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'prefill.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'hgrooms.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'preview.js')).read()+'\n'+_re.sub(r'(?m)^export ','',open(__import__('os').path.join(__import__('os').path.dirname(__file__),'placename.js')).read())+'\n'+_re.sub(r'(?m)^export ','',open(__import__('os').path.join(__import__('os').path.dirname(__file__),'towns.js')).read())+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'start.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'account.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'editor.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'board.js')).read()+'\n'+open(__import__('os').path.join(__import__('os').path.dirname(__file__),'dictate.js')).read()+'\n'+views[b:]
 views=rep(views,"function badge(k){ const q = k.startsWith('up:') ? UP[k.slice(3)] : Q[k]; if (!q || q.opt) return '<span class=\"opt\">optional</span>'; const key = k.startsWith('up:') ? 'upload:' + k.slice(3) : k;",
  "const NEEDED = new Set(MODULES.flatMap(m => m.need));\nfunction badge(k){ const key = k.startsWith('up:') ? 'upload:' + k.slice(3) : k; if (!NEEDED.has(key)) return '<span class=\"opt\">optional</span>';")

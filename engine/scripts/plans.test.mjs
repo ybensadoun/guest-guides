@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { plIds, plOf, plValue, plHas, plLimit, plJob, plFor, plPay, plShow, plCheck, plEffects, plFeature } from '../src/plans.js';
+import { plIds, plOf, plValue, plHas, plLimit, plJob, plFor, plPay, plShow, plCheck, plEffects, plFeature, plAsked, plSection, plRoom } from '../src/plans.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const T = JSON.parse(readFileSync(resolve(ROOT, 'engine/src/plans.json'), 'utf8'));
@@ -79,6 +79,17 @@ test('the one question', () => {
   assert.equal(plFor(S, null, NOW).all, true);
 });
 
+test('a plan asked for one visit only takes away', () => {
+  assert.deepEqual(plAsked(S, null, 'free', NOW), { on: true, plan: 'free' }, 'the plans are off: any plan may be looked at');
+  assert.deepEqual(plAsked(S, null, 'top', NOW), { on: true, plan: 'top' });
+  assert.equal(plAsked(S, null, 'gone', NOW), null, 'a plan the table does not know is ignored');
+  assert.equal(plAsked(S, null, null, NOW), null);
+  const mid = on('mid');
+  assert.deepEqual(plAsked(S, mid, 'free', NOW), { on: true, plan: 'free' });
+  assert.equal(plAsked(S, mid, 'top', NOW), mid, 'a plan above the house\'s own is ignored');
+  assert.equal(plOf(S, plAsked(S, on('free'), 'top', NOW), NOW), 'free');
+});
+
 test('a paid job runs unless the table ties it to features the house has none of', () => {
   assert.equal(plJob(S, on('free'), 'find-fairs', NOW), false);
   assert.equal(plJob(S, on('mid'), 'find-fairs', NOW), true);
@@ -114,6 +125,24 @@ test('a guide as its plan shows it: sections, and lists with a limit', () => {
   assert.deepEqual(top.content, r.content);
   const off = row(); off.content.site.modules.eat = false;
   assert.deepEqual(plShow(S, on('free'), off, NOW).content.files.do.items.map(x => x.id), ['d', 'e'], 'a list the host switched off takes none of the limit');
+});
+
+test('what the maker asks before it offers something: is this section in the plan, may this list take one more place', () => {
+  assert.equal(plSection(S, null, 'fairs', NOW), true, 'the plans are off: every section');
+  assert.equal(plSection(S, on('free'), 'fairs', NOW), false);
+  assert.equal(plSection(S, on('mid'), 'fairs', NOW), true);
+  assert.equal(plSection(S, on('mid'), 'night', NOW), false);
+  assert.equal(plSection(S, on('free'), 'a section the table does not name', NOW), true);
+  const c = row().content;   // eat 3, do 2, night 1 (night is not in the free and mid plans)
+  assert.equal(plRoom(S, null, c, 'eat', NOW), null, 'the plans are off: no limit');
+  assert.equal(plRoom(S, on('top'), c, 'eat', NOW), null);
+  assert.equal(plRoom(S, on('free'), c, 'eat', NOW), 0, 'full: the two places of the plan are there');
+  assert.equal(plRoom(S, on('free'), { site: {}, files: { eat: { items: [{}] } } }, 'do', NOW), 1, 'the lists share one limit');
+  assert.equal(plRoom(S, on('free'), { site: {}, files: {} }, 'eat', NOW), 2);
+  assert.equal(plRoom(S, on('free'), { site: { modules: { eat: false } }, files: { eat: { items: [{}, {}] } } }, 'do', NOW), 2, 'a list switched off takes none of it, as for guests');
+  assert.equal(plRoom(S, on('free'), c, 'a list the table does not name', NOW), null);
+  const P = plFor(S, on('free'), NOW);
+  assert.deepEqual([P.section('fairs'), P.room(c, 'eat')], [false, 0]);
 });
 
 test('moving a feature to another plan is one change of the table', () => {

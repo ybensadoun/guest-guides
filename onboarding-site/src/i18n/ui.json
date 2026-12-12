@@ -10833,5 +10833,20 @@
 "ca": "És el punt que vas situar. Si queda massa just damunt de casa teva, mou-lo una mica: fins a 1 km.",
 "es": "Es el punto que situaste. Si queda demasiado justo sobre tu casa, muévelo un poco: hasta 1 km.",
 "fr": "C’est le point que vous avez placé. S’il tombe trop exactement sur votre maison, déplacez-le un peu : jusqu’à 1 km."
+},
+"Not included in your plan.": {
+"ca": "No inclòs al teu pla.",
+"es": "No incluido en tu plan.",
+"fr": "Non inclus dans votre formule."
+},
+"More languages are not included in your plan.": {
+"ca": "El teu pla no inclou més idiomes.",
+"es": "Tu plan no incluye más idiomas.",
+"fr": "Votre formule n’inclut pas plus de langues."
+},
+"More places are not included in your plan.": {
+"ca": "El teu pla no inclou més llocs.",
+"es": "Tu plan no incluye más lugares.",
+"fr": "Votre formule n’inclut pas plus de lieux."
 }
 }

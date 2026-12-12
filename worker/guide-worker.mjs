@@ -20,6 +20,7 @@ import { makeStore, mergeFacts } from './place-store.mjs';
 import { makeSweep } from './sweep-photos.mjs';
 import { cardWords, applyWords, localNames } from './card-words.mjs';   // a found place's description and kind in the maker's languages (the deck's cards)
 import { countryOf, readLaunch, launchFor } from './launch.mjs';   // what is on for a house's country (the launch desk)
+import { planOfGuide, NOT_IN_PLAN } from './plans.mjs';   // does the house's plan include this paid work (the one table, engine/src/plans.json)
 import { argOf } from './args.mjs';   // an option's value on the command line, '' when it is not given
 import { repairSite } from '../engine/scripts/host-text.mjs';   // the host's own words repaired before the content check (dashes, ¿ ¡, l·l, „…“)
 import { placeFactsJob } from './place-job.mjs';   // a place added or found in the editor gets its facts (job place-facts)
@@ -1024,6 +1025,8 @@ async function runJobs() {
     if (!won || !won[0]) continue;
     log(j.kind === 'translate' ? 'translating' : j.kind === 'cover-art' ? 'drawing' : j.kind === 'place-facts' ? 'looking up a place,' : 'searching', 'job', j.id.slice(0, 8), j.kind === 'translate' ? (j.langs || []).join(',') : j.kind);
     const work = (async () => {
+      // Paid work the house's plan does not include is not done (plans.mjs; with the plans off, every job as before).
+      if (!(await planOfGuide(rest, j.guide_id)).job(j.kind)) { log('  not in the house\'s plan:', j.kind); return jp({ status: 'failed', message: NOT_IN_PLAN, finished_at: new Date().toISOString() }); }
       try { if (j.kind === 'translate') await translateJob(j, jp); else if (j.kind === 'cover-art') await coverArtJob(j, jp); else if (j.kind === 'auto-events') await autoEventsJob(j, jp); else if (j.kind === 'find-transport') await transportJob(j, jp); else if (j.kind === 'research') await researchJob(j, jp); else if (j.kind === 'place-facts') await placeJob(j, jp); else if (FIND[j.kind]) await findJob(j, jp); else throw new Error('Unknown job: ' + j.kind); }
       catch (e) { log('  job FAILED:', e.message); problem('job_failed', `${j.kind}: ${e.message}`, { guide: j.guide_id, more: { job: j.id, kind: j.kind } }); await jp({ status: 'failed', message: String(e.message).slice(0, 200), finished_at: new Date().toISOString() }); }
     })();
@@ -1055,6 +1058,7 @@ if (process.argv.includes('--refresh-events')) {
   let on = 0;
   for (const g of rows || []) {
     if (!(g.content && g.content.files && g.content.files.events && (g.content.files.events.auto || {}).on)) { if (slug) console.log(`${g.slug}: automatic events are off.`); continue; }
+    if (!(await planOfGuide(rest, g.id)).job('auto-events')) { console.log(`${g.slug}: automatic events are not in the house's plan.`); continue; }   // plans.mjs
     on++;
     try { const r = await refreshEvents(g, { apply }); console.log(`${g.slug}: ${r.found} found in the next three months; ${evLine(r)}${apply ? '' : ' (dry run: nothing written, add --apply)'}`); for (const l of r.details || []) console.log('  + ' + l); }
     catch (e) { console.log(`${g.slug}: did not work: ${e.message}`); }

@@ -2,7 +2,7 @@
 // everything is hard-coded"; rules: PLANS-README.md beside this file). Pure: no imports, no DOM, no clock of its own. It is
 // given the table (plans.json beside this file, T below) and the house as the database says it (public.house_plan(),
 // worker/plans.sql): { on, plan, how, until }. Used as it is by the guide (viewer.js), the maker (pasted by
-// onboarding-site/src/build.py as PL) and the worker (worker/plans.mjs). Never write a second copy of these rules, and
+// onboarding-site/src/build.py as PLN) and the worker (worker/plans.mjs). Never write a second copy of these rules, and
 // never name a plan anywhere else: ask plHas(T, house, '<key>') or plLimit(T, house, '<key>').
 //   on     the plans apply to this house: the owner's master switch is on, or the house is one of his test houses.
 //          Not on (or no house at all, as in a guide built from a folder): the house has everything.
@@ -40,10 +40,38 @@ export function plJob(T, house, kind, now) {
   const fs = ((T && T.features) || []).filter(f => (f.jobs || []).includes(kind));
   return !fs.length || fs.some(f => plHas(T, house, f.key, now));
 }
-// For one house, the questions with the house already in hand: { id, all, has(key), limit(key), job(kind) }.
+// One of the guide's sections: in the plan unless the table ties it to a feature the house does not have.
+export function plSection(T, house, sec, now) {
+  return !((T && T.features) || []).some(f => (f.sections || []).includes(sec) && !plHas(T, house, f.key, now));
+}
+// How many more places one of the guide's lists may take (the maker asks before adding one): null for no limit, else a
+// number, 0 when it is full. The lists of one feature share its limit, as plShow counts them: a list whose section is
+// switched off takes none of it.
+export function plRoom(T, house, content, list, now) {
+  const id = plOf(T, house, now), c = content || {}, mods = (c.site || {}).modules || {}, files = c.files || {};
+  let room = null;
+  for (const f of (T && T.features) || []) {
+    if (!(f.lists || []).includes(list)) continue;
+    const v = plValue(T, id, f.key); if (v === true) continue;
+    const used = f.lists.reduce((n, l) => n + (l !== list && (mods[l] === false || !plSection(T, house, l, now)) ? 0 : ((files[l] || {}).items || []).length), 0);
+    const left = Math.max(0, (v === false ? 0 : v) - used);
+    room = room === null ? left : Math.min(room, left);
+  }
+  return room;
+}
+// For one house, the questions with the house already in hand.
 export function plFor(T, house, now) {
   const id = plOf(T, house, now);
-  return { id, all: !id, has: k => plHas(T, house, k, now), limit: k => plLimit(T, house, k, now), job: k => plJob(T, house, k, now) };
+  return { id, all: !id, has: k => plHas(T, house, k, now), limit: k => plLimit(T, house, k, now), job: k => plJob(T, house, k, now),
+    section: s => plSection(T, house, s, now), room: (c, l) => plRoom(T, house, c, l, now) };
+}
+// A plan asked for one visit (?plan=<id> in a guide's address, how the owner looks at a guide in each plan): the house
+// as if it were on that plan, but only when that takes away: a plan above the house's own, or one the table does not
+// know, is ignored and the house stays as it is.
+export function plAsked(T, house, asked, now) {
+  const ids = plIds(T), i = ids.indexOf(asked); if (i < 0) return house;
+  const own = plOf(T, house, now);
+  return own === null || i <= ids.indexOf(own) ? { on: true, plan: asked } : house;
 }
 // The plans as the payment rules read them (onboarding-site/pay/rules.js): cheapest first, the free one first, cents with VAT.
 export const plPay = T => ((T && T.plans) || []).map(p => ({ id: p.id, price: p.price, ...(p.volume ? { volume: { ...p.volume } } : {}), ...(p.trial ? { trial: true } : {}) }));
